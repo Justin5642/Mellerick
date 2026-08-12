@@ -33,9 +33,11 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
-# powersync_role recovery password, written by scripts/set-powersync-password.ps1
-# so a clobbered clipboard can't lose it. Plaintext secret — delete after use.
-POWERSYNC_NEW_PASSWORD.local.txt
+# Local-only scratch/secret files, by convention *.local.txt — e.g. the
+# powersync_role recovery password written by scripts/set-powersync-password.ps1.
+# Kept out of git so a stray secret (or a filename that IS one) can't be
+# committed by an accidental `git add .`. Delete them once used.
+*.local.txt
 
 # vercel
 .vercel
