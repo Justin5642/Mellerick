@@ -106,6 +106,10 @@ import {
 } from "./board-model";
 import { scheduleDays } from "@/lib/scheduling";
 import { formatDateKeyRange } from "@/lib/schedule-form";
+// Drag a booking's start / end through the hours in Day view (29 Nov 2026).
+import { dayResizeBlockedReason, dayResizeEdgeMinutes, dayResizeEdges, planDayResize, type DayResizePlan } from "./day-resize";
+// "Sick today" in one click (29 Nov 2026; office/admin).
+import { canOfferSickOn, mayOfferRemove, sickDayBookings } from "@/lib/sick-day";
 // Staff leave (0112 — a draft, not applied yet): read-only tiles, "Needs reassigning" flags and the
 // confirm before booking someone onto a leave day. The rules are shared with
 // the phone (lib/staff-leave.ts ↔ mobile/lib/staffLeave.ts).
@@ -117,6 +121,7 @@ import {
   buildLeaveIndex,
   describeLeaveConflicts,
   leaveColour,
+  leaveDateLabel,
   leaveDayLabel,
   leaveLabel,
   leaveRangeLabel,
@@ -125,7 +130,7 @@ import {
   type ScheduleLeave,
 } from "@/lib/staff-leave";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Navigation, LayoutList, ListTodo, ChevronLeft, ChevronRight, CalendarDays, CalendarRange, Scissors, StickyNote, X, CalendarPlus, Plus, Copy } from "lucide-react";
+import { Navigation, LayoutList, ListTodo, ChevronLeft, ChevronRight, CalendarDays, CalendarRange, Scissors, StickyNote, X, CalendarPlus, Plus, Copy, Thermometer } from "lucide-react";
 import {
   formatTime,
   formatDate,
@@ -196,6 +201,22 @@ type ResizeGesture = {
   /** The week grid's horizontal scroller — auto-scrolled near its edges, and its scroll counts toward the drag. */
   scroller: HTMLElement | null;
   startScroll: number;
+};
+
+/**
+ * A Day-view hours drag in progress (day-resize.ts). `origin` is where the
+ * grabbed edge was (minutes into the day); `minutes` follows the pointer.
+ *   dragging — following the pointer
+ *   confirm  — released onto a clash or leave; waiting for "Book anyway"
+ *   saving   — written, waiting for the server
+ */
+type DayResizeState = {
+  booking: BoardBooking;
+  job: BoardJob;
+  edge: ResizeEdge;
+  origin: number;
+  minutes: number;
+  phase: "dragging" | "confirm" | "saving";
 };
 
 // Within this many px of the scroller's edge a resize scrolls the week grid
@@ -569,14 +590,21 @@ const stopEvent = (e: React.SyntheticEvent) => {
 function ResizeHandle({
   edge,
   onStart,
+  view = "week",
 }: {
   edge: ResizeEdge;
   onStart: (edge: ResizeEdge, e: React.PointerEvent<HTMLElement>) => void;
+  /** Week: the edge changes days. Day: it changes the start / end time. */
+  view?: "day" | "week";
 }) {
+  const title =
+    view === "day"
+      ? edge === "start" ? "Drag to change the start time" : "Drag to change the end time"
+      : edge === "start" ? "Drag to change the first day" : "Drag to change the last day";
   return (
     <div
       aria-hidden
-      title={edge === "start" ? "Drag to change the first day" : "Drag to change the last day"}
+      title={title}
       data-resize-handle={edge}
       onPointerDown={(e) => {
         if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -696,8 +724,8 @@ function DraggableBlock({
         </div>
       </BoardJobLink>
       {/* Two fixed slots, so a handle that stays keeps its DOM node (and its pointer capture). */}
-      {handles?.start ? <ResizeHandle edge="start" onStart={start} /> : null}
-      {handles?.end ? <ResizeHandle edge="end" onStart={start} /> : null}
+      {handles?.start ? <ResizeHandle edge="start" onStart={start} view={view} /> : null}
+      {handles?.end ? <ResizeHandle edge="end" onStart={start} view={view} /> : null}
     </div>
   );
 }
@@ -833,6 +861,7 @@ function DroppableWeekCell({
   onGapClick,
   onPick,
   onAddJob,
+  onSick,
   children,
 }: {
   id: string;
@@ -847,6 +876,8 @@ function DroppableWeekCell({
   onPick?: (id: string) => void;
   /** "Schedule an existing job" on this technician's day (office/admin, today on). */
   onAddJob?: () => void;
+  /** "Mark sick for this day" (office/admin; lib/sick-day.ts). */
+  onSick?: () => void;
   children: React.ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
@@ -866,7 +897,7 @@ function DroppableWeekCell({
       )}
     >
       {children}
-      {((hours !== undefined && hours > 0) || clocked > 0 || (gap?.kind === "free" && gap.hours > 0) || (onAddJob && !onPick)) && (
+      {((hours !== undefined && hours > 0) || clocked > 0 || (gap?.kind === "free" && gap.hours > 0) || ((onAddJob || onSick) && !onPick)) && (
         <div className="mt-auto flex items-center justify-between gap-1 leading-none">
           {gap?.kind === "free" && gap.hours > 0 ? <GapButton hours={gap.hours} onClick={onGapClick} compact /> : <span />}
           <span className="flex items-center gap-1">
@@ -880,6 +911,7 @@ function DroppableWeekCell({
                 ⏱ {clockedHoursLabel(clocked)}
               </span>
             )}
+            {onSick && !onPick && <SickButton onClick={onSick} compact />}
             {onAddJob && !onPick && <AddExistingJobButton onClick={onAddJob} compact />}
           </span>
         </div>
@@ -913,6 +945,34 @@ function AddExistingJobButton({ onClick, compact }: { onClick: () => void; compa
     >
       <Plus className={compact ? "w-2.5 h-2.5" : "w-3 h-3"} />
       {compact ? null : "Add job"}
+    </button>
+  );
+}
+
+/**
+ * "Sick" on a technician's day (office/admin, 29 Nov 2026): one click marks
+ * them sick for the whole day (after a confirm). Never reaches the cell.
+ */
+function SickButton({ onClick, compact, title = "Mark sick for this day" }: { onClick: () => void; compact?: boolean; title?: string }) {
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-label={title}
+      data-sick-button
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onClick();
+      }}
+      className={cn(
+        "inline-flex items-center gap-0.5 rounded border border-rose-200 bg-rose-50 font-semibold text-rose-700 hover:bg-rose-100",
+        compact ? "px-1 text-[10px] leading-4 opacity-0 group-hover/cell:opacity-100 focus:opacity-100 pointer-coarse:opacity-100" : "px-1.5 py-0.5 text-xs"
+      )}
+    >
+      <Thermometer className={compact ? "w-2.5 h-2.5" : "w-3 h-3"} />
+      {compact ? null : "Sick"}
     </button>
   );
 }
@@ -1111,6 +1171,12 @@ export function TeamScheduleView({
   // The booking whose edge is being dragged (Week view).
   const [resize, setResize] = useState<ResizeState | null>(null);
   const gesture = useRef<ResizeGesture | null>(null);
+  // The booking whose start / end time is being dragged (Day view).
+  const [dayResize, setDayResize] = useState<DayResizeState | null>(null);
+  const dayGesture = useRef<ResizeGesture | null>(null);
+  // "Sick today": whose day the confirm is asking about, and a save in flight.
+  const [sickAsk, setSickAsk] = useState<{ staffId: string; dateKey: string } | null>(null);
+  const [sickBusy, setSickBusy] = useState(false);
   const suppressClickUntil = useRef(0);
 
   const todayKey = useMemo(() => dateKeyInBusinessTZ(new Date()), []);
@@ -1205,10 +1271,22 @@ export function TeamScheduleView({
         : null,
     [resize, resizePlan, bookings, jobsById, visibleKeys, bookingDays],
   );
-  const board = preview?.index ?? savedBoard;
+  // A Day-view hours drag draws its booking at the previewed hours. The
+  // booked days never change (day-resize.ts), so no chip unmounts mid-drag.
+  const dayPlan: DayResizePlan | null = useMemo(
+    () => (dayResize ? planDayResize(dayResize.booking, dayResize.edge, dayResize.minutes) : null),
+    [dayResize],
+  );
+  const dayPreview = useMemo(() => {
+    if (!dayResize || !dayPlan?.ok) return null;
+    const shown = bookings.map((b) => (b.id === dayResize.booking.id ? { ...b, ...dayPlan.window } : b));
+    const days = new Map(bookingDays).set(dayResize.booking.id, scheduleDays(bookingWindow(dayPlan.window)));
+    return { index: buildBoardIndex(shown, jobsById, visibleKeys, days), days };
+  }, [dayResize, dayPlan, bookings, bookingDays, jobsById, visibleKeys]);
+  const board = preview?.index ?? dayPreview?.index ?? savedBoard;
   const shownDays = useMemo(
-    () => (resize && preview ? new Map(bookingDays).set(resize.booking.id, preview.previewDays) : bookingDays),
-    [resize, preview, bookingDays],
+    () => (resize && preview ? new Map(bookingDays).set(resize.booking.id, preview.previewDays) : dayPreview?.days ?? bookingDays),
+    [resize, preview, dayPreview, bookingDays],
   );
 
   // Leave on the days showing, and the bookings that sit on someone's leave
@@ -1398,7 +1476,7 @@ export function TeamScheduleView({
     // A Shift-drop copy still waiting for its real id cannot be moved yet.
     if (!booking || !job || bookingId.startsWith("pending:")) return;
     // Its edge is being dragged or saved; a move now would race that write.
-    if (resize?.booking.id === bookingId) return;
+    if (resize?.booking.id === bookingId || dayResize?.booking.id === bookingId) return;
     if (bookingsReadOnly) {
       toast.error("Bookings aren't set up in this database yet — change this job from its Schedule dialog.");
       return;
@@ -1711,7 +1789,7 @@ export function TeamScheduleView({
     const booking = bookings.find((b) => b.id === pickup.bookingId);
     const job = booking ? jobsById.get(booking.job_id) : undefined;
     if (!booking || !job) return;
-    if (resize?.booking.id === booking.id) return;
+    if (resize?.booking.id === booking.id || dayResize?.booking.id === booking.id) return;
     if (bookingsReadOnly) {
       toast.error("Bookings aren't set up in this database yet — change this job from its Schedule dialog.");
       return;
@@ -1823,7 +1901,7 @@ export function TeamScheduleView({
   // The hover card (mouse rest / keyboard focus on a booking). None while a
   // booking is dragged or resized, the booking menu is open, or a pick mode
   // waits for a click — it would sit over the day you're aiming for.
-  const hoverCard = useHoverCard<BoardEntry>(!!activeEntry || !!activeTodo || !!resize || !!menu || !!onPick);
+  const hoverCard = useHoverCard<BoardEntry>(!!activeEntry || !!activeTodo || !!resize || !!dayResize || !!menu || !!onPick);
   const hoverCardId = useHoverCardId();
   const hoverFor = (entry: BoardEntry) =>
     hoverHandlers(
@@ -1855,7 +1933,7 @@ export function TeamScheduleView({
   // -------------------------------------------------------------------------
 
   function startResize(entry: BoardEntry, edge: ResizeEdge, e: React.PointerEvent<HTMLElement>) {
-    if (resize) return;
+    if (resize || dayResize) return;
     const reason = bookingsReadOnly
       ? "Bookings aren't set up in this database yet — change this job from its Schedule dialog."
       : resizeBlockedReason(entry.job, entry.booking);
@@ -2060,6 +2138,278 @@ export function TeamScheduleView({
     return resize.phase === "saving" ? "saving" : "preview";
   }
 
+
+  // -------------------------------------------------------------------------
+  // Hours drag (Day view) — day-resize.ts
+  // -------------------------------------------------------------------------
+
+  function startDayResize(entry: BoardEntry, edge: ResizeEdge, e: React.PointerEvent<HTMLElement>) {
+    if (resize || dayResize) return;
+    const reason = bookingsReadOnly
+      ? "Bookings aren't set up in this database yet — change this job from its Schedule dialog."
+      : dayResizeBlockedReason(entry.job, entry.booking);
+    if (reason) {
+      toast.error(reason);
+      return;
+    }
+    const handle = e.currentTarget;
+    const scroller = handle.closest<HTMLElement>("[data-board-scroller]");
+    try {
+      handle.setPointerCapture(e.pointerId);
+    } catch {
+      // Not capturable — the window listeners still follow it.
+    }
+    dayGesture.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      lastX: e.clientX,
+      // Here "dayWidth" is the width of ONE MINUTE on the timeline.
+      dayWidth: WEB_HOUR_WIDTH / 60,
+      scroller,
+      startScroll: scroller?.scrollLeft ?? 0,
+    };
+    dispatchMode({ type: "clear" });
+    setMenu(null);
+    const origin = dayResizeEdgeMinutes(entry.booking, edge);
+    setDayResize({ booking: entry.booking, job: entry.job, edge, origin, minutes: origin, phase: "dragging" });
+  }
+
+  /** Minutes the pointer has travelled on the timeline, counting any auto-scroll. */
+  function dayGestureMinutes(g: ResizeGesture): number {
+    const scrolled = (g.scroller?.scrollLeft ?? 0) - g.startScroll;
+    return (g.lastX - g.startX + scrolled) / g.dayWidth;
+  }
+
+  /** Release: nothing changed → nothing; a NEW clash or leave → ask; otherwise save. */
+  async function finishDayResize(current: DayResizeState, minutes: number) {
+    const plan = planDayResize(current.booking, current.edge, minutes);
+    if (!plan.ok) {
+      setDayResize(null);
+      toast.error(plan.error);
+      return;
+    }
+    if (!plan.changed) {
+      setDayResize(null);
+      return;
+    }
+    const after = { ...current.booking, ...plan.window };
+    const others = bookings.filter((b) => b.id !== current.booking.id && jobsById.has(b.job_id));
+    const before = new Set(newBookingClashes(current.booking, others).map((b) => b.id));
+    const clashes = newBookingClashes(after, others).filter((b) => !before.has(b.id));
+    const hadLeave = new Set(bookingLeaveConflicts(current.booking, leave, todayKey).map((c) => c.dateKey));
+    const leaveHits = bookingLeaveConflicts(after, leave, todayKey).filter((c) => !hadLeave.has(c.dateKey));
+    if (clashes.length > 0 || leaveHits.length > 0) {
+      setDayResize({ ...current, minutes, phase: "confirm" });
+      const name = nameOf(current.booking.staff_id);
+      const ok = await askConfirm(
+        clashes.length > 0 ? `${name} is already booked then` : `${name} isn't available then`,
+        [
+          `#${current.job.job_number} — ${plan.label}${plan.everyDay ? " every day" : ""}`,
+          ...clashes.map((c) => {
+            const j = jobsById.get(c.job_id);
+            return `Already on #${j?.job_number ?? "?"} ${j?.title ?? ""}`.trim();
+          }),
+          ...(leaveHits.length > 0 ? [describeLeaveConflicts(name, leaveHits)] : []),
+        ],
+        "Book anyway",
+      );
+      if (!ok) {
+        setDayResize(null);
+        return;
+      }
+    }
+    await saveDayResize({ ...current, minutes });
+  }
+
+  /** Write the new hours; snap back with the reason on a refusal. */
+  async function saveDayResize(current: DayResizeState) {
+    const plan = planDayResize(current.booking, current.edge, current.minutes);
+    if (!plan.ok || !plan.changed) {
+      setDayResize(null);
+      return;
+    }
+    setDayResize({ ...current, phase: "saving" });
+    const result = await updateBooking(supabase, current.booking.id, plan.window);
+    if (!result.ok) {
+      setDayResize(null);
+      toast.error(`#${current.job.job_number} was not changed — ${result.error}`);
+      return;
+    }
+    setBookings((prev) => prev.map((b) => (b.id === current.booking.id ? { ...b, ...plan.window } : b)));
+    setDayResize(null);
+    const who = current.booking.staff_id ? `${nameOf(current.booking.staff_id)}'s booking` : "booking";
+    announce(
+      `#${current.job.job_number} ${who} now ${plan.label}${plan.everyDay ? " every day" : ""}`,
+      await pushJobToCalendar(current.job.id),
+    );
+    router.refresh();
+  }
+
+  const dayResizeRef = useRef(dayResize);
+  dayResizeRef.current = dayResize;
+  const finishDayRef = useRef(finishDayResize);
+  finishDayRef.current = finishDayResize;
+  const dayResizing = dayResize?.phase === "dragging";
+
+  // Follow the pointer from the window (as the Week resize does). Esc or a
+  // cancelled pointer snaps back; near the timeline's edges it auto-scrolls.
+  useEffect(() => {
+    if (!dayResizing) return;
+    let frame = 0;
+    const update = () => {
+      const g = dayGesture.current;
+      if (!g) return;
+      const moved = dayGestureMinutes(g);
+      setDayResize((r) => {
+        if (!r || r.phase !== "dragging") return r;
+        const minutes = r.origin + moved;
+        return Math.round(minutes) === Math.round(r.minutes) ? r : { ...r, minutes };
+      });
+    };
+    const tick = () => {
+      const g = dayGesture.current;
+      if (g?.scroller) {
+        const rect = g.scroller.getBoundingClientRect();
+        let step = 0;
+        if (g.lastX < rect.left + NAME_COLUMN_WIDTH + AUTO_SCROLL_EDGE_PX) step = -AUTO_SCROLL_STEP_PX;
+        else if (g.lastX > rect.right - AUTO_SCROLL_EDGE_PX) step = AUTO_SCROLL_STEP_PX;
+        if (step !== 0) {
+          const beforeScroll = g.scroller.scrollLeft;
+          g.scroller.scrollLeft += step;
+          if (g.scroller.scrollLeft !== beforeScroll) update();
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    const end = () => {
+      dayGesture.current = null;
+      suppressClickUntil.current = performance.now() + 400;
+    };
+    const onMove = (e: PointerEvent) => {
+      const g = dayGesture.current;
+      if (!g || e.pointerId !== g.pointerId) return;
+      e.preventDefault();
+      g.lastX = e.clientX;
+      update();
+    };
+    const onUp = (e: PointerEvent) => {
+      const g = dayGesture.current;
+      if (!g || e.pointerId !== g.pointerId) return;
+      g.lastX = e.clientX;
+      const moved = dayGestureMinutes(g);
+      end();
+      const current = dayResizeRef.current;
+      if (current?.phase === "dragging") void finishDayRef.current(current, current.origin + moved);
+    };
+    const onCancel = (e: PointerEvent) => {
+      const g = dayGesture.current;
+      if (!g || e.pointerId !== g.pointerId) return;
+      end();
+      setDayResize(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      end();
+      setDayResize(null);
+    };
+    window.addEventListener("pointermove", onMove, { passive: false });
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    window.addEventListener("keydown", onKey);
+    const { cursor, userSelect } = document.body.style;
+    document.body.style.cursor = "ew-resize";
+    document.body.style.userSelect = "none";
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      window.removeEventListener("keydown", onKey);
+      document.body.style.cursor = cursor;
+      document.body.style.userSelect = userSelect;
+    };
+  }, [dayResizing]);
+
+  /**
+   * Which hour handles a Day-view block shows: office/admin only, never on a
+   * closed job, a read-only board, an unsaved, start-only or still-running
+   * booking. A continuous overnight booking has its start on its first day
+   * and its end on its last. While one is dragged only that handle stays.
+   */
+  function dayHandlesFor(entry: BoardEntry): ChipHandles | null {
+    if (dayResize) {
+      if (dayResize.phase !== "dragging" || dayResize.booking.id !== entry.booking.id) return null;
+      return { start: dayResize.edge === "start", end: dayResize.edge === "end" };
+    }
+    if (resize || !canTodo || bookingsReadOnly) return null;
+    if (dayResizeBlockedReason(entry.job, entry.booking)) return null;
+    return dayResizeEdges(entry.booking, entry.dayNumber, entry.dayCount);
+  }
+
+  function dayResizeStateFor(entry: BoardEntry): ChipResizeState {
+    if (!dayResize || dayResize.booking.id !== entry.booking.id) return null;
+    return dayResize.phase === "saving" ? "saving" : "preview";
+  }
+
+  // -------------------------------------------------------------------------
+  // "Sick today" (office/admin) — lib/sick-day.ts, /api/schedule/sick-day
+  // -------------------------------------------------------------------------
+
+  /** Offer "Sick" on this person's day: office/admin, a week back and on, not already on full-day leave. */
+  function sickOfferFor(staffId: string, dateKey: string): (() => void) | undefined {
+    if (!canTodo || onPick) return undefined;
+    if (!canOfferSickOn(dateKey, todayKey)) return undefined;
+    if (leaveOn(staffId, dateKey).some((d) => d.fullDay)) return undefined;
+    return () => setSickAsk({ staffId, dateKey });
+  }
+
+  async function markSick(ask: { staffId: string; dateKey: string }) {
+    setSickBusy(true);
+    try {
+      const res = await fetch("/api/schedule/sick-day", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ staffId: ask.staffId, date: ask.dateKey }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        toast.error(body.error ?? "Couldn't save the sick day. Try again.");
+        return;
+      }
+      toast.success(`${nameOf(ask.staffId)} marked sick for ${leaveDateLabel(ask.dateKey)}`);
+      setSickAsk(null);
+      router.refresh();
+    } catch {
+      toast.error("Couldn't save the sick day — check your connection.");
+    } finally {
+      setSickBusy(false);
+    }
+  }
+
+  async function removeSick(day: LeaveDay) {
+    setSickBusy(true);
+    try {
+      const res = await fetch("/api/schedule/sick-day", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ staffId: day.leave.staff_id, date: day.leave.start_date }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        toast.error(body.error ?? "Couldn't remove the sick day. Try again.");
+        return;
+      }
+      toast.success(`${nameOf(day.leave.staff_id)} is no longer marked sick for ${leaveDateLabel(day.leave.start_date)}`);
+      setOpenLeave(null);
+      router.refresh();
+    } catch {
+      toast.error("Couldn't remove the sick day — check your connection.");
+    } finally {
+      setSickBusy(false);
+    }
+  }
+
   return (
     <Tabs value={tab} onValueChange={(v) => typeof v === "string" && setTab(v)}>
       <TabsList variant="line">
@@ -2128,7 +2478,38 @@ export function TeamScheduleView({
 
         </div>
 
-        {resize ? (
+        {dayResize ? (
+          <div
+            role="status"
+            aria-live="polite"
+            data-day-resize-banner
+            className={cn(
+              "sticky top-0 z-20 mb-3 flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm",
+              dayPlan && !dayPlan.ok ? "border-red-300 bg-red-50 text-red-900" : "border-blue-300 bg-blue-50 text-blue-900"
+            )}
+          >
+            <p className="flex items-center gap-2 min-w-0">
+              <CalendarDays className="w-4 h-4 flex-shrink-0" />
+              <span className="min-w-0">
+                <span className="font-semibold">#{dayResize.job.job_number}</span>
+                {" "}{dayResize.booking.staff_id ? nameOf(dayResize.booking.staff_id) : "Unassigned"}:{" "}
+                {dayPlan?.ok ? (
+                  <>
+                    <span className="font-semibold">{dayPlan.label}</span>
+                    {dayPlan.everyDay && <span className="font-semibold"> every day</span>}
+                  </>
+                ) : (
+                  dayPlan?.error
+                )}
+                <span className="text-blue-700/80">
+                  {dayResize.phase === "dragging" && " — let go to save, Esc to cancel"}
+                  {dayResize.phase === "confirm" && " — check the clash"}
+                  {dayResize.phase === "saving" && " — saving…"}
+                </span>
+              </span>
+            </p>
+          </div>
+        ) : resize ? (
           <div
             role="status"
             aria-live="polite"
@@ -2240,7 +2621,7 @@ export function TeamScheduleView({
         ) : (
           <p className="text-xs text-slate-400 mb-3">
             {viewMode === "day"
-              ? "Each card is one technician's booking. Press and hold it and drag it onto a technician — or double-click it, then click the technician — to move that booking to them. Hold Shift as you drop to book them on the same time as well."
+              ? "Each card is one technician's booking. Press and hold it and drag it onto a technician — or double-click it, then click the technician — to move that booking to them. Hold Shift as you drop to book them on the same time as well. Drag a booking's left or right edge to change its start or end time."
               : "Each card is one technician's booking. Press and hold it and drag it onto another technician and/or day — or double-click it, then click the cell — to move that booking. Hold Shift as you drop on a technician to book them as well. Drag a booking's left or right edge to change its first or last day."}
             {canTodo && " Press and hold (or right-click) a booking to copy it to someone else. Drag a to-do job onto a day to book it; drag a booking onto the to-do list to take it off."}
           </p>
@@ -2294,6 +2675,7 @@ export function TeamScheduleView({
                   const gap = row.staffId ? gapFor(row.staffId, selectedDateKey) : undefined;
                   const showGap = gap?.kind === "free" && gap.hours > 0;
                   const showAdd = canTodo && !onPick && selectedDateKey >= todayKey;
+                  const onSick = row.staffId ? sickOfferFor(row.staffId, selectedDateKey) : undefined;
                   return (
                     <div key={row.staffId ?? "unassigned"} className="flex">
                       <div
@@ -2312,9 +2694,10 @@ export function TeamScheduleView({
                               ? `${entries.length} booking${entries.length === 1 ? "" : "s"} need a tech`
                               : "Move a booking here to unassign it"}
                         </p>
-                        {(showGap || showAdd) && (
+                        {(showGap || showAdd || onSick) && (
                           <div className="mt-0.5 flex items-center gap-1">
                             {showGap && gap ? <GapButton hours={gap.hours} onClick={filterToGap} compact /> : null}
+                            {onSick ? <SickButton onClick={onSick} compact title={`Mark ${row.name} sick for ${leaveDateLabel(selectedDateKey)}`} /> : null}
                             {showAdd ? <AddExistingJobButton onClick={() => openExisting({ staffId: row.staffId, dateKey: selectedDateKey })} compact /> : null}
                           </div>
                         )}
@@ -2336,6 +2719,9 @@ export function TeamScheduleView({
                               over={overOn(it.entry)}
                               view="day"
                               position={{ left: it.left, top: it.top, width: it.width }}
+                              handles={dayHandlesFor(it.entry)}
+                              onResizeStart={startDayResize}
+                              resizeState={dayResizeStateFor(it.entry)}
                             />
                           ),
                         )}
@@ -2439,6 +2825,7 @@ export function TeamScheduleView({
                           onGapClick={filterToGap}
                           onPick={onPick}
                           onAddJob={canTodo && key >= todayKey ? () => openExisting({ staffId: member.id, dateKey: key }) : undefined}
+                          onSick={sickOfferFor(member.id, key)}
                         >
                           {leaveOn(member.id, key).map((day) => (
                             <LeaveTile key={`leave-${day.leave.start_date}-${day.startIso}`} day={day} compact onOpen={setOpenLeave} />
@@ -2738,6 +3125,43 @@ export function TeamScheduleView({
           )}
         </DialogContent>
       </Dialog>
+      {/* "Sick today": one click, then this confirm (office/admin). */}
+      <Dialog open={!!sickAsk} onOpenChange={(open) => { if (!open && !sickBusy) setSickAsk(null); }}>
+        <DialogContent>
+          {sickAsk && (() => {
+            const hits = sickDayBookings(bookings, sickAsk.staffId, sickAsk.dateKey, (id) => bookingDays.get(id) ?? [], (id) => jobsById.get(id));
+            const past = sickAsk.dateKey < todayKey;
+            return (
+              <>
+                <DialogHeader>
+                  <DialogTitle>Mark {firstName(nameOf(sickAsk.staffId))} sick for {leaveDateLabel(sickAsk.dateKey)}?</DialogTitle>
+                  <DialogDescription>
+                    A whole day of sick leave for {nameOf(sickAsk.staffId)}. It shows on the schedule straight away and in their Leave Log.
+                  </DialogDescription>
+                </DialogHeader>
+                {hits.length > 0 ? (
+                  <div className="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-sm text-rose-900">
+                    <p className="font-medium">{past ? "Their bookings that day:" : `These bookings will be flagged ${NEEDS_REASSIGNING}:`}</p>
+                    <ul className="mt-1 list-disc pl-5">
+                      {hits.map((h) => (
+                        <li key={h.bookingId}>#{h.jobNumber} {h.title}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <p className="text-sm text-slate-500">No bookings that day.</p>
+                )}
+                <DialogFooter>
+                  <Button variant="outline" disabled={sickBusy} onClick={() => setSickAsk(null)}>Cancel</Button>
+                  <Button disabled={sickBusy} className="bg-rose-600 hover:bg-rose-700" onClick={() => void markSick(sickAsk)}>
+                    {sickBusy ? "Saving…" : "Mark sick"}
+                  </Button>
+                </DialogFooter>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
       {/* A leave tile's details. Read-only: leave is entered (or imported from
           Xero) in Staff → Cost & Leave, which only an admin can open. */}
       <Dialog open={!!openLeave} onOpenChange={(open) => { if (!open) setOpenLeave(null); }}>
@@ -2767,9 +3191,18 @@ export function TeamScheduleView({
                   </p>
                 ) : null;
               })()}
-              <p className="text-xs text-slate-500">Read only. Leave is entered in Staff → Cost &amp; Leave, or imported from Xero Payroll.</p>
+              <p className="text-xs text-slate-500">
+                {canTodo && mayOfferRemove(openLeave.leave)
+                  ? "A sick day marked by mistake can be removed here. Other leave is entered in Staff → Cost & Leave, or imported from Xero Payroll."
+                  : "Read only. Leave is entered in Staff → Cost & Leave, or imported from Xero Payroll."}
+              </p>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setOpenLeave(null)}>Close</Button>
+                {canTodo && mayOfferRemove(openLeave.leave) && (
+                  <Button variant="outline" className="border-rose-300 text-rose-700 hover:bg-rose-50" disabled={sickBusy} onClick={() => void removeSick(openLeave)}>
+                    {sickBusy ? "Removing…" : "Remove (not sick)"}
+                  </Button>
+                )}
                 {viewerRole === "admin" && (
                   <Link href={`/dashboard/staff?leave=${openLeave.leave.staff_id}`} prefetch={false}>
                     <Button>Open leave record</Button>
