@@ -12,6 +12,8 @@ import { loadMistakesForDigest } from "@/lib/mistakes-digest";
 import { loadUnbilledWork } from "@/lib/unbilled-work-data";
 import { groupUnbilled, unbilledDigest } from "@/lib/unbilled-work";
 import { dateKeyInBusinessTZ } from "@/lib/date";
+import { loadUnfixedSignOuts } from "@/lib/clockout-backstop-data";
+import { signOutsDigest, type DigestSignOuts } from "@/lib/clockout-backstop";
 
 export const maxDuration = 60;
 
@@ -91,6 +93,14 @@ export async function GET(request: NextRequest) {
       console.error("weekly digest: unbilled work unavailable", err);
     }
 
+    // Clock-out backstop: clocks still running from a previous day. Optional: a failure here never stops the email.
+    let signOuts: DigestSignOuts | null = null;
+    try {
+      signOuts = signOutsDigest(await loadUnfixedSignOuts(admin, dateKeyInBusinessTZ(new Date())));
+    } catch (err) {
+      console.error("weekly digest: unfixed sign-outs unavailable", err);
+    }
+
     const digest = buildDigest({
       appUrl: appUrl(),
       unallocated: unallocatedSummary(loaded.bills),
@@ -111,6 +121,7 @@ export async function GET(request: NextRequest) {
       machineFaults,
       mistakes,
       unbilled,
+      signOuts,
     });
 
     const { error: sendError } = await getResend().emails.send({ from: getFromAddress(), to, subject: digest.subject, html: digest.html, text: digest.text });

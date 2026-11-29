@@ -6,12 +6,20 @@ import { useAuth } from "../auth-context";
 // Where tapping a notification should take the user, from its `data` payload.
 // The server sends { type: "job_assigned", jobId } (migration 0077) and
 // { type: "job_sent_back", jobId } (0122) — both open the job.
+// { type: "clockout_backstop", jobId, timeEntryId } (the 7 am "You didn't sign
+// out yesterday", app/api/reports/clockout-backstop) opens the job's Time tab
+// with that entry's edit sheet.
 // Anything unrecognised opens nothing — the app simply comes to the front.
+const UUID = /^[0-9a-f-]{36}$/i;
+
 export function routeForNotification(data: unknown): string | null {
   if (!data || typeof data !== "object") return null;
-  const jobId = (data as { jobId?: unknown }).jobId;
-  if (typeof jobId === "string" && /^[0-9a-f-]{36}$/i.test(jobId)) return `/job/${jobId}`;
-  return null;
+  const { jobId, type, timeEntryId } = data as { jobId?: unknown; type?: unknown; timeEntryId?: unknown };
+  if (typeof jobId !== "string" || !UUID.test(jobId)) return null;
+  if (type === "clockout_backstop") {
+    return typeof timeEntryId === "string" && UUID.test(timeEntryId) ? `/job/${jobId}?tab=time&edit=${timeEntryId}` : `/job/${jobId}?tab=time`;
+  }
+  return `/job/${jobId}`;
 }
 
 // Opens the job a tapped notification is about. Covers both a tap while the app

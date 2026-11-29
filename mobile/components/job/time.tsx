@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, FlatList, Modal, Platform, Alert, ScrollView } from "react-native";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
@@ -506,9 +506,13 @@ export function JobTimeTab({
   currentUserId,
   scheduledCostCenterId,
   myBookings,
+  editEntryId,
 }: {
   jobId: string;
   currentUserId: string;
+  // Open this entry's edit sheet once the list has it (the 7 am "You didn't
+  // sign out" push). Only when the viewer may edit it; asked once per id.
+  editEntryId?: string | null;
   // The stage picked when this job was scheduled — manual clock-in defaults to
   // it instead of landing unassigned.
   scheduledCostCenterId?: string | null;
@@ -752,6 +756,17 @@ export function JobTimeTab({
       rate: "keep",
     });
   }
+
+  const editRequestHandled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!editEntryId || editRequestHandled.current === editEntryId) return;
+    const target = entries.find((e) => e.id === editEntryId);
+    if (!target) return;
+    editRequestHandled.current = editEntryId;
+    openEditEntry(target);
+    // openEditEntry reads current state; run only when the entries or the request change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editEntryId, entries]);
 
   function openAddManualEntry() {
     if (saving) return;

@@ -1055,6 +1055,54 @@ day".
   is allowed — a follow-up if wanted); no part-day sick from the board (use
   the Leave Log); Week view still resizes by days only.
 
+**Clock-out backstop: 7 am admin email, Monday email line, morning push (29 Nov 2026; no migration).**
+Justin: every technician signs out at the end of each working day. The phone
+already asks at 17:00 and 19:00 ("Still clocked on", see "Clock prompts for
+sites with no map pin"); this is the next-morning net for the ones that slipped.
+- **Rule** `lib/clockout-backstop.ts` (pure, `tests/unit/clockout-backstop.test.ts`):
+  an **unfixed sign-out** = a WORK `time_entries` row with no `clock_out` whose
+  clock-on was on a Melbourne day before today, at most 14 days back; one item
+  per entry. Left out: travel, inactive staff, a day the person had FULL-day
+  leave (`lib/staff-leave.ts` `leaveDays`), and anyone the phone's own prompts
+  leave alone (`backstopApplies` = the phone's `promptsEnabled`: `auto_clock`
+  false, or a non-technician without `auto_clock` true). Bookings aren't
+  needed — a booked day clocked on and never off is already an open entry; the
+  dashboard's "Booked yesterday, not signed off" (about jobs, not sign-outs)
+  stays where it is.
+- **7:00 am email to ADMINS only** (Justin): `GET /api/reports/clockout-backstop`
+  (`requireCronSecret`, then the service role; `vercel.json` `0 20 * * 0-4` UTC =
+  07:00 Mon–Fri Melbourne in daylight time, 06:00 in standard time). Reads in
+  `lib/clockout-backstop-data.ts` — named columns (`id, job_id, staff_id,
+  clock_in, clock_out, entry_type`; never `*` / `rate_override`; leave without
+  notes; a missing leave table/column = no leave). Recipients = `profiles` with
+  role admin and active — read from the database, no addresses in source.
+  Nothing to report → no email, no push. Lists each technician, the day,
+  clock-on time and job, linking to the web job's Time tab (`?tab=time`), plus
+  the dashboard. Resend with `EMAIL_FROM` + `getReplyTo()`. Answers counts and
+  fixed sentences; `reportError` tags only.
+- **Morning push** from the same run, one per technician with items: "You
+  didn't sign out yesterday" / "…on Tue 24 Nov" / "You haven't signed out since
+  …", body "#2594 Templestowe — fix your hours" or "3 jobs — fix your hours",
+  data `{type: "clockout_backstop", jobId, timeEntryId}` (the oldest). Sent from
+  the web server by **`lib/push.ts`**: `device_tokens` read with the service
+  role, Expo's push API through the shared
+  `supabase/functions/send-push/pushSender.ts`, dead tokens pruned — **no new
+  secret** (Expo's API takes no key; the edge function already relies on that).
+  A failed push never stops the rest or the email. Tested in
+  `tests/unit/web-push.test.ts`.
+- **Phone tap** (`mobile/lib/push/notificationTaps.ts`, tested): opens
+  `/job/<id>?tab=time&edit=<entry>`; the job screen starts on that tab and
+  `JobTimeTab`'s new `editEntryId` opens that entry's edit sheet once loaded
+  (only if the viewer may edit it). Next build (no native module). The 5 pm /
+  7 pm local prompt's notification tap is unchanged — it already brings up the
+  "Clock off now / Still working" sheet, and its payload has no job id.
+- **Monday email:** "NOT SIGNED OUT: N clocks still running from a previous
+  day", top 8 + "…and N more" (`signOutsDigest`; `signOuts` in
+  `lib/weekly-digest.ts`); a failure leaves the section out and never stops the
+  email.
+- **No money anywhere** — names, job numbers/titles, days and clock-on times.
+- **Not checked** against live Expo or Resend (mocked in tests).
+
 **Supplier POs from the phone (migration `0085` applied 2026-10-28).**
 Justin, 28 Oct 2026: any technician, on any job, can raise a purchase order to
 any supplier against a cost centre, and it is emailed straight to the supplier
@@ -4302,6 +4350,7 @@ a shippable release.
 | **Time against variations: ship the phone build** | Justin | `0120` applied, ledger row recorded and PowerSync streams redeployed (2026-11-27). Only the phone build is left. Office: tick "Charged by the hour" on hourly variations. |
 | **Cost of mistakes: record 0119** | Justin | `0119` applied 2026-11-25 (gate test passed). Ledger row if not yet run: `insert into supabase_migrations.schema_migrations (version,name) values ('0119','mistake_tracking') on conflict do nothing;` Deploy the web, then the phone build. No PowerSync redeploy. Check Settings → Mistake categories. |
 | **Record the 24–25 Nov migrations; redeploy PowerSync** | Justin | The catch-up (0067 + 0070 + 0117, which did 0064–0066's job) and 0114, 0116, 0115 are applied and confirmed by a read-only check (nothing from 0060–0116 missing). Ledger rows: `insert into supabase_migrations.schema_migrations (version,name) values ('0064','restrict_site_writes_to_office_admin'),('0065','office_only_job_documents'),('0066','backflow_certificate_storage_policies'),('0067','job_todo_list'),('0070','page_load_indexes'),('0114','customer_address_doc_folders'),('0115','job_mistakes'),('0116','job_folders'),('0117','catch_up_sites_and_office_only_documents') on conflict do nothing;` Then **redeploy the PowerSync streams** (`tech_job_photos` lists `folder`; docs/powersync-deploy.md), then the phone build. Run `scripts/audit-job-documents.mjs` to mark priced Simpro attachments office-only. Add billing addresses to customers. |
+| **Clock-out backstop: check admin emails** | Justin | Nothing to switch on. The 7 am email goes to every active admin's `profiles.email`, so make sure those are right (and `EMAIL_FROM` is Resend-verified, as for supplier POs). The push's tap-through to the Time tab reaches phones with the next build. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |
 
 ### QA fixture — do not delete
