@@ -1002,6 +1002,59 @@ schedule so nobody books them; bookings already on those days get flagged.
   online leave read, so offline it says nothing; a withheld type reads
   "Unavailable".
 
+**Sick today in one click, and drag a booking's hours in Day view (29 Nov 2026; no migration; web only).**
+Justin: "a more simplistic way to mark someone is sick for the day … usually
+for the whole day", and "grab the end and drag it … through the hours of the
+day".
+- **Sick today** (office AND admin — office takes the sick calls; technicians
+  see nothing new): a rose thermometer "Sick" under each name in Day view and
+  in each technician's Week cell (on hover, beside "+"), from **7 days back**
+  (late-logged calls) onward, never on a day they already have full-day leave.
+  Click → confirm "Mark Dave sick for Mon 30 Nov?" listing that person's open
+  bookings that day ("will be flagged Needs reassigning"; past days just list
+  them) → `POST /api/schedule/sick-day {staffId, date}` → refresh; the existing
+  0112 leave tile and Needs reassigning flags do the rest. Undo: the leave
+  tile's dialog has **Remove (not sick)** for a one-day sick tile (or a
+  one-day tile whose type is withheld — the server decides) →
+  `DELETE …/sick-day {staffId, date}` (also `leaveId`; body or query).
+- **Route** (`app/api/schedule/sick-day/route.ts`): `requireOfficeOrAdmin`
+  first, then the SERVICE ROLE for the read/write — `staff_leave` stays
+  admin-only by RLS (no migration). POST: active profile, a real date 60 days
+  back to 400 ahead, writes ONE row (`sick`, start = end = date, 7.6 h, no
+  times, notes "Marked sick from the schedule", `created_by` the caller);
+  idempotent (sick leave already covering the day as a full day → ok with its
+  id); other full-day leave that day → 409. DELETE removes only one-day,
+  untimed sick rows not imported from Xero; multi-day, other types and Xero
+  imports → 409 ("change it in Staff → Cost & Leave"). Named columns, never
+  notes; fixed sentences; a database without the table/columns → 409. Rules
+  `lib/sick-day.ts` (tested `tests/unit/sick-day.test.ts`), route
+  `tests/unit/sick-day-route.test.ts`.
+- **Day-view hours drag** (`components/schedule/day-resize.ts`, web only —
+  kept out of `board-model.ts`, which is mirrored on the phone; tested
+  `tests/unit/day-resize.test.ts`): office/admin get left/right edge handles
+  on Day-view blocks (the Week `ResizeHandle`, pointer events, mouse and
+  touch; the handle stops propagation, so no move/menu/hover starts). Drag →
+  the start or end TIME, snapped to 15 min, ≥ 30 min, inside 00:00–23:59,
+  live in the block and a banner ("#101 Dave: 7:00 – 2:45"), auto-scrolls the
+  timeline at its edges, Esc cancels. Shapes (`planDayResize`): one-day block
+  → its time; **daily** booking → the DAILY hours on every booked day (banner
+  "every day"; days kept); continuous overnight block → start handle on its
+  first day, end on its last. Release → a NEW clash with their other bookings
+  (`newBookingClashes`) or a new leave day (0112) asks "Book anyway?"; then
+  `updateBooking` as the caller (the Week resize's write), snap back with the
+  reason on refusal, calendar push, `router.refresh()`. `all_day` turns off
+  once the hours move. No handles on closed jobs, unsaved / start-only
+  bookings, a technician's still-running self-started booking, a read-only
+  board, or for technicians.
+- Checked in Chromium with a throwaway mock page (not committed, 1500 px):
+  handles render; dragging #101's end wrote `07:00–14:45` (`all_day` false);
+  a daily booking's banner said "every day"; Sick → confirm listed the booking
+  → POST sent; Remove (not sick) offered on a sick tile; no console errors.
+  Not tried on a real touch device.
+- **Not done:** the phone's office Schedule tab has neither (schedule parity
+  is allowed — a follow-up if wanted); no part-day sick from the board (use
+  the Leave Log); Week view still resizes by days only.
+
 **Supplier POs from the phone (migration `0085` applied 2026-10-28).**
 Justin, 28 Oct 2026: any technician, on any job, can raise a purchase order to
 any supplier against a cost centre, and it is emailed straight to the supplier
