@@ -15,6 +15,14 @@ describe("routeForNotification", () => {
     expect(routeForNotification({ type: "job_sent_back", jobId })).toBe(`/job/${jobId}`);
   });
 
+  it("opens the job's Time tab on the entry for a clockout_backstop push", () => {
+    const jobId = "3f1c2a9e-1b2c-4d5e-8f90-1234567890ab";
+    const timeEntryId = "9a8b7c6d-1b2c-4d5e-8f90-1234567890ab";
+    expect(routeForNotification({ type: "clockout_backstop", jobId, timeEntryId })).toBe(`/job/${jobId}?tab=time&edit=${timeEntryId}`);
+    // a bad entry id still lands on the Time tab, never steers the route
+    expect(routeForNotification({ type: "clockout_backstop", jobId, timeEntryId: "x&tab=po" })).toBe(`/job/${jobId}?tab=time`);
+  });
+
   it("ignores payloads it does not recognise", () => {
     expect(routeForNotification(undefined)).toBeNull();
     expect(routeForNotification({})).toBeNull();

@@ -1,3 +1,4 @@
+import type { DigestSignOuts } from "@/lib/clockout-backstop";
 import { escapeHtml } from "@/lib/html";
 import type { MonthCoverage, UnallocatedSummary } from "@/lib/unallocated-bills";
 
@@ -31,6 +32,8 @@ export interface DigestInput {
   mistakes?: DigestMistakes | null;
   /** Reports → Unbilled work (lib/unbilled-work.ts): priced work done and not invoiced. null/undefined = couldn't be worked out, left out. */
   unbilled?: DigestUnbilled | null;
+  /** Clock-out backstop (lib/clockout-backstop.ts): work clocks still running from a previous day. null/undefined = couldn't be worked out, left out. */
+  signOuts?: DigestSignOuts | null;
 }
 
 export interface DigestUnbilled {
@@ -119,6 +122,15 @@ export function buildDigest(i: DigestInput): { subject: string; html: string; te
     "",
     `SUPPLIER POs STILL WAITING FOR THEIR INVOICE: ${i.awaitingInvoice.count}`,
     ...i.awaitingInvoice.oldest.map((p) => `  - ${p.poNumber}  ${p.supplier}  ordered ${p.orderedOn ?? "?"}`),
+    ...(i.signOuts && i.signOuts.count > 0
+      ? [
+          "",
+          `NOT SIGNED OUT: ${i.signOuts.count} clock${i.signOuts.count === 1 ? "" : "s"} still running from a previous day`,
+          ...i.signOuts.top.map((s) => `  - ${s.staffName}  ${s.job}  ${s.day}, on ${s.clockOn}`),
+          i.signOuts.count > i.signOuts.top.length ? `  …and ${i.signOuts.count - i.signOuts.top.length} more` : "",
+          `Fix the hours on each job's Time tab. Dashboard: ${i.appUrl}/dashboard`,
+        ]
+      : []),
     ...(i.unbilled ? ["", unbilledLine(i.unbilled), `See it all: ${i.appUrl}/dashboard/reports/unbilled`] : []),
     ...(i.mistakes
       ? [
@@ -163,6 +175,14 @@ ${h(`Overdue debtors: ${i.overdue.count} invoices, ${money(i.overdue.total)}`)}
 ${table(i.overdue.top.map((d) => row([escapeHtml(d.customer), `#${escapeHtml(String(d.invoiceNumber))}`, `due ${escapeHtml(d.dueDate ?? "?")}`, money(d.balance)])))}
 ${h(`Supplier POs still waiting for their invoice: ${i.awaitingInvoice.count}`)}
 ${table(i.awaitingInvoice.oldest.map((p) => row([escapeHtml(p.poNumber), escapeHtml(p.supplier), `ordered ${escapeHtml(p.orderedOn ?? "?")}`])))}
+${
+  i.signOuts && i.signOuts.count > 0
+    ? `${h(`Not signed out: ${i.signOuts.count} clock${i.signOuts.count === 1 ? "" : "s"} still running from a previous day`)}
+${table(i.signOuts.top.map((s) => row([escapeHtml(s.staffName), escapeHtml(s.job), escapeHtml(s.day), `on ${escapeHtml(s.clockOn)}`])))}
+${i.signOuts.count > i.signOuts.top.length ? `<p style="font-size:13px;color:#64748b;">…and ${i.signOuts.count - i.signOuts.top.length} more</p>` : ""}
+<p style="font-size:14px;margin:0;">Fix the hours on each job's Time tab — <a href="${escapeHtml(`${i.appUrl}/dashboard`)}">open the dashboard</a></p>`
+    : ""
+}
 ${
   i.unbilled
     ? `${h(escapeHtml(unbilledLine(i.unbilled)))}

@@ -65,6 +65,10 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]["key"];
 
+function initialTab(param: string | undefined): TabKey {
+  return TABS.some((t) => t.key === param) ? (param as TabKey) : "overview";
+}
+
 // Tabs that still make sense read-only. Time, Variations and Signature are
 // all actions, so they are hidden rather than shown disabled. Orders stays:
 // any tech may raise a supplier PO on any job (Justin, 28 Oct 2026) — it goes
@@ -83,7 +87,14 @@ const JOB_PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 const JOB_TYPES = ["service", "installation", "maintenance", "emergency", "quote", "project"] as const;
 
 export default function JobDetailScreen() {
-  const { id, schedule: scheduleParam, tech: techParam, day: dayParam } = useLocalSearchParams<{ id: string; schedule?: string; tech?: string; day?: string }>();
+  const { id, schedule: scheduleParam, tech: techParam, day: dayParam, tab: tabParam, edit: editParam } = useLocalSearchParams<{
+    id: string;
+    schedule?: string;
+    tech?: string;
+    day?: string;
+    tab?: string;
+    edit?: string;
+  }>();
   const router = useRouter();
   const isOfficeOrAdmin = useIsOfficeOrAdmin();
 
@@ -96,7 +107,12 @@ export default function JobDetailScreen() {
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
-  const [tab, setTab] = useState<TabKey>("overview");
+  // `?tab=time&edit=<entry>` — the 7 am "You didn't sign out" push
+  // (lib/push/notificationTaps.ts) lands on the Time tab with that entry's edit sheet.
+  const [tab, setTab] = useState<TabKey>(() => initialTab(tabParam));
+  useEffect(() => {
+    if (tabParam) setTab(initialTab(tabParam));
+  }, [tabParam, editParam]);
   const [editing, setEditing] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   // `?schedule=1&tech=&day=` — the Schedule tab's "Schedule an existing job"
@@ -577,6 +593,7 @@ export default function JobDetailScreen() {
             currentUserId={userId}
             scheduledCostCenterId={job.scheduled_cost_center_id}
             myBookings={bookings ? bookings.filter((b) => b.staff_id === userId) : null}
+            editEntryId={typeof editParam === "string" ? editParam : null}
           />
         )}
         {/* Truck & plant (Stage 7): the driver logs cartage against the job's cost centre. */}

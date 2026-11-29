@@ -37,6 +37,10 @@
     {
       "path": "/api/reports/weekly-digest",
       "schedule": "30 19 * * 0"
+    },
+    {
+      "path": "/api/reports/clockout-backstop",
+      "schedule": "0 20 * * 0-4"
     }
   ]
 }
