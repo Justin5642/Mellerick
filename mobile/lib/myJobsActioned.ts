@@ -26,12 +26,6 @@ export interface JobAction {
   at: string;
 }
 
-/** One of the user's WORK clock-ons on a job. */
-export interface JobClockOn {
-  job_id: string;
-  clock_in: string;
-}
-
 /**
  * A timestamp as JS parses it everywhere: Postgres' "2026-11-30 05:00:00+00"
  * (what a mirror can hold) → "2026-11-30T05:00:00+00:00".
@@ -63,41 +57,35 @@ export function latestInstant(isos: readonly (string | null | undefined)[]): str
 
 /**
  * Whether one job is hidden from this user's My Jobs. Hidden when they have
- * actioned it, and since their latest action:
- *   • none of THEIR bookings on it has a booked Melbourne day AFTER the
- *     action's day (0071/0079 day rules — never starts_at alone), and
- *   • they haven't clocked on to it again.
+ * actioned it and none of THEIR bookings on it has a booked Melbourne day
+ * AFTER the action's day (0071/0079 day rules — never starts_at alone).
  * Nothing else brings it back — not another booking later the same day, not
- * the office editing the job, not someone else's action.
+ * a clock-on (the auto-clock can clock them back on while still inside the
+ * fence, or on a later drive-past, and a technician's phone can't tell an
+ * auto clock-on from a manual one: tech_time_entries doesn't carry
+ * auto_clocked), not the office editing the job, not someone else's action.
  */
 export function isActionedOffMyJobs(input: {
   /** The user's own action times on this job (notes + queued). */
   actions: readonly string[];
   /** The user's own bookings on this job. */
   bookings: readonly Pick<ActionedBooking, "starts_at" | "ends_at" | "daily">[];
-  /** The user's own WORK clock-on times on this job. */
-  clockOns: readonly string[];
 }): boolean {
   const action = latestInstant(input.actions);
   if (!action) return false;
   const actionDay = dateKeyInBusinessTZ(normaliseTimestamp(action));
-  const actionT = instant(action);
   for (const b of input.bookings) {
     const days = scheduleDays({ scheduled_start: b.starts_at, scheduled_end: b.ends_at, schedule_daily: b.daily });
     if (days.some((d) => d.dateKey > actionDay)) return false;
-  }
-  for (const c of input.clockOns) {
-    const t = instant(c);
-    if (Number.isFinite(t) && t > actionT) return false;
   }
   return true;
 }
 
 /**
  * The jobs still on this user's My Jobs: every job except those
- * isActionedOffMyJobs hides. Only the user's own actions, bookings and
- * clock-ons count; the rest are ignored, so callers may pass whatever they
- * read for the jobs.
+ * isActionedOffMyJobs hides. Only the user's own bookings count (others are
+ * ignored, so callers may pass whatever they read for the jobs); actions must
+ * already be the user's own.
  */
 export function jobsStillOnMyJobs<J extends { id: string }>(
   jobs: readonly J[],
@@ -106,8 +94,6 @@ export function jobsStillOnMyJobs<J extends { id: string }>(
     /** Actions already known to be the user's (their own notes, queued markers). */
     actions: readonly JobAction[];
     bookings: readonly ActionedBooking[] | null;
-    /** The user's WORK clock-ons. */
-    clockOns: readonly JobClockOn[];
   },
 ): J[] {
   const by = <T extends { job_id: string }>(rows: readonly T[]) => {
@@ -121,13 +107,11 @@ export function jobsStillOnMyJobs<J extends { id: string }>(
   };
   const actions = by(data.actions);
   const bookings = by((data.bookings ?? []).filter((b) => b.staff_id === userId));
-  const clockOns = by(data.clockOns);
   return jobs.filter(
     (job) =>
       !isActionedOffMyJobs({
         actions: (actions.get(job.id) ?? []).map((a) => a.at),
         bookings: bookings.get(job.id) ?? [],
-        clockOns: (clockOns.get(job.id) ?? []).map((c) => c.clock_in),
       }),
   );
 }

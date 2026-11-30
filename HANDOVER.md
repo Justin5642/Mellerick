@@ -1114,19 +1114,20 @@ a stage-only sign-off (old Simpro jobs carry stages nobody closes).
   (`tests/unit/my-jobs-actioned-mirror.test.ts`): an ACTION is one of YOUR own
   `job_notes` with source `day_finish` or `stage_complete` (or, on the phone, the
   same action still queued — below). The job is hidden from your My Jobs when
-  your latest action exists and since then you have **no booking with a booked
-  Melbourne day after the action's day** (0071/0079 day rules via
-  `scheduleDays` — so a daily Mon–Tue booking finished on Monday stays) and **no
-  work clock-on after it**. Nothing else brings it back: not another booking
-  later the same day, not the office editing the job, not someone else's action.
+  your latest action exists and you have **no booking with a booked Melbourne
+  day after the action's day** (0071/0079 day rules via `scheduleDays` — so a
+  daily Mon–Tue booking finished on Monday stays). Nothing else brings it back:
+  not another booking later the same day, **not a clock-on** (the auto-clock can
+  clock you back on while still inside the fence or on a drive-past, and a
+  technician's phone can't tell auto from manual — `tech_time_entries` doesn't
+  carry `auto_clocked`), not the office editing the job, not someone else's action.
   Timestamps are compared as instants (Postgres text normalised). A job closing
   outright leaves by its status as before. Still findable by Search / Jobs.
 - **Phone** (`components/jobs/my-jobs-screen.tsx`, reloads on focus): after
   `listMyJobs` and `listMyJobBookings`, `listMyJobsActivity`
   (`mobile/lib/data/reads/myJobsActivity.ts`, `fromLocalOr`, identical shapes,
-  tested in `myJobsActivity.test.ts`) reads your own action notes and work
-  clock-ons (`job_id, created_at` / `job_id, clock_in` — never hours or a rate;
-  `tech_job_notes` and `tech_time_entries` already carry them), then
+  tested in `myJobsActivity.test.ts`) reads your own action notes (`job_id,
+  created_at` — `tech_job_notes` already carries them), then
   `jobsStillOnMyJobs` filters. A failed read hides nothing; without bookings the
   job's own window stands in. New device index `job_notes(author_id)`
   (`device-indexes.js`, added to `schema.ts` by hand). **Offline / at once:**
@@ -1135,8 +1136,8 @@ a stage-only sign-off (old Simpro jobs carry stages nobody closes).
   every Finish for today / sign-off / complete-as-technician, so the job drops
   as soon as you're back on My Jobs, before the queued note syncs.
 - **Web** (`app/dashboard/my-jobs/page.tsx` `withoutActionedJobs`): the same
-  rule on the server, as the caller — your action notes, then your bookings and
-  work clock-ons for those jobs only, named columns, `.in()` in chunks of 100;
+  rule on the server, as the caller — your action notes, then your bookings for
+  those jobs only, named columns, `.in()` in chunks of 100;
   any failure shows every job.
 - **Not changed:** the geofence site list (`listMyJobSites`), Today's run, the
   job screen. Reaches phones with the next build (no native module).

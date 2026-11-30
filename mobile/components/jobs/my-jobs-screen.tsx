@@ -97,10 +97,10 @@ export function MyJobsScreen() {
 
       // A job the user has finished for the day or signed off (a stage, or the
       // whole job while the sign-off is still queued) leaves My Jobs until
-      // they are booked on a later day or clock on again (lib/myJobsActioned.ts,
+      // they are booked on a later day (lib/myJobsActioned.ts,
       // Justin 30 Nov 2026). Still findable by Search. A failed read hides
       // nothing it can't prove — only this phone's own markers then apply.
-      let activity: MyJobsActivity = { actions: [], clockOns: [] };
+      let activity: MyJobsActivity = { actions: [] };
       try {
         activity = await listMyJobsActivity(user.id, all.map((j) => j.id));
       } catch (e) {
@@ -116,7 +116,6 @@ export function MyJobsScreen() {
       const data = jobsStillOnMyJobs(all, user.id, {
         actions: [...activity.actions, ...markers],
         bookings: ruleBookings,
-        clockOns: activity.clockOns,
       });
 
       setJobs(data);

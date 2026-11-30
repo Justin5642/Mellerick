@@ -30,9 +30,9 @@ type Db = Awaited<ReturnType<typeof createClient>>;
 
 /**
  * Drop the jobs this user has finished for the day or signed off (a stage)
- * since, unless they are booked on a later day or clocked on again
- * (lib/my-jobs-actioned.ts — the phone's My Jobs does the same). Reads as the
- * caller, named columns only (no hours, no rate). A failed read hides nothing.
+ * since, unless they are booked on a later day (lib/my-jobs-actioned.ts — the
+ * phone's My Jobs does the same; a clock-on, auto or manual, doesn't bring it
+ * back). Reads as the caller, named columns only. A failed read hides nothing.
  */
 async function withoutActionedJobs<J extends { id: string; scheduled_start: string | null; scheduled_end: string | null; schedule_daily: boolean | null }>(
   supabase: Db,
@@ -60,35 +60,18 @@ async function withoutActionedJobs<J extends { id: string; scheduled_start: stri
     if (actions.length === 0) return jobs;
     const actioned = [...new Set(actions.map((a) => a.job_id))];
 
-    const [bookingReads, entryReads] = await Promise.all([
-      Promise.all(
-        chunks(actioned).map((ids) =>
-          supabase.from("job_bookings").select("job_id, staff_id, starts_at, ends_at, daily").eq("staff_id", userId).in("job_id", ids),
-        ),
+    const bookingReads = await Promise.all(
+      chunks(actioned).map((ids) =>
+        supabase.from("job_bookings").select("job_id, staff_id, starts_at, ends_at, daily").eq("staff_id", userId).in("job_id", ids),
       ),
-      Promise.all(
-        chunks(actioned).map((ids) =>
-          supabase
-            .from("time_entries")
-            .select("job_id, clock_in")
-            .eq("staff_id", userId)
-            .eq("entry_type", "work")
-            .in("job_id", ids)
-            .order("clock_in", { ascending: false }),
-        ),
-      ),
-    ]);
-    if (entryReads.some((r) => r.error)) throw entryReads.find((r) => r.error)!.error;
+    );
     // No bookings table / a failed read: the job's own window stands in.
     const bookings: ActionedBooking[] = bookingReads.some((r) => r.error)
       ? jobs
           .filter((j) => j.scheduled_start)
           .map((j) => ({ job_id: j.id, staff_id: userId, starts_at: j.scheduled_start as string, ends_at: j.scheduled_end, daily: !!j.schedule_daily }))
       : bookingReads.flatMap((r) => (r.data ?? []) as ActionedBooking[]);
-    const clockOns = entryReads
-      .flatMap((r) => (r.data ?? []) as { job_id: string | null; clock_in: string | null }[])
-      .filter((e): e is { job_id: string; clock_in: string } => !!e.job_id && !!e.clock_in);
-    return jobsStillOnMyJobs(jobs, userId, { actions, bookings, clockOns });
+    return jobsStillOnMyJobs(jobs, userId, { actions, bookings });
   } catch (e) {
     console.warn("[my-jobs] couldn't check finished-for-today jobs; showing all:", e);
     return jobs;
@@ -178,7 +161,7 @@ export default async function MyJobsPage() {
   for (const row of (crew ?? []) as any[]) if (row.jobs) byId.set(row.jobs.id, row.jobs);
 
   // Finished for the day / signed off → off the list until booked on a later
-  // day or clocked on again. Still findable from the Jobs list and search.
+  // day. Still findable from the Jobs list and search.
   const visible = await withoutActionedJobs(supabase, user.id, [...byId.values()]);
 
   // "Today" is every job BOOKED today (occupiesDay), so a multi-day job
