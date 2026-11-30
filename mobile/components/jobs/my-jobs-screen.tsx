@@ -28,6 +28,9 @@ import { myJobEntries, splitMyJobEntries, type Booking, type MyJobEntry } from "
 import type { ScheduledJobWindow } from "../../lib/scheduling";
 import { loadTodaysRunCount, runCardTitle } from "../../lib/todaysRun";
 import { isSentBack } from "../../lib/sentBack";
+import { listMyJobsActivity, type MyJobsActivity } from "../../lib/data/reads/myJobsActivity";
+import { actionedMarkers } from "../../lib/myJobsActionedMarkers";
+import { jobsStillOnMyJobs, type ActionedBooking } from "../../lib/myJobsActioned";
 
 interface Job {
   id: string;
@@ -81,18 +84,43 @@ export function MyJobsScreen() {
 
       loadTodaysRunCount().then(setRunCount, () => setRunCount(0));
 
-      const data = await listMyJobs(user.id);
-      setJobs(data);
-      setUserId(user.id);
+      const all = await listMyJobs(user.id);
 
       // Bookings refine the list; they must never be what empties it. A
       // failure keeps the job-level cards (and says so in the log).
       let read: Booking[] | null = null;
       try {
-        read = await listMyJobBookings(user.id, data.map((j) => j.id));
+        read = await listMyJobBookings(user.id, all.map((j) => j.id));
       } catch (e) {
         console.warn("[my-jobs] bookings unavailable; showing job-level times:", e);
       }
+
+      // A job the user has finished for the day or signed off (a stage, or the
+      // whole job while the sign-off is still queued) leaves My Jobs until
+      // they are booked on a later day or clock on again (lib/myJobsActioned.ts,
+      // Justin 30 Nov 2026). Still findable by Search. A failed read hides
+      // nothing it can't prove — only this phone's own markers then apply.
+      let activity: MyJobsActivity = { actions: [], clockOns: [] };
+      try {
+        activity = await listMyJobsActivity(user.id, all.map((j) => j.id));
+      } catch (e) {
+        console.warn("[my-jobs] finished-for-today notes unavailable:", e);
+      }
+      const markers = await actionedMarkers(user.id);
+      // Without bookings, each job's own window stands in as the user's.
+      const ruleBookings: ActionedBooking[] =
+        read ??
+        all
+          .filter((j) => j.scheduled_start)
+          .map((j) => ({ job_id: j.id, staff_id: user.id, starts_at: j.scheduled_start as string, ends_at: j.scheduled_end, daily: j.schedule_daily }));
+      const data = jobsStillOnMyJobs(all, user.id, {
+        actions: [...activity.actions, ...markers],
+        bookings: ruleBookings,
+        clockOns: activity.clockOns,
+      });
+
+      setJobs(data);
+      setUserId(user.id);
       setBookings(read);
       void loadStageNames(read, user.id);
     } catch (e) {

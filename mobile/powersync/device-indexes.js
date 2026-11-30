@@ -54,4 +54,7 @@ module.exports = {
   job_bookings: { job_start: ['job_id', 'starts_at'], staff: ['staff_id'] },
   // reads/jobPhotos.ts: job_id = ?
   job_photos: { job: ['job_id'] },
+  // reads/myJobsActivity.ts: author_id = ? (My Jobs drops a job the user
+  // finished for the day / signed off — their own day_finish / stage_complete notes).
+  job_notes: { author: ['author_id'] },
 };
