@@ -1103,6 +1103,45 @@ sites with no map pin"); this is the next-morning net for the ones that slipped.
 - **No money anywhere** — names, job numbers/titles, days and clock-on times.
 - **Not checked** against live Expo or Resend (mocked in tests).
 
+**My Jobs drops a job once you've actioned it (30 Nov 2026; no migration, no stream change).**
+Justin: "It needs to come off my jobs as soon as someone has either marked it
+complete or finished for the day. If they are there the next day, it'll be
+scheduled to them." Before, My Jobs listed every open job you were lead or crew
+on until the WHOLE job closed — and "Finish for today" never closes it, nor does
+a stage-only sign-off (old Simpro jobs carry stages nobody closes).
+- **Rule** `lib/my-jobs-actioned.ts` (pure, `tests/unit/my-jobs-actioned.test.ts`),
+  mirrored byte for byte below the imports at `mobile/lib/myJobsActioned.ts`
+  (`tests/unit/my-jobs-actioned-mirror.test.ts`): an ACTION is one of YOUR own
+  `job_notes` with source `day_finish` or `stage_complete` (or, on the phone, the
+  same action still queued — below). The job is hidden from your My Jobs when
+  your latest action exists and you have **no booking with a booked Melbourne
+  day after the action's day** (0071/0079 day rules via `scheduleDays` — so a
+  daily Mon–Tue booking finished on Monday stays). Nothing else brings it back:
+  not another booking later the same day, **not a clock-on** (the auto-clock can
+  clock you back on while still inside the fence or on a drive-past, and a
+  technician's phone can't tell auto from manual — `tech_time_entries` doesn't
+  carry `auto_clocked`), not the office editing the job, not someone else's action.
+  Timestamps are compared as instants (Postgres text normalised). A job closing
+  outright leaves by its status as before. Still findable by Search / Jobs.
+- **Phone** (`components/jobs/my-jobs-screen.tsx`, reloads on focus): after
+  `listMyJobs` and `listMyJobBookings`, `listMyJobsActivity`
+  (`mobile/lib/data/reads/myJobsActivity.ts`, `fromLocalOr`, identical shapes,
+  tested in `myJobsActivity.test.ts`) reads your own action notes (`job_id,
+  created_at` — `tech_job_notes` already carries them), then
+  `jobsStillOnMyJobs` filters. A failed read hides nothing; without bookings the
+  job's own window stands in. New device index `job_notes(author_id)`
+  (`device-indexes.js`, added to `schema.ts` by hand). **Offline / at once:**
+  `useSignoff` records a marker (`mobile/lib/myJobsActionedMarkers.ts`,
+  AsyncStorage per user: job → action time, pruned after 14 days, tested) on
+  every Finish for today / sign-off / complete-as-technician, so the job drops
+  as soon as you're back on My Jobs, before the queued note syncs.
+- **Web** (`app/dashboard/my-jobs/page.tsx` `withoutActionedJobs`): the same
+  rule on the server, as the caller — your action notes, then your bookings for
+  those jobs only, named columns, `.in()` in chunks of 100;
+  any failure shows every job.
+- **Not changed:** the geofence site list (`listMyJobSites`), Today's run, the
+  job screen. Reaches phones with the next build (no native module).
+
 **Supplier POs from the phone (migration `0085` applied 2026-10-28).**
 Justin, 28 Oct 2026: any technician, on any job, can raise a purchase order to
 any supplier against a cost centre, and it is emailed straight to the supplier

@@ -302,6 +302,10 @@ const job_notes = new Table({
   created_at: column.text,
   source: column.text,
   sync_office: column.integer,
+}, {
+  indexes: {
+    author: ['author_id'],
+  },
 });
 
 const job_photos = new Table({

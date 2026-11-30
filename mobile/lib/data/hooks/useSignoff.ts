@@ -5,6 +5,7 @@ import { persistOutboxAttachmentFromBase64 } from "../attachments";
 import { getOpenWorkEntryOnJob } from "../reads/clock";
 import { currentFix } from "../../clockFix";
 import type { StageSignOff } from "../repositories/signature";
+import { rememberJobActioned } from "../../myJobsActionedMarkers";
 
 // Write-side hook for customer sign-off / job completion. Persists the signature
 // PNG (base64 from the canvas) to durable storage, enqueues the compound
@@ -71,6 +72,8 @@ export function useSignoff(): Signoff {
       signedOffDate: input.signedOffDate,
       stages: input.stages,
     });
+    // Off My Jobs at once (lib/myJobsActioned.ts), before the queued writes sync.
+    await rememberJobActioned(input.uploadedBy, input.jobId);
     const clockedOut = await clockOutOfJob(input.uploadedBy, input.jobId);
     return { photoId, storagePath, clockedOut, synced: await flush() };
   }, [layer, flush, clockOutOfJob]);
@@ -84,6 +87,7 @@ export function useSignoff(): Signoff {
       stages: input.stages,
       authorId: input.staffId,
     });
+    await rememberJobActioned(input.staffId, input.jobId);
     const clockedOut = await clockOutOfJob(input.staffId, input.jobId);
     return { clockedOut, synced: await flush() };
   }, [layer, flush, clockOutOfJob]);
@@ -97,6 +101,7 @@ export function useSignoff(): Signoff {
       note: input.note,
       stages: input.stages,
     });
+    await rememberJobActioned(input.staffId, input.jobId);
     const clockedOut = await clockOutOfJob(input.staffId, input.jobId);
     return { clockedOut, synced: await flush() };
   }, [layer, flush, clockOutOfJob]);

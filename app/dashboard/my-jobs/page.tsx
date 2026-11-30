@@ -11,12 +11,72 @@ import { scheduleDays } from "@/lib/scheduling";
 import { formatScheduleDates, nextScheduleDay, scheduleDayOn } from "@/lib/schedule-form";
 import { jobStatusColors } from "@/lib/badge-colors";
 import { isSentBack } from "@/lib/sent-back";
+import { jobsStillOnMyJobs, MY_JOBS_ACTION_SOURCES, type ActionedBooking } from "@/lib/my-jobs-actioned";
 
 // Only what the cards below render (admin_status = the "Sent back" tag, 0122).
 // Technicians land here, so the job row is
 // named column by column rather than "*" — nothing on it they do not see.
 const JOB_COLUMNS =
   "id, job_number, title, status, admin_status, scheduled_start, scheduled_end, schedule_daily, customers(name), sites(address_line1, suburb, site_lat, site_lng)";
+
+const IN_CHUNK = 100;
+function chunks<T>(ids: readonly T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < ids.length; i += IN_CHUNK) out.push(ids.slice(i, i + IN_CHUNK));
+  return out;
+}
+
+type Db = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * Drop the jobs this user has finished for the day or signed off (a stage)
+ * since, unless they are booked on a later day (lib/my-jobs-actioned.ts — the
+ * phone's My Jobs does the same; a clock-on, auto or manual, doesn't bring it
+ * back). Reads as the caller, named columns only. A failed read hides nothing.
+ */
+async function withoutActionedJobs<J extends { id: string; scheduled_start: string | null; scheduled_end: string | null; schedule_daily: boolean | null }>(
+  supabase: Db,
+  userId: string,
+  jobs: J[],
+): Promise<J[]> {
+  if (jobs.length === 0) return jobs;
+  try {
+    const noteReads = await Promise.all(
+      chunks(jobs.map((j) => j.id)).map((ids) =>
+        supabase
+          .from("job_notes")
+          .select("job_id, created_at")
+          .eq("author_id", userId)
+          .in("source", [...MY_JOBS_ACTION_SOURCES])
+          .in("job_id", ids)
+          .order("created_at", { ascending: false }),
+      ),
+    );
+    if (noteReads.some((r) => r.error)) throw noteReads.find((r) => r.error)!.error;
+    const actions = noteReads
+      .flatMap((r) => (r.data ?? []) as { job_id: string | null; created_at: string | null }[])
+      .filter((n): n is { job_id: string; created_at: string } => !!n.job_id && !!n.created_at)
+      .map((n) => ({ job_id: n.job_id, at: n.created_at }));
+    if (actions.length === 0) return jobs;
+    const actioned = [...new Set(actions.map((a) => a.job_id))];
+
+    const bookingReads = await Promise.all(
+      chunks(actioned).map((ids) =>
+        supabase.from("job_bookings").select("job_id, staff_id, starts_at, ends_at, daily").eq("staff_id", userId).in("job_id", ids),
+      ),
+    );
+    // No bookings table / a failed read: the job's own window stands in.
+    const bookings: ActionedBooking[] = bookingReads.some((r) => r.error)
+      ? jobs
+          .filter((j) => j.scheduled_start)
+          .map((j) => ({ job_id: j.id, staff_id: userId, starts_at: j.scheduled_start as string, ends_at: j.scheduled_end, daily: !!j.schedule_daily }))
+      : bookingReads.flatMap((r) => (r.data ?? []) as ActionedBooking[]);
+    return jobsStillOnMyJobs(jobs, userId, { actions, bookings });
+  } catch (e) {
+    console.warn("[my-jobs] couldn't check finished-for-today jobs; showing all:", e);
+    return jobs;
+  }
+}
 
 function JobCard({ job }: { job: any }) {
   // A multi-day job's times are its daily hours (scheduleDays' first block
@@ -100,13 +160,17 @@ export default async function MyJobsPage() {
   for (const job of primary ?? []) byId.set(job.id, job);
   for (const row of (crew ?? []) as any[]) if (row.jobs) byId.set(row.jobs.id, row.jobs);
 
+  // Finished for the day / signed off → off the list until booked on a later
+  // day. Still findable from the Jobs list and search.
+  const visible = await withoutActionedJobs(supabase, user.id, [...byId.values()]);
+
   // "Today" is every job BOOKED today (occupiesDay), so a multi-day job
   // (schedule_daily, 0071) that started on Monday is still here on
   // Wednesday. Everything else is "Upcoming", dated and ordered by its next
   // booked day — or, once every booked day is behind it (still open), by its
   // start, which sorts it first as before. Unscheduled last.
   const todayKey = dateKeyInBusinessTZ(new Date());
-  const rows = [...byId.values()].map((job) => ({
+  const rows = visible.map((job) => ({
     job,
     today: scheduleDayOn(job, todayKey),
     next: nextScheduleDay(job, todayKey),
