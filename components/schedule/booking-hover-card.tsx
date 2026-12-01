@@ -158,6 +158,7 @@ export function BookingHoverCard({
   overText,
   leaveText,
   actualText = null,
+  doneText = null,
   onPointerEnter,
   onPointerLeave,
 }: {
@@ -173,6 +174,8 @@ export function BookingHoverCard({
   leaveText: string | null;
   /** "Clocked 7:42–3:10 · 7.5 h" — what was actually clocked (office/admin only; null otherwise). */
   actualText?: string | null;
+  /** "Finished for the day at 3:12 pm" or "Stage signed off at 3:12 pm" (lib/booking-done-for-day.ts; office/admin only). */
+  doneText?: string | null;
   onPointerEnter: () => void;
   onPointerLeave: () => void;
 }) {
@@ -208,8 +211,13 @@ export function BookingHoverCard({
         </span>
       </div>
 
-      {(overText || leaveText || d.attendance) && (
+      {(overText || leaveText || d.attendance || doneText) && (
         <div className="mt-2 space-y-1">
+          {doneText && (
+            <p data-hover-done className="rounded bg-emerald-50 px-2 py-1 font-semibold text-emerald-800">
+              ✓ {doneText}
+            </p>
+          )}
           {d.attendance && (
             <p className={cn("rounded px-2 py-1 font-semibold", d.attendance.startsWith(DIDNT_MAKE_IT) ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-800")}>
               {d.attendance}

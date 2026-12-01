@@ -1177,6 +1177,77 @@ day".
   is allowed — a follow-up if wanted); no part-day sick from the board (use
   the Leave Log); Week view still resizes by days only.
 
+**Schedule: Done for the day, readable toasts, no overlapping text, not-attended by person (1 Dec 2026; no migration).**
+Justin: "jobs completed for that day should say completed for the day once
+hours have been put in" (Iggy, 24 Nov, 327 Sessions Road still showed open
+after he pressed Finish for today); "some writing over the top of each
+other"; the green "scheduled" box "too far at the top of the screen to read";
+and "a filter by person" on "bookings not attended" to send each person their
+list. No stream change; nothing written.
+- **Done for the day** (office/admin only; web board + the phone's office
+  Schedule tab). Rule `lib/booking-done-for-day.ts` (pure, tested in
+  `tests/unit/booking-done-for-day.test.ts`), mirrored byte for byte below the
+  imports at `mobile/lib/bookingDoneForDay.ts`
+  (`tests/unit/booking-done-for-day-mirror.test.ts`): a booking's day is done
+  when ITS technician has their own `job_notes` row with source `day_finish`
+  ("Finish for today") or `stage_complete` (stage-only sign-off) on that job,
+  created on that Melbourne day, and the day is one of the booking's booked
+  days (0071/0079 via `scheduleDays`) — the same signal as My Jobs
+  (`lib/my-jobs-actioned.ts`). A whole-job sign-off already shows Completed;
+  a clock-off alone does NOT count. A booking done on any day is never "Not
+  attended" (`withoutDoneBookings`). Reads, as the CALLER: web
+  `lib/booking-done-for-day-data.ts` `loadDoneNotes` (the schedule page;
+  `id, job_id, author_id, source, created_at` — never the note's text;
+  candidate jobs only, `.in()` in chunks of 100, paged, 60 days back), phone
+  `listDoneNotes` in `mobile/lib/data/reads/attendance.ts` (online,
+  best-effort). A failed read tags nothing. `BoardBooking.done_days` (both
+  board-model mirrors) carries the day keys.
+  - **Web:** the block turns green (emerald tint and border, solid — Completed
+    stays slate and dashed), "✓" before the job number and "✓ Done for the
+    day ·" first on its title line (Week, Day, drag overlay); the hover card
+    says "Finished for the day at 3:12 pm" / "Stage signed off at …"; the
+    List tab lists "✓ Done for the day Mon 30 Nov · Iggy" under the job row
+    (`components/schedule/done-for-day-tag.tsx`).
+  - **Phone:** the same green block and title prefix in `ScheduleGrid`, and a
+    "✓ Done for the day ·" prefix on List rows. Next build (no native module).
+- **Overlapping / cut-off text on the web board.** Found with a throwaway
+  Chromium harness (dense mock data, 1280/1366/1920 px, a text-overlap
+  detector, not committed): no two pieces of text were drawn over each other
+  in Week or Day, but a block is a fixed three lines tall and "Not attended",
+  "Didn't make it", "Added by technician" (and the new tag) were extra lines
+  below the third — cut off at the block's bottom edge, half drawn or not
+  shown at all. They are now inline at the front of the title line, as on the
+  phone's block (`AddedByTechnicianTag` / `BookingAttendanceTag` take
+  `inline`), with the whole line on hover; the cost-centre / note line
+  truncates both parts; the red "now" line in Day view goes BEHIND the
+  blocks (it was struck through their text). Also seen, not changed:
+  `app/globals.css` sets `--font-sans: var(--font-sans)` (self-reference), so
+  the whole website renders in the browser's default serif, not Geist — a
+  one-line fix (`var(--font-geist-sans)`) that changes every page's look, so
+  left for Justin to approve; and a pre-existing nested `<a>` hydration warning
+  on the board in dev.
+- **Toasts at the bottom** (`app/layout.tsx`): sonner was `top-right` — on a
+  phone in a Safari tab it sat under the status bar / notch, and on a laptop
+  it was tight under the browser bars. Now `bottom-right` (24 px in) on a
+  desktop and full width at the bottom on a phone, above the home indicator
+  (`env(safe-area-inset-bottom)`); `richColors` kept. The board's sticky
+  banners (copy / cut / schedule / place) were checked at 375 px and 1366 px:
+  they stick below the phone's top bar (the scroll container's padding), not
+  under it — unchanged.
+- **"N bookings not attended" by person** (`components/schedule/not-attended-summary.tsx`,
+  rules `lib/not-attended-list.ts`, tested in `tests/unit/not-attended-list.test.ts`):
+  chips All / each technician with a count; the list shows day(s), job,
+  address (site street, suburb) and cost centre, oldest first. **Copy list**
+  puts plain text on the clipboard ("Bookings not attended — Dave Smith" then
+  "• Mon 24 Nov — #2594 Templestowe, 12 Smith St, Templestowe — Sewer"; All =
+  grouped by person); **Print / Save as PDF** opens a plain printable page
+  (escaped) and the print dialog. No money. The phone's office tab has no
+  not-attended list (only the tags), so no filter there.
+- Checked in Chromium with the harness: the green Done blocks, the hover
+  line, the List tags, the inline flags in Week and Day, the chips, Copy (the
+  clipboard text above) and the print page, toasts at the bottom on desktop
+  and 390 px. Phone not checked on a device.
+
 **Clock-out backstop: 7 am admin email, Monday email line, morning push (29 Nov 2026; no migration).**
 Justin: every technician signs out at the end of each working day. The phone
 already asks at 17:00 and 19:00 ("Still clocked on", see "Clock prompts for

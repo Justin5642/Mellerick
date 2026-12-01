@@ -72,7 +72,11 @@ import { AddedByTechnicianTag } from "./added-by-technician-tag";
 import { BookingAttendanceTag } from "./booking-attendance-tag";
 import { BookingMissedDialog, type MissedTarget } from "./booking-missed-dialog";
 import { NotAttendedSummary, type NotAttendedRow } from "./not-attended-summary";
-import type { NotAttendedItem } from "@/lib/booking-attendance";
+import { shortSiteAddress } from "@/lib/not-attended-list";
+import { DONE_FOR_DAY, doneDetailText, isDoneAnyDay, isDoneOn, type DoneDay } from "@/lib/booking-done-for-day";
+import { DoneForDayTag } from "./done-for-day-tag";
+import { isMissed, missedTagText, NOT_ATTENDED, type NotAttendedItem } from "@/lib/booking-attendance";
+import { ADDED_BY_TECHNICIAN } from "@/lib/self-start-booking";
 import {
   applyBoardMove,
   buildBoardIndex,
@@ -484,7 +488,7 @@ const WEB_HOUR_WIDTH = 84;
 const NAME_COLUMN_WIDTH = 168;
 
 /** The phone's block colours: status tint, completed slate + dashed, over amber, on leave rose. */
-function blockStyle(job: BoardJob, over: OverHours | null | undefined, reassign: boolean): React.CSSProperties {
+function blockStyle(job: BoardJob, over: OverHours | null | undefined, reassign: boolean, doneToday = false): React.CSSProperties {
   const completed = isClosedJob(job);
   const tone = completed ? null : scheduleBlockTones[job.status] ?? null;
   const style: React.CSSProperties = {
@@ -495,6 +499,9 @@ function blockStyle(job: BoardJob, over: OverHours | null | undefined, reassign:
     borderLeftWidth: 4,
   };
   if (completed) Object.assign(style, { backgroundColor: "#f1f5f9", borderColor: "#94a3b8", borderStyle: "dashed", opacity: 0.85 });
+  // Done for the day (1 Dec 2026): finished-looking like Completed, but green
+  // and solid — the job is still open, only this technician's day is done.
+  else if (doneToday) Object.assign(style, { backgroundColor: "#ecfdf5", borderColor: "#059669" });
   if (over && !reassign) Object.assign(style, { borderColor: "#d97706", borderWidth: 2, borderLeftWidth: 4 });
   if (reassign) Object.assign(style, { borderColor: "#e11d48", borderWidth: 2, borderLeftWidth: 4 });
   return style;
@@ -505,16 +512,37 @@ type BlockBodyProps = { entry: BoardEntry; tag: TileTag; reassign?: boolean; ove
 function BlockBody({ entry, tag, reassign, over, view }: BlockBodyProps) {
   const { job, booking } = entry;
   const completed = isClosedJob(job);
+  const doneToday = !completed && isDoneOn(booking, entry.day.dateKey);
+  // Every flag sits at the front of the title line, as on the phone's block
+  // (1 Dec 2026): a block is three lines tall, and tags on lines of their own
+  // were cut off at its bottom edge, half drawn. The whole line is on hover.
+  const flags = [
+    completed ? (job.status === "completed" ? "Completed" : statusLabel(job.status)) : null,
+    doneToday ? `✓ ${DONE_FOR_DAY}` : null,
+    isMissed(booking) ? missedTagText(booking) : booking.not_attended ? NOT_ATTENDED : null,
+    booking.added_by_technician ? `${ADDED_BY_TECHNICIAN}${booking.running ? " · on now" : ""}` : null,
+    reassign ? NEEDS_REASSIGNING : null,
+    over ? `⚠ Over ${formatOverHours(over.usedHours)}/${formatOverHours(over.allowedHours)}` : null,
+    view === "week" ? formatTime(entry.day.startIso) : null,
+    job.title,
+  ].filter(Boolean);
   return (
     <>
       <div className="flex items-center justify-between gap-1">
         <p className={cn("min-w-0 truncate text-xs font-extrabold leading-4", completed ? "text-slate-500" : "text-slate-900")}>
-          {completed ? "✓ " : ""}#{job.job_number}
+          {completed ? "✓ " : doneToday ? <span className="text-emerald-700">✓ </span> : ""}#{job.job_number}
         </p>
         <TileStaffTag tag={tag} />
       </div>
-      <p className={cn("truncate text-[11px] leading-4", completed ? "text-slate-500" : "text-slate-700")}>
+      <p className={cn("truncate text-[11px] leading-4", completed ? "text-slate-500" : "text-slate-700")} title={flags.join(" · ")}>
         {completed ? (job.status === "completed" ? "Completed · " : `${statusLabel(job.status)} · `) : ""}
+        {doneToday && (
+          <span className="font-extrabold text-emerald-700" data-done-for-day={entry.day.dateKey}>
+            ✓ {DONE_FOR_DAY} ·{" "}
+          </span>
+        )}
+        <BookingAttendanceTag booking={booking} inline />
+        <AddedByTechnicianTag booking={booking} inline />
         {reassign && <span className="font-extrabold text-rose-700" title="This technician is on leave this day">{NEEDS_REASSIGNING} · </span>}
         {over && (
           <span className="font-extrabold text-amber-700" title={over.text} data-over-hours={over.level}>
@@ -525,18 +553,16 @@ function BlockBody({ entry, tag, reassign, over, view }: BlockBodyProps) {
         {job.title}
       </p>
       {(booking.cost_center_name || booking.note) && (
-        <p className="flex min-w-0 items-center gap-1 truncate text-[10px] leading-4">
-          {booking.cost_center_name && <span className="truncate font-medium text-cyan-700">{booking.cost_center_name}</span>}
+        <p className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap text-[10px] leading-4">
+          {booking.cost_center_name && <span className="min-w-0 flex-shrink truncate font-medium text-cyan-700" title={booking.cost_center_name}>{booking.cost_center_name}</span>}
           {booking.note && (
-            <span className="flex min-w-0 items-center gap-0.5 text-amber-700" title={booking.note}>
+            <span className="flex min-w-0 flex-1 items-center gap-0.5 text-amber-700" title={booking.note}>
               <StickyNote className="h-2.5 w-2.5 flex-shrink-0" aria-hidden />
               <span className="truncate">{booking.note}</span>
             </span>
           )}
         </p>
       )}
-      <AddedByTechnicianTag booking={booking} className="text-[10px]" />
-      <BookingAttendanceTag booking={booking} className="text-[10px]" />
     </>
   );
 }
@@ -718,7 +744,7 @@ function DraggableBlock({
       >
         <div
           className={cn("@container h-full overflow-hidden rounded-lg py-[3px] hover:brightness-[0.97]", handles ? "px-2.5" : "px-1.5")}
-          style={blockStyle(job, over, reassign)}
+          style={blockStyle(job, over, reassign, isDoneOn(booking, entry.day.dateKey))}
         >
           <BlockBody entry={entry} tag={tag} reassign={reassign} over={over} view={view} />
         </div>
@@ -846,7 +872,7 @@ function DroppableTimelineRow({
 function NowLine({ dayKey, startHour, width }: { dayKey: string; startHour: number; width: number }) {
   const x = (minutesIntoDay(new Date().toISOString(), dayKey) / 60 - startHour) * WEB_HOUR_WIDTH;
   if (x <= 0 || x >= width) return null;
-  return <div aria-hidden className="pointer-events-none absolute inset-y-0 z-[2] w-0.5 bg-red-600/60" style={{ left: x }} />;
+  return <div aria-hidden className="pointer-events-none absolute inset-y-0 z-0 w-0.5 bg-red-600/60" style={{ left: x }} />;
 }
 
 // A single (staff-or-unassigned) x (day) cell in the week grid — droppable
@@ -1016,13 +1042,18 @@ const boardCollision: CollisionDetection = (args) => {
 
 /** Everyone booked on a job, in booking order, once each. */
 /** The List tab's "Didn't make it" / "Not attended" lines for a job's bookings (27 Nov 2026). */
-function ListAttendanceTags({ bookings, staffById }: { bookings: readonly BoardBooking[]; staffById: Map<string, StaffMember> }) {
+function ListAttendanceTags({ bookings, staffById, todayKey }: { bookings: readonly BoardBooking[]; staffById: Map<string, StaffMember>; todayKey: string }) {
   const flagged = bookings.filter((b) => b.missed_reason || b.not_attended);
-  if (flagged.length === 0) return null;
+  const done = bookings.filter((b) => isDoneAnyDay(b));
+  if (flagged.length === 0 && done.length === 0) return null;
+  const who = (b: BoardBooking) => (b.staff_id ? staffById.get(b.staff_id)?.full_name : null);
   return (
     <div className="flex flex-wrap gap-x-3">
+      {done.map((b) => (
+        <DoneForDayTag key={`done-${b.id}`} booking={b} todayKey={todayKey} who={who(b)} className="text-xs" />
+      ))}
       {flagged.map((b) => (
-        <BookingAttendanceTag key={b.id} booking={b} who={b.staff_id ? staffById.get(b.staff_id)?.full_name : null} className="text-xs" />
+        <BookingAttendanceTag key={b.id} booking={b} who={who(b)} className="text-xs" />
       ))}
     </div>
   );
@@ -1045,6 +1076,7 @@ const PINNED_NAME =
 const NO_LEAVE: ScheduleLeave[] = [];
 const NO_NOT_ATTENDED: NotAttendedItem[] = [];
 const NO_ACTUAL_JOBS: Record<string, ActualJobLabel> = {};
+const NO_DONE: Record<string, DoneDay[]> = {};
 
 export function TeamScheduleView({
   jobs,
@@ -1058,6 +1090,7 @@ export function TeamScheduleView({
   viewerId = null,
   overHours = null,
   notAttended = NO_NOT_ATTENDED,
+  doneForDay = NO_DONE,
   actuals = null,
   actualJobs = NO_ACTUAL_JOBS,
 }: {
@@ -1080,6 +1113,8 @@ export function TeamScheduleView({
   overHours?: HoursByJob | null;
   /** Past bookings nobody clocked on to (lib/booking-attendance.ts) — office/admin only; [] otherwise. */
   notAttended?: NotAttendedItem[];
+  /** Each booking's "Done for the day" days with when (lib/booking-done-for-day.ts) — office/admin only; {} otherwise. */
+  doneForDay?: Record<string, DoneDay[]>;
   /**
    * What was actually clocked (lib/schedule-actuals.ts) — office/admin only;
    * null for a technician, or when the read failed (nothing drawn then).
@@ -1327,12 +1362,26 @@ export function TeamScheduleView({
   const notAttendedRows = useMemo<NotAttendedRow[]>(() => {
     const byId = new Map(boardJobs.map((j) => [j.id, j]));
     const names = new Map(staff.map((s) => [s.id, s.full_name]));
+    const bookingById = new Map(bookings.map((b) => [b.id, b]));
     return notAttended.flatMap((n) => {
       const job = byId.get(n.jobId);
       if (!job) return [];
-      return [{ bookingId: n.bookingId, jobId: n.jobId, jobNumber: job.job_number, title: job.title, staffName: names.get(n.staffId) ?? "Unknown", dayKeys: n.dayKeys }];
+      const booking = bookingById.get(n.bookingId);
+      return [
+        {
+          bookingId: n.bookingId,
+          jobId: n.jobId,
+          jobNumber: job.job_number,
+          title: job.title,
+          staffId: n.staffId,
+          staffName: names.get(n.staffId) ?? "Unknown",
+          dayKeys: n.dayKeys,
+          address: shortSiteAddress(job.sites),
+          costCentre: booking?.cost_center_name ?? null,
+        },
+      ];
     });
-  }, [notAttended, boardJobs, staff]);
+  }, [notAttended, boardJobs, staff, bookings]);
   const reassignOn = (entry: BoardEntry) => reassign.get(entry.booking.id)?.some((c) => c.dateKey === entry.day.dateKey) ?? false;
   const leaveOn = (staffId: string, dateKey: string) => leaveIndex.get(staffId)?.get(dateKey) ?? [];
   // The leave day whose details are open, and a pending "book anyway?" question.
@@ -2901,7 +2950,7 @@ export function TeamScheduleView({
             <TodoDragCard job={activeTodo} />
           ) : activeEntry && !menu ? (
             <div className="w-48 rounded-lg bg-white shadow-lg rotate-1" style={{ height: BLOCK_HEIGHT }}>
-              <div className="h-full overflow-hidden rounded-lg px-1.5 py-[3px]" style={blockStyle(activeEntry.job, overOn(activeEntry), reassignOn(activeEntry))}>
+              <div className="h-full overflow-hidden rounded-lg px-1.5 py-[3px]" style={blockStyle(activeEntry.job, overOn(activeEntry), reassignOn(activeEntry), isDoneOn(activeEntry.booking, activeEntry.day.dateKey))}>
                 <BlockBody entry={activeEntry} tag={tagFor(activeEntry)} reassign={reassignOn(activeEntry)} over={overOn(activeEntry)} view={viewMode} />
               </div>
             </div>
@@ -2939,7 +2988,7 @@ export function TeamScheduleView({
                           {[dayOf, job.customers?.name, names].filter(Boolean).join(" · ")}
                         </p>
                         <ListStageTicks stages={stages} />
-                        <ListAttendanceTags bookings={bookingsByJob.get(job.id) ?? []} staffById={staffById} />
+                        <ListAttendanceTags bookings={bookingsByJob.get(job.id) ?? []} staffById={staffById} todayKey={liveTodayKey} />
                       </div>
                       <WazeButton site={job.sites} />
                       <ListStatusPill status={job.status} />
@@ -2983,7 +3032,7 @@ export function TeamScheduleView({
                             .join(" · ")}
                         </p>
                         <ListStageTicks stages={stages} />
-                        <ListAttendanceTags bookings={bookingsByJob.get(job.id) ?? []} staffById={staffById} />
+                        <ListAttendanceTags bookings={bookingsByJob.get(job.id) ?? []} staffById={staffById} todayKey={liveTodayKey} />
                       </div>
                       <WazeButton site={job.sites} />
                       {done && <ListStatusPill status={job.status} />}
@@ -3082,6 +3131,10 @@ export function TeamScheduleView({
             navigateUrl={wazeUrl(entry.job.sites)}
             completed={isClosedJob(entry.job)}
             overText={over?.text ?? null}
+            doneText={(() => {
+              const d = doneForDay[entry.booking.id]?.find((x) => x.dateKey === entry.day.dateKey);
+              return d && !isClosedJob(entry.job) ? doneDetailText(d) : null;
+            })()}
             actualText={actuals && entry.day.dateKey <= liveTodayKey ? actualLine(actualsForBooking(actuals, entry.booking.id, entry.day.dateKey)) ?? "Nothing clocked on this booking's day yet" : null}
             leaveText={leaveHits.length > 0 ? `${NEEDS_REASSIGNING} — ${leaveDayLabel(leaveHits[0].leaveDay)}` : null}
             onPointerEnter={hoverCard.keep}
