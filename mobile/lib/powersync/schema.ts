@@ -198,6 +198,8 @@ const invoices = new Table({
   claim_number: column.integer,
   claim_contract_value: column.real,
   claim_previous: column.real,
+  contact_name: column.text,
+  site_id: column.text,
 }, {
   indexes: {
     customer: ['customer_id'],

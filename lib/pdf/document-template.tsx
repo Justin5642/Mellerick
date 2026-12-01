@@ -1,5 +1,5 @@
 import { Document, Page, Text, View, StyleSheet, Image } from "@react-pdf/renderer";
-import { attentionName, billingName } from "@/lib/customer-billing";
+import { billingName, invoiceAttention } from "@/lib/customer-billing";
 import { billingAddressLines } from "@/lib/customer-address";
 import { formatDate } from "@/lib/date";
 import { formatInvoiceNumber } from "@/lib/utils";
@@ -122,6 +122,9 @@ export interface DocumentPdfProps {
   jobSite?: JobSite | null;
   // The customer's purchase order number (0083) — "Order No." in the job box.
   poNumber?: string | null;
+  // The invoice's contact / supervisor (0127, drafted): replaces the customer's
+  // contact on the Attn: line when typed.
+  contactName?: string | null;
   // Invoices: payments recorded so far (0081) — "Amount Applied" / "Balance Due".
   amountPaid?: number | null;
   // A progress claim's breakdown (lib/progress-claim.ts), ex GST.
@@ -152,6 +155,7 @@ export function DocumentPdf({
   workDescription,
   jobSite,
   poNumber,
+  contactName,
   amountPaid,
   progress,
   business,
@@ -200,7 +204,7 @@ export function DocumentPdf({
         <View style={styles.partyRow}>
           <View style={styles.billTo}>
             <Text style={styles.billToName}>{billingName(customer)}</Text>
-            {attentionName(customer) && <Text>Attn: {attentionName(customer)}</Text>}
+            {invoiceAttention(customer, contactName) && <Text>Attn: {invoiceAttention(customer, contactName)}</Text>}
             {billingAddressLines(customer.billing_address).map((line, i) => (
               <Text key={`addr-${i}`}>{line}</Text>
             ))}

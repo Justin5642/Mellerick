@@ -4,7 +4,8 @@ import { callerClient } from "@/lib/api/caller-client";
 import { renderDocumentPdf } from "@/lib/pdf/render";
 import { loadBillingAddress } from "@/lib/customer-address-load";
 import { businessInfo } from "@/lib/business-info";
-import { INVOICE_SITE_SELECT, invoiceJobSite } from "@/lib/job-site";
+import { INVOICE_SITE_SELECT } from "@/lib/job-site";
+import { loadInvoiceSite } from "@/lib/invoice-site";
 import { invoiceProgress } from "@/lib/progress-claim";
 
 // A user is waiting on this request while it calls an outside service (Xero,
@@ -40,8 +41,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     dateLabel: "Due Date",
     dateValue: invoice.due_date,
     notes: invoice.notes,
-    jobSite: invoiceJobSite(invoice),
+    jobSite: await loadInvoiceSite(supabase, invoice),
     poNumber: invoice.customer_po,
+    contactName: invoice.contact_name ?? null,
     amountPaid: Number(invoice.amount_paid ?? 0),
     progress: invoiceProgress(invoice),
     workDescription: invoice.work_description,

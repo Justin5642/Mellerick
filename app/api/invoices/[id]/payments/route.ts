@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireOfficeOrAdmin } from "@/lib/api/guards";
 import { callerClient } from "@/lib/api/caller-client";
 import { balanceOf, parsePayment, PAYMENT_IN_XERO } from "@/lib/invoice-payments";
+import { recordInvoiceEvent } from "@/lib/invoice-events";
 
 // Payments received against an invoice (migration 0081) — the web Payments
 // card and the phone both write through here (they used to be a browser
@@ -56,7 +57,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!before) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
   if (before.xero_invoice_id) return NextResponse.json({ error: PAYMENT_IN_XERO }, { status: 400 });
 
-  const { error } = await supabase.from("invoice_payments").insert({ invoice_id: id, ...parsed.payment });
+  const { data: saved, error } = await supabase
+    .from("invoice_payments")
+    .insert({ invoice_id: id, ...parsed.payment })
+    .select("id, amount, paid_on, method")
+    .maybeSingle();
   if (error) {
     console.error("invoice payments: insert failed", error);
     if (error.code === "22023") return NextResponse.json({ error: PAYMENT_IN_XERO }, { status: 400 });
@@ -65,6 +70,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     return NextResponse.json({ error: "The payment could not be saved. Please try again." }, { status: 500 });
   }
+
+  await recordInvoiceEvent(supabase, id, "payment_recorded", {
+    amount: saved ? Number(saved.amount) : parsed.payment.amount,
+    paid_on: saved?.paid_on ?? parsed.payment.paid_on ?? null,
+    method: saved?.method ?? parsed.payment.method ?? null,
+    payment_id: saved?.id ?? null,
+  });
 
   const { data: after } = await supabase.from("invoices").select("status, total, amount_paid").eq("id", id).maybeSingle();
   return NextResponse.json({

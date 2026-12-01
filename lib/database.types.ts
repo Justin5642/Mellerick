@@ -1508,6 +1508,48 @@ export type Database = {
         }
         Relationships: []
       }
+      invoice_events: {
+        Row: {
+          id: string
+          invoice_id: string
+          kind: string
+          actor_id: string | null
+          detail: Json
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          invoice_id: string
+          kind: string
+          actor_id?: string | null
+          detail?: Json
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          invoice_id?: string
+          kind?: string
+          actor_id?: string | null
+          detail?: Json
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_events_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invoice_items: {
         Row: {
           created_at: string | null
@@ -1622,6 +1664,7 @@ export type Database = {
           claim_contract_value: number | null
           claim_number: number | null
           claim_previous: number | null
+          contact_name: string | null
           is_progress_claim: boolean
           created_at: string | null
           created_by: string | null
@@ -1634,6 +1677,7 @@ export type Database = {
           notes: string | null
           paid_at: string | null
           quote_id: string | null
+          site_id: string | null
           status: string
           subtotal: number | null
           sync_office: boolean
@@ -1650,6 +1694,7 @@ export type Database = {
           claim_contract_value?: number | null
           claim_number?: number | null
           claim_previous?: number | null
+          contact_name?: string | null
           is_progress_claim?: boolean
           created_at?: string | null
           created_by?: string | null
@@ -1662,6 +1707,7 @@ export type Database = {
           notes?: string | null
           paid_at?: string | null
           quote_id?: string | null
+          site_id?: string | null
           status?: string
           subtotal?: number | null
           sync_office?: boolean
@@ -1678,6 +1724,7 @@ export type Database = {
           claim_contract_value?: number | null
           claim_number?: number | null
           claim_previous?: number | null
+          contact_name?: string | null
           is_progress_claim?: boolean
           created_at?: string | null
           created_by?: string | null
@@ -1690,6 +1737,7 @@ export type Database = {
           notes?: string | null
           paid_at?: string | null
           quote_id?: string | null
+          site_id?: string | null
           status?: string
           subtotal?: number | null
           sync_office?: boolean

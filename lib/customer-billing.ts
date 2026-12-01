@@ -21,3 +21,16 @@ export function attentionName(c: CustomerNames | null | undefined): string | nul
   if (!company || !name || company.toLowerCase() === name.toLowerCase()) return null;
   return name;
 }
+
+/**
+ * The "Attn:" line on an invoice (0127, drafted; Justin 1 Dec 2026: "Contact/Supervisor
+ * name field"). The invoice's own contact / supervisor, when one was typed,
+ * replaces the customer's contact; otherwise the customer's as before.
+ */
+export function invoiceAttention(
+  c: CustomerNames | null | undefined,
+  contactName: string | null | undefined
+): string | null {
+  const typed = (contactName ?? "").trim();
+  return typed || attentionName(c);
+}

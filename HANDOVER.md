@@ -1794,6 +1794,93 @@ due date (`components/invoice/payment-terms-field.tsx`, rules in
 (today on New, `created_at` on Edit, Melbourne days); only `due_date` is
 stored. The phone's New Invoice has "14 days" / "30 days" chips.
 
+**Invoices: contact / supervisor, a sent log, manual invoices (1 Dec 2026; migration `0127` DRAFT — not applied; no PowerSync redeploy; web only).**
+Justin: "Contact/Supervisor name field added", "Log tab under the job (in the
+invoice section) so we know if an invoice has been sent (like Simpro)", and "a
+manual invoice from Invoices … instead of it having to track through a
+technician". Office/admin only throughout; nothing new on the phone (the office
+uses the website).
+- **Migration `0127_invoice_log_contact.sql` (DRAFT):** `invoices.contact_name`
+  (≤ 200) and `invoices.site_id` (→ sites, on delete set null — the site of an
+  invoice with no job). **`invoice_events`** (id, `invoice_id` cascade, `kind`
+  check-listed: created / edited / emailed / marked_sent / xero_pushed /
+  xero_updated / payment_recorded / payment_removed / paid_in_xero /
+  marked_paid, `actor_id`, `detail` jsonb, `created_at`). A stamp trigger forces
+  `actor_id` = `auth.uid()` and `created_at` = now() for a signed-in caller (the
+  service role keeps what it sets). ONE FOR ALL policy on `is_office_or_admin()`
+  (dropped by enumeration first); `authenticated` gets select + insert only — the
+  log is append-only for clients; service_role all; anon nothing; in no
+  publication. **Created and edited are written by the database**
+  (`invoices_log_event`, SECURITY DEFINER, AFTER INSERT/UPDATE on invoices), so
+  every path is logged (web, phone outbox, approvals, Day Works); an edit is a
+  signed-in user changing title / customer / job / site / contact / due date /
+  customer PO / notes / works / totals / claim fields, or cancelling — status,
+  amount paid, Xero id and sync flags are not edits; a failure to log raises a
+  WARNING and never fails the invoice write. **Backfill**, once per invoice with
+  no log: created (its `created_at`, `created_by`), each `invoice_payments` row,
+  "pushed to Xero" (has a Xero id) or "sent" (status sent/overdue/paid), and
+  "paid" (paid with no payment rows) — marked `backfilled`, shown without a time.
+  Idempotent, no temp tables, end state asserted (columns + grants, the one
+  policy, no update/delete for clients, not in a publication, both triggers,
+  SECURITY DEFINER not callable by clients, every invoice has a log).
+- **Routes write the rest, as the caller** (`recordInvoiceEvent`,
+  `lib/invoice-events.ts` — never throws, silent before 0127): send →
+  `emailed` (addresses, attachment NAMES incl. the invoice and job-report PDFs,
+  `job_report`, `resent` when the invoice wasn't a draft; written after the
+  email has gone); Xero push → `xero_pushed` (Xero number) / `xero_updated`;
+  payments POST / DELETE → `payment_recorded` / `payment_removed` (amount, date,
+  method — office-only table); the Xero poll (`lib/xero.ts`, service role) →
+  `paid_in_xero` at Xero's paid date.
+- **Where it shows:** the invoice page has a **Log** card (newest first: what,
+  who, when, recipients, files — `components/invoice/invoice-log.tsx`), and
+  refreshes after a send or push. The job page has a new **Invoices** tab
+  (office/admin, `components/job/job-invoices.tsx`, browser reads as the caller
+  like the PO tab): each of the job's invoices with status, total and a summary
+  — "Last sent Sat 28 Nov, 3:15 pm to builder@x.com (2 times) · In Xero · Paid"
+  (`invoiceLogSummary`) — and an expandable log; "New invoice" for the job.
+- **Contact / supervisor:** a field on New and Edit Invoice; printed as
+  **"Attn: <contact>"** on the invoice PDF (emailed and downloaded) and the
+  invoice page, **replacing** the customer's own contact when typed
+  (`invoiceAttention`, `lib/customer-billing.ts`); the Send dialog says who it
+  is addressed to. Quotes are unchanged.
+- **Manual invoices:** New Invoice already saved without a job; now the Linked
+  Job box says "(optional) … leave it blank for a manual invoice", and with no
+  job an optional **Site** (the customer's active sites) is printed as the job
+  site and used in the Xero reference (`lib/invoice-site.ts` — the invoice's own
+  site wins, else the job's, else the quote's; read with its own query so the
+  big invoice select never names `site_id`). Send, PDF and Xero push already
+  worked without a job (the job report and hours panels hide; the unpriced-hours
+  check only runs with a job); job-keyed readers (Unbilled work, ledgers, Ready
+  to Invoice) simply don't see a manual invoice. The from-job path is unchanged.
+- **Before 0127 is applied nothing breaks:** New Invoice probes the columns and
+  hides contact/site; Edit shows them only when the loaded row has them; a write
+  refused for them (42703/PGRST204) is retried without
+  (`isMissingInvoiceContactColumn`); log readers treat 42P01/PGRST205 as "the
+  log isn't switched on yet"; log writes are silent. Office devices get the two
+  columns through `office_invoices` (`invoices.*`; added to
+  `mobile/lib/powersync/schema.ts` by hand) — nothing on the phone reads them.
+- **Checked** on a scratch Postgres 16 (`/var/tmp/pg127`: full chain 0000–0125 +
+  CI seed): 0127 applies twice cleanly; `supabase/tests/0127_invoice_log_contact_test.sql`
+  passes (16 scenarios: anon nothing, not published; office saves a manual
+  invoice with site + contact; created/edited rows by the office user with the
+  fields; a status change alone isn't an edit; who/when forced; unknown kind
+  refused; office can't change or delete a row; a technician reads/adds nothing
+  and reads no invoice; cascade on delete) and fails naming the scenario with a
+  loose SELECT policy (1) or the invoices trigger disabled (4) — it first caught a
+  real bug (`text[] || 'x'` parsed as array literal; now `array_append`). Money
+  sweep intact. Tests: `tests/unit/invoice-log.test.ts`. **Not checked in a
+  browser.**
+- **Not done:** the phone's invoice screens don't show the log or the contact
+  (office features are web only); quotes have no log; line-item-only edits that
+  leave the total unchanged aren't logged as edits; the email's delivery
+  (bounces) isn't tracked — "sent" means Resend accepted it.
+- **Apply order:** paste `supabase/migrations/0127_invoice_log_contact.sql` →
+  paste `supabase/tests/0127_invoice_log_contact_test.sql` (needs an active
+  technician and an active office/admin), trust only `0127 PASSED` → change
+  0127's STATUS line to applied, add the ledger row
+  (`('0127','invoice_log_contact')`), regenerate types (`lib/database.types.ts`
+  has the table and columns by hand). The web may deploy before or after.
+
 **Office invoice and quote actions on the phone (19 Nov 2026; no migration).**
 Justin: the office should be able to run invoices and quotes from the phone,
 not only create drafts. Office/admin only on every layer: the screens are in
@@ -4390,6 +4477,7 @@ a shippable release.
 | **Cost of mistakes: record 0119** | Justin | `0119` applied 2026-11-25 (gate test passed). Ledger row if not yet run: `insert into supabase_migrations.schema_migrations (version,name) values ('0119','mistake_tracking') on conflict do nothing;` Deploy the web, then the phone build. No PowerSync redeploy. Check Settings → Mistake categories. |
 | **Record the 24–25 Nov migrations; redeploy PowerSync** | Justin | The catch-up (0067 + 0070 + 0117, which did 0064–0066's job) and 0114, 0116, 0115 are applied and confirmed by a read-only check (nothing from 0060–0116 missing). Ledger rows: `insert into supabase_migrations.schema_migrations (version,name) values ('0064','restrict_site_writes_to_office_admin'),('0065','office_only_job_documents'),('0066','backflow_certificate_storage_policies'),('0067','job_todo_list'),('0070','page_load_indexes'),('0114','customer_address_doc_folders'),('0115','job_mistakes'),('0116','job_folders'),('0117','catch_up_sites_and_office_only_documents') on conflict do nothing;` Then **redeploy the PowerSync streams** (`tech_job_photos` lists `folder`; docs/powersync-deploy.md), then the phone build. Run `scripts/audit-job-documents.mjs` to mark priced Simpro attachments office-only. Add billing addresses to customers. |
 | **Clock-out backstop: check admin emails** | Justin | Nothing to switch on. The 7 am email goes to every active admin's `profiles.email`, so make sure those are right (and `EMAIL_FROM` is Resend-verified, as for supplier POs). The push's tap-through to the Time tab reaches phones with the next build. |
+| **Invoice log and contact: apply 0127** | Justin | `0127` is a DRAFT. Paste `supabase/migrations/0127_invoice_log_contact.sql`, then `supabase/tests/0127_invoice_log_contact_test.sql`, and trust only `0127 PASSED`. Then the ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0127','invoice_log_contact') on conflict do nothing;` and mark 0127's STATUS line applied. No PowerSync redeploy. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |
 
 ### QA fixture — do not delete

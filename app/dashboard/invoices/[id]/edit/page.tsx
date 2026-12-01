@@ -18,6 +18,7 @@ import { replaceLineItems, moneyTotals } from "@/lib/replace-line-items";
 import { ProgressClaimFields, emptyClaimDraft, claimColumns, claimDraftFromInvoice, type ClaimDraft } from "@/components/invoice/progress-claim-fields";
 import { PaymentTermsField } from "@/components/invoice/payment-terms-field";
 import { melbourneDay } from "@/lib/invoice-terms";
+import { CONTACT_NAME_MAX, invoiceContactColumns, isMissingInvoiceContactColumn, withoutContactColumns } from "@/lib/invoice-contact";
 
 // `source` rides along unchanged so lines built by "Apply hourly rate" stay
 // marked as hours lines when this screen re-saves them (0098). Without it a
@@ -36,6 +37,12 @@ export default function EditInvoicePage() {
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
   const [claim, setClaim] = useState<ClaimDraft>(emptyClaimDraft);
   const [jobId, setJobId] = useState<string | null>(null);
+  // Contact / supervisor and a manual invoice's site (0127, drafted): only when the
+  // loaded row has the columns (hidden before 0127 is applied).
+  const [contactColumns, setContactColumns] = useState(false);
+  const [contactName, setContactName] = useState("");
+  const [siteId, setSiteId] = useState("");
+  const [customerSites, setCustomerSites] = useState<{ id: string; name: string | null; address_line1: string | null; suburb: string | null }[]>([]);
   // Hours lines as loaded, to notice one being removed (see handleSubmit).
   const [originalHoursLines, setOriginalHoursLines] = useState(0);
   const [errors, setErrors] = useState<Record<string, boolean>>({});
@@ -61,6 +68,20 @@ export default function EditInvoicePage() {
         setClaim(claimDraftFromInvoice(invoice));
         if (invoice.created_at) setInvoiceDay(melbourneDay(new Date(invoice.created_at)));
         setJobId(invoice.job_id ?? null);
+        if ("contact_name" in invoice) {
+          setContactColumns(true);
+          setContactName(invoice.contact_name ?? "");
+          setSiteId(invoice.site_id ?? "");
+          if (!invoice.job_id) {
+            // Active sites, plus the one already on the invoice if archived.
+            const sitesQuery = supabase.from("sites").select("id, name, address_line1, suburb").eq("customer_id", invoice.customer_id);
+            const { data: sites } = await (invoice.site_id
+              ? sitesQuery.or(`is_active.eq.true,id.eq.${invoice.site_id}`)
+              : sitesQuery.eq("is_active", true)
+            ).order("name");
+            setCustomerSites((sites as any) ?? []);
+          }
+        }
         setOriginalHoursLines((invoice.invoice_items ?? []).filter((i: any) => i.source === "hours").length);
         setLineItems((invoice.invoice_items ?? []).map((i: any) => ({
           id: i.id,
@@ -161,7 +182,7 @@ export default function EditInvoicePage() {
     // Un-billing removed EVERY hours line (the RPC replaces them as a set), so
     // the totals must leave out any that were kept on screen.
     const totals = moneyTotals(hoursUnbilled ? validItems.filter(i => i.source !== "hours") : validItems);
-    const { error: headerError } = await supabase.from("invoices").update({
+    const header = {
       title: form.title,
       due_date: form.due_date || null,
       notes: form.notes || null,
@@ -169,7 +190,12 @@ export default function EditInvoicePage() {
       customer_po: normalizeCustomerPo(form.customer_po),
       ...claimCols.columns,
       subtotal: totals.subtotal, tax_amount: totals.tax, total: totals.total,
-    }).eq("id", id);
+      ...invoiceContactColumns({ columnsPresent: contactColumns, contactName, siteId, jobId }),
+    };
+    let { error: headerError } = await supabase.from("invoices").update(header).eq("id", id);
+    if (headerError && isMissingInvoiceContactColumn(headerError)) {
+      ({ error: headerError } = await supabase.from("invoices").update(withoutContactColumns(header)).eq("id", id));
+    }
 
     if (headerError) {
       // The lines are correct; only the header failed. Say which, because
@@ -212,6 +238,37 @@ export default function EditInvoicePage() {
                 invoiceDay={invoiceDay}
                 onChange={(d) => setField("due_date", d)}
               />
+              {contactColumns && (
+                <div className="space-y-2">
+                  <Label htmlFor="contact_name">Contact / supervisor</Label>
+                  <Input
+                    id="contact_name"
+                    value={contactName}
+                    onChange={(e) => setContactName(e.target.value)}
+                    maxLength={CONTACT_NAME_MAX}
+                    placeholder="e.g. Sam Smith (site supervisor)"
+                  />
+                  <p className="text-xs text-slate-400">Printed as &ldquo;Attn:&rdquo; on the invoice, in place of the customer&rsquo;s contact.</p>
+                </div>
+              )}
+              {contactColumns && !jobId && (
+                <div className="space-y-2">
+                  <Label htmlFor="invoice_site">Site <span className="font-normal text-slate-400">(optional)</span></Label>
+                  <select
+                    id="invoice_site"
+                    value={siteId}
+                    onChange={(e) => setSiteId(e.target.value)}
+                    className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm"
+                  >
+                    <option value="">No site</option>
+                    {customerSites.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {[s.name, s.address_line1, s.suburb].filter(Boolean).join(" — ")}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="customer_po">Customer PO number</Label>
                 <Input
