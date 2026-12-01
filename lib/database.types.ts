@@ -2426,6 +2426,108 @@ export type Database = {
           },
         ]
       }
+      job_template_lines: {
+        Row: {
+          allocated_amount: number | null
+          allocated_hours: number
+          cost_centre_id: string | null
+          id: string
+          sort_order: number
+          stage: string | null
+          template_id: string
+        }
+        Insert: {
+          allocated_amount?: number | null
+          allocated_hours?: number
+          cost_centre_id?: string | null
+          id?: string
+          sort_order?: number
+          stage?: string | null
+          template_id: string
+        }
+        Update: {
+          allocated_amount?: number | null
+          allocated_hours?: number
+          cost_centre_id?: string | null
+          id?: string
+          sort_order?: number
+          stage?: string | null
+          template_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_template_lines_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "job_templates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_template_lines_cost_centre_id_fkey"
+            columns: ["cost_centre_id"]
+            isOneToOne: false
+            referencedRelation: "cost_centres"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      job_templates: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          customer_id: string | null
+          description: string | null
+          id: string
+          is_active: boolean
+          job_type: string | null
+          name: string
+          priority: string | null
+          title_pattern: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          job_type?: string | null
+          name: string
+          priority?: string | null
+          title_pattern?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          job_type?: string | null
+          name?: string
+          priority?: string | null
+          title_pattern?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_templates_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_templates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       job_variations: {
         Row: {
           admin_notes: string | null
@@ -4819,6 +4921,10 @@ export type Database = {
           p_window_seconds: number
         }
         Returns: boolean
+      }
+      save_job_template: {
+        Args: { p_lines: Json; p_template: Json }
+        Returns: string
       }
       hook_password_verification_attempt: {
         Args: { event: Json }

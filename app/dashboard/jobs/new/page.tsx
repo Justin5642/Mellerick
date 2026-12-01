@@ -24,6 +24,7 @@ import { ScheduleFields } from "@/components/job/schedule-fields";
 import { BuilderPoLines, blankLine, type StageOption } from "@/components/job/builder-po-lines";
 import { hasBuilderPo, isBlankLine, planBuilderPo, type BuilderPoLineInput, type CostCentreOption } from "@/lib/builder-po";
 import { defaultBookingCostCentre, PICK_COST_CENTRE } from "@/lib/booking-cost-centre";
+import { renderTitle, siteLabel, templateLinesToForm, type JobTemplate } from "@/lib/job-templates";
 
 // The Site picker's first row, "+ Add new site", opens the "Add New Site"
 // dialog over the form, instead of making staff go create the site somewhere
@@ -70,6 +71,14 @@ export default function NewJobPage() {
   // cost centre here: the job's PO lines don't exist until it is saved. One
   // not on the PO split above is added to the job's PO at $0.
   const [bookingCostCentre, setBookingCostCentre] = useState<string | null>(null);
+  // Job templates (0128 — drafted, 1 Dec 2026): a builder's repeat job shape. Office/
+  // admin only — the list stays empty (and the picker hidden) for anyone else
+  // or before 0128. The title follows the template's pattern ({site},
+  // {customer}) until it is typed over.
+  const [templates, setTemplates] = useState<JobTemplate[]>([]);
+  const [templateId, setTemplateId] = useState("");
+  const [titlePattern, setTitlePattern] = useState<string | null>(null);
+  const [customerName, setCustomerName] = useState("");
   const splitCentreIds = [...new Set(poLines.filter((l) => !isBlankLine(l) && l.costCentreId).map((l) => l.costCentreId))];
   const scheduled = !!schedule.startDateKey;
   const bookingCostCentreShown = bookingCostCentre ?? defaultBookingCostCentre({ lines: splitCentreIds.map((id) => ({ id })) });
@@ -88,7 +97,51 @@ export default function NewJobPage() {
       setStages((t as StageOption[]) ?? []);
     }
     load();
+    fetch("/api/job-templates?active=1")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setTemplates(d?.ready ? (d.templates as JobTemplate[]) : []))
+      .catch(() => setTemplates([]));
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!titlePattern?.toLowerCase().includes("{customer}") || !form.customer_id) {
+      setCustomerName("");
+      return;
+    }
+    supabase
+      .from("customers")
+      .select("name, company")
+      .eq("id", form.customer_id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled) setCustomerName(data ? (data.company?.trim() || data.name || "") : "");
+      });
+    return () => { cancelled = true; };
+  }, [titlePattern, form.customer_id]);
+
+  useEffect(() => {
+    if (titlePattern === null) return;
+    const site = sites.find((s) => s.id === form.site_id);
+    setForm((prev) => ({ ...prev, title: renderTitle(titlePattern, { site: siteLabel(site), customer: customerName }) }));
+  }, [titlePattern, form.site_id, sites, customerName]);
+
+  function applyTemplate(id: string) {
+    const t = templates.find((x) => x.id === id);
+    setTemplateId(id);
+    if (!t) return;
+    setForm((prev) => ({
+      ...prev,
+      customer_id: t.customerId ?? prev.customer_id,
+      site_id: t.customerId && t.customerId !== prev.customer_id ? "" : prev.site_id,
+      job_type: t.jobType ?? prev.job_type,
+      priority: t.priority ?? prev.priority,
+      description: t.description ?? prev.description,
+    }));
+    setTitlePattern(t.titlePattern || null);
+    if (t.lines.length > 0) setPoLines(templateLinesToForm(t.lines));
+    toast.success(`Filled from "${t.name}" — pick the site and dates.`);
+  }
 
   useEffect(() => {
     // A slow answer for the previous customer must not replace this one's list.
@@ -258,9 +311,25 @@ export default function NewJobPage() {
         <Card>
           <CardHeader><CardTitle className="text-base">Job Details</CardTitle></CardHeader>
           <CardContent className="space-y-4">
+            {templates.length > 0 && (
+              <div className="space-y-2">
+                <Label>Start from template</Label>
+                <Select value={templateId} onValueChange={(v) => applyTemplate(String(v ?? ""))}>
+                  <SelectTrigger className="max-w-sm"><SelectValue placeholder="No template" /></SelectTrigger>
+                  <SelectContent>
+                    {templates.map((t) => (
+                      <SelectItem key={t.id} value={t.id}>{t.name}{t.customerName ? ` — ${t.customerName}` : ""}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-slate-400">
+                  Fills the customer, type, priority, description and PO split. <Link href="/dashboard/settings/job-templates" className="underline">Manage templates</Link>
+                </p>
+              </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="title">Job Title *</Label>
-              <Input id="title" value={form.title} onChange={(e) => set("title", e.target.value)} required placeholder="e.g. Fix burst pipe in bathroom" />
+              <Input id="title" value={form.title} onChange={(e) => { setTitlePattern(null); set("title", e.target.value); }} required placeholder="e.g. Fix burst pipe in bathroom" />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">

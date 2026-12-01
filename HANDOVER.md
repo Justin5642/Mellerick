@@ -3255,6 +3255,89 @@ built on the server). Each section links to where it is invoiced.
   filter and the customer filter narrow them; a variation's or a Day Works
   line's amount is today's figure, not what an eventual invoice says.
 
+**Reports → Turnover & profit; job templates (1 Dec 2026; migration `0128` DRAFT — not applied; no PowerSync change; web only).**
+Justin: "Reports — turnover, annual turnover, plumbing — last 12 months (same as
+Simpro). Profit/loss would be better. Iggy uses this." and "Job template for
+Luxton jobs."
+- **Turnover & profit** (`app/dashboard/reports/turnover`, linked from the Reports
+  header): **office/admin**, like the other Xero-mirror reports (0105's tables are
+  office/admin read by RLS; Iggy's role isn't recorded here — if he is a
+  technician he won't see it). Columns: the last 12 months (this month is a part
+  month), **FY to date** and **last FY** (July–June). Reads as the caller, named
+  columns, paged (`lib/turnover-report-data.ts`); maths pure in
+  `lib/turnover-report.ts` (tested, `tests/unit/turnover-report.test.ts`):
+  - **Turnover** = `xero_invoices` ACCREC, AUTHORISED/PAID, `sub_total` (ex GST),
+    by `invoice_date` (a date — no time-zone shift); drafts/voided out. Sales
+    credit notes (ACCRECCREDIT) are subtracted, but **0105's sync mirrors only
+    ACCREC/ACCPAY**, so credits aren't in the copy yet — the page says so.
+  - **By line of business:** a Xero invoice the app pushed (its id on an app
+    invoice) is split across company cost centres by its builder PO's lines,
+    weighted by `allocated_amount` — the PO named in the invoice's Customer PO,
+    else all the job's POs; an untagged line's share, and every invoice keyed
+    straight into Xero (Simpro-era included), is **Not split**. One line on the
+    page says so. A failed split read still shows the totals.
+  - **Profit & loss** from `xero_pl_monthly`: Xero's sections grouped (`plGroup`:
+    cost of sales / other income / income / everything else = operating
+    expenses) → income, cost of sales, gross profit, gross margin %, other
+    income, operating expenses, net profit; account lines per section in
+    collapsible lists.
+  - A recharts bar (turnover) + line (net profit) chart, **Download CSV** (months
+    then the three periods). Before any data: "Xero data hasn't been synced yet —
+    Settings → Xero → Reconnect…"; without 0105 it says the tables aren't set up.
+  - **Not checked** in a browser or against live Xero data (the P&L section
+    titles are the likeliest thing to need a tweak — an unknown title counts as
+    an expense).
+- **Job templates** (office/admin, web only): a template = name, optional
+  customer, job type, priority, **title pattern** (`{site}`, `{customer}`),
+  description and cost-centre lines (company cost centre + optional stage name,
+  allowed hours, optional amount ex GST). **Settings → Job templates**
+  (`app/dashboard/settings/job-templates`): list, new/edit (the PO tab's
+  `BuilderPoLines`), hide/offer, delete. **New Job → "Start from template"**
+  (shown only when the list loads — office/admin, after 0128): fills customer,
+  type, priority, description and the PO split (`templateLinesToForm`); the title
+  follows the pattern as the site is picked until it is typed over; the office
+  picks site, dates and crew; the PO is saved as before (blank value = the lines'
+  total). **Job page → "Save as template"** (beside Copy job;
+  `components/job/save-template-dialog.tsx`): the job's customer (optional), type,
+  priority, description and its PO lines that carry a company cost centre (stage =
+  the line's name when it differs from the centre's; untagged lines left out and
+  counted).
+  - **Routes** (`requireOfficeOrAdmin`, every read and write as the CALLER via
+    `callerClient`, fixed sentences): `GET/POST /api/job-templates` (`?active=1`;
+    GET answers `{ready:false}` before 0128), `PATCH/DELETE /api/job-templates/[id]`
+    (`{isActive}` alone flips the flag), `POST /api/jobs/[id]/save-as-template`.
+    Rules `lib/job-templates.ts` (`parseTemplateBody`, `renderTitle`,
+    `linesFromJobPos`, `templateWriteError`); tests `tests/unit/job-templates.test.ts`.
+  - **Migration `0128_job_templates.sql` (DRAFT):** `job_templates` (name unique
+    case-blind, checked job type/priority, lengths, `created_by` forced by
+    trigger) and `job_template_lines` (`allocated_amount` — **money**, so ONE FOR
+    ALL policy on `is_office_or_admin()` on both, dropped by enumeration first;
+    granted to authenticated + service_role, revoked from anon; in no
+    publication; end state asserted). Two tables rather than a JSON column so the
+    money sweep sees the amount by name. `save_job_template(p_template, p_lines)`
+    saves a template and replaces its lines in one transaction — **SECURITY
+    INVOKER** (RLS decides; it refuses non-office first; anon can't execute).
+    CI's `seed-roles.sql` seeds one priced line. `lib/database.types.ts` has both
+    tables and the function by hand.
+  - **Checked** on a scratch Postgres 16 (`/var/tmp/pg128`: chain 0000–0125 + CI
+    seed): 0128 applies twice cleanly; `supabase/tests/0128_job_templates_test.sql`
+    passes (22 scenarios: anon nothing; a technician reads/adds/saves/renames/
+    deletes nothing; office saves through the function (name trimmed,
+    `created_by` forced), a re-save replaces the lines, duplicate name, bad job
+    type, negative hours and a blank name refused, delete cascades) and fails
+    naming 3 scenarios with the lines policy loosened to `using (true)` and 7 with
+    `is_office_or_admin` answering true; the money sweep stays intact with the
+    seeded line. Not checked in a browser or against PostgREST.
+  - **Before 0128 is applied nothing breaks:** the picker hides on New Job,
+    Settings says templates aren't switched on, writes answer 409.
+  - **Not done:** not on the phone (office feature); no "{lot}" placeholder; a
+    template doesn't set the builder's PO number, crew or schedule.
+  - **Apply order:** paste `supabase/migrations/0128_job_templates.sql` → paste
+    `supabase/tests/0128_job_templates_test.sql` (needs an active technician and
+    an active office/admin), trust only `0128 PASSED` → change 0128's STATUS line
+    to applied, add the ledger row (`('0128','job_templates')`), regenerate types.
+    The web may deploy before or after. No PowerSync redeploy.
+
 **Time against variations (25 Nov 2026; migration `0120` applied 2026-11-27, gate test passed; PowerSync streams redeployed 2026-11-27).**
 Justin: a stage's allowed hours (sewer and stormwater, 16 h) blow out when the
 crew hit rock. That extra time must go against a VARIATION, so the variation
@@ -4602,6 +4685,7 @@ a shippable release.
 | **Record the 24–25 Nov migrations; redeploy PowerSync** | Justin | The catch-up (0067 + 0070 + 0117, which did 0064–0066's job) and 0114, 0116, 0115 are applied and confirmed by a read-only check (nothing from 0060–0116 missing). Ledger rows: `insert into supabase_migrations.schema_migrations (version,name) values ('0064','restrict_site_writes_to_office_admin'),('0065','office_only_job_documents'),('0066','backflow_certificate_storage_policies'),('0067','job_todo_list'),('0070','page_load_indexes'),('0114','customer_address_doc_folders'),('0115','job_mistakes'),('0116','job_folders'),('0117','catch_up_sites_and_office_only_documents') on conflict do nothing;` Then **redeploy the PowerSync streams** (`tech_job_photos` lists `folder`; docs/powersync-deploy.md), then the phone build. Run `scripts/audit-job-documents.mjs` to mark priced Simpro attachments office-only. Add billing addresses to customers. |
 | **Clock-out backstop: check admin emails** | Justin | Nothing to switch on. The 7 am email goes to every active admin's `profiles.email`, so make sure those are right (and `EMAIL_FROM` is Resend-verified, as for supplier POs). The push's tap-through to the Time tab reaches phones with the next build. |
 | **Invoice log and contact: apply 0127** | Justin | `0127` is a DRAFT. Paste `supabase/migrations/0127_invoice_log_contact.sql`, then `supabase/tests/0127_invoice_log_contact_test.sql`, and trust only `0127 PASSED`. Then the ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0127','invoice_log_contact') on conflict do nothing;` and mark 0127's STATUS line applied. No PowerSync redeploy. |
+| **Job templates: apply 0128** | Justin | `0128` is a DRAFT. Paste `supabase/migrations/0128_job_templates.sql`, then `supabase/tests/0128_job_templates_test.sql`; trust only `0128 PASSED`. Then mark the STATUS line applied and add the ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0128','job_templates') on conflict do nothing;` No PowerSync redeploy. Then Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |
 
 ### QA fixture — do not delete

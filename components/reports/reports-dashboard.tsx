@@ -92,6 +92,12 @@ export function ReportsDashboard({
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
+            href="/dashboard/reports/turnover"
+            className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <TrendingUp className="w-4 h-4 text-blue-600" /> Turnover &amp; profit
+          </Link>
+          <Link
             href="/dashboard/reports/unallocated-bills"
             className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >

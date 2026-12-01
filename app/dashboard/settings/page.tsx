@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, XCircle, ExternalLink, CalendarDays, Wrench, Layers, Truck, AlertTriangle } from "lucide-react";
+import { CheckCircle2, XCircle, ExternalLink, CalendarDays, Wrench, Layers, Truck, AlertTriangle, ClipboardList } from "lucide-react";
 import Link from "next/link";
 import { GoogleCalendarSyncButton } from "@/components/settings/google-calendar-sync-button";
 import { XeroExpenseAccountCode } from "@/components/settings/xero-expense-account-code";
@@ -265,6 +265,27 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <Link href="/dashboard/settings/cost-centre-templates">
             <Button variant="outline" className="gap-2">
               <ExternalLink className="w-4 h-4" /> Manage Cost Centres
+            </Button>
+          </Link>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div>
+            <CardTitle className="text-base flex items-center gap-2">
+              <ClipboardList className="w-4 h-4 text-blue-600" />
+              Job templates
+            </CardTitle>
+            <CardDescription className="mt-1">
+              A builder&apos;s repeat job (e.g. a Luxton lot): customer, type, title, description and cost-centre split, ready to start a New Job from
+            </CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Link href="/dashboard/settings/job-templates">
+            <Button variant="outline" className="gap-2">
+              <ExternalLink className="w-4 h-4" /> Manage Job Templates
             </Button>
           </Link>
         </CardContent>

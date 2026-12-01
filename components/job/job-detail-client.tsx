@@ -15,6 +15,7 @@ import { JobOverview } from "./job-overview";
 import { SentBackBanner } from "./sent-back-banner";
 import { DeleteJobDialog } from "./delete-job-dialog";
 import { CopyJobDialog } from "./copy-job-dialog";
+import { SaveTemplateDialog } from "./save-template-dialog";
 import { JobHoursScoreboard } from "./job-hours-scoreboard";
 import { JobTodoControl } from "./job-todo-control";
 import { linkableCosts } from "./variation-costs";
@@ -140,6 +141,7 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
   const highlightVariationId = searchParams.get("variation");
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
   // `?schedule=1` (the Schedule page's To-do list "Schedule" action) opens the
   // schedule wizard straight away. Office/admin only — the same people that
   // list reaches; a technician following the link just gets the job page.
@@ -380,6 +382,11 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
                 <Copy className="w-4 h-4" />Copy job
               </Button>
             )}
+            {isOffice && (
+              <Button variant="ghost" size="sm" className="gap-1.5 text-slate-500" onClick={() => setTemplateOpen(true)} title="Keep this job's shape for New Job">
+                <ClipboardList className="w-4 h-4" />Save as template
+              </Button>
+            )}
             {isAdmin && (
               <Button
                 variant="ghost" size="sm"
@@ -585,6 +592,9 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
 
       {isOffice && (
         <CopyJobDialog jobId={job.id} jobNumber={job.job_number} jobTitle={job.title} open={copyOpen} onOpenChange={setCopyOpen} />
+      )}
+      {isOffice && (
+        <SaveTemplateDialog jobId={job.id} jobTitle={job.title} open={templateOpen} onOpenChange={setTemplateOpen} />
       )}
 
       <DeleteJobDialog
