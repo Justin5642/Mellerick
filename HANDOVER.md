@@ -541,6 +541,128 @@ website and the phone; technicians pick the folder when taking a photo.
   constraint); signature and docket photos are filed like any other photo
   (under Other) — the job report and docket rules don't look at folders.
 
+**Repairs and Plans folders, camera reports from the phone (1 Dec 2026; migration `0126` DRAFT — not applied; no PowerSync redeploy; NEXT PHONE BUILD).**
+Justin: "We need our technicians to be able to upload camera reports … off their
+phones into documents [as in Simpro] … the office to be able to download them …
+to send to customers", "a Repairs folder so we can have before and after photos
+of repairs", and "a Plans folder so we can have all the plans … for that site
+accessible from within the app".
+- **Folders.** Two new keys for documents AND photos (one list,
+  `lib/document-folders.ts`, mirrored byte for byte below the header at
+  `mobile/lib/documentFolders.ts`): **Plans** first, **Repairs** last before
+  Other. Order: Plans, Drains, Soil & Rock, R1, R2, Rough In, Fit Off, Camera
+  Inspections, Repairs, Other. Repairs is a folder; Before / After / General is
+  still the photo's own tag, so before/after shots of a repair are a Repairs
+  folder + the Before/After tag (web and phone pickers unchanged — both lists
+  come from the shared file). `tests/unit/document-folders.test.ts` now pins the
+  list to 0126's two checks.
+- **Migration `0126_repairs_plans_folders.sql` (DRAFT):** drops each folder
+  check on `job_documents` / `job_photos` BY DEFINITION (pg_constraint), re-adds
+  `job_documents_folder_check` / `job_photos_folder_check` with the nine keys,
+  asserts one check per table naming every key and the column grants.
+  Idempotent, no temp tables, ends `select '0126 applied'`. No grants or stream
+  change (`tech_job_photos` already lists `folder`). Gate test
+  `supabase/tests/0126_repairs_plans_folders_test.sql` (one self-undoing DO
+  block): unknown keys refused, all nine accepted on both tables, the job's
+  technician files a document into Plans and a photo into Repairs, still no
+  office-only document for them. **Checked** on a scratch Postgres 16
+  (`/var/tmp/pg125`, chain to 0125 + CI seed): applies twice cleanly, `0126
+  PASSED`; fails (scenario run failed, naming the check) with `repairs` missing
+  from the photo check.
+- **Camera reports from the phone (technicians on the job, and office).** The
+  phone Documents tab (`mobile/components/job/documents.tsx`, `canUpload` =
+  on the job and not view-only, from `app/job/[id].tsx`) shows Take photo / Add
+  photo / **Choose file (PDF, video)** to the crew too. Their uploads default
+  to **Camera Inspections**, never office-only (no switch for them; the server
+  refuses it, and RLS 0065 too); they can't move or delete documents on the
+  phone (office only, as before). Up to **200 MB**: PDF, JPEG/PNG/WebP (a photo —
+  HEIC too — is shrunk to JPEG first) or MP4/MOV video. Progress shown as %.
+- **Upload path — signed upload URL, not base64 through Vercel** (the old
+  `POST …/documents` caps at 3 MB; Vercel at 4.5 MB). Rules
+  `lib/job-document-upload.ts`, phone calls `mobile/lib/jobDocumentUpload.ts`:
+  1. `POST /api/jobs/[id]/documents/upload-url` — `requireOnJob` (lead, crew,
+     office/admin); checks name/type/size; **the server picks the path**
+     `{job}/{ts}_{safe name}` (the web tab's shape — the `{ts}_` prefix means it
+     can never match `storage_object_is_money_document()`'s `/expense-…` or
+     `/variations/` shapes); `createSignedUploadUrl` **as the caller**, so the
+     bucket's insert policy is checked as them.
+  2. The phone PUTs the file to the signed URL streamed from disk
+     (`FileSystem.createUploadTask`, BINARY_CONTENT, 20-min cap).
+  3. `POST …/documents/complete` — `requireOnJob`; the path must be one of this
+     job's upload shapes (`isDirectUploadPath`); a technician asking for
+     office-only → 403; reads the object's size (`storage.info`) and its first
+     16 bytes (a signed URL + `Range`) — not PDF/JPEG/PNG/WebP/MP4/MOV, or too
+     big → the object is removed and refused; then inserts `job_documents` **as
+     the caller** (folder retried as Other when 0116's check refuses
+     Plans/Repairs); idempotent on `storage_path`. Fixed sentences throughout.
+  **Online only** ("Uploading needs signal"), not the outbox: the server checks
+  the bytes before the file is listed, and a 200 MB video shouldn't sit queued
+  unannounced. The old base64 route stays for older builds.
+- **RLS / storage findings** (no change needed): `job_documents` insert =
+  permissive "not office_only, or office/admin" (0117) + restrictive
+  `user_can_manage_job` (0074), so the crew may already add non-office-only
+  documents on their jobs; storage INSERT in `job-documents` is open to any
+  signed-in user for non-money paths (0047 — there is **no** per-job restrictive
+  INSERT on storage, only UPDATE/DELETE, 0074), which is why the path is chosen
+  by the server and checked again on complete. Technicians READ every
+  non-office-only `job_documents` row of every job (0065/0117; limited accounts
+  only their own, 0110).
+- **Office download (web Documents tab, `components/job/job-documents.tsx`):**
+  every document now has **Open** (new tab — a PDF or video plays) and
+  **Download** (signed URL with `download` = the file name, saved ready to
+  attach) always visible; videos get a film icon; the upload / drop accept list
+  takes `.mp4`, `.mov`, `.webp` too. Camera Inspections is a folder section as
+  before.
+- **Plans across the site:** the Documents tab (web and phone) lists **"Plans
+  from other jobs at this site"** under the job's own folders — read-only, each
+  with its job number (web links to that job's Documents tab), open/download.
+  `GET /api/jobs/[id]/site-plans` (`requireRole` admin/office/technician — the
+  tab shows on view-only jobs too), every read **as the caller**
+  (`lib/site-plans.ts`): this job's `site_id`, the other jobs at that site (≤ 500),
+  their documents with `folder = 'plans'` AND `office_only = false` (explicit,
+  for everyone), newest 100, names/sizes/dates/paths only — no money. RLS
+  allows these reads, so no service role. Phone: online, best-effort (offline
+  → no section).
+- **Before 0126 is applied nothing breaks:** a document filed in Plans/Repairs
+  is saved under Other (web upload, both document routes — `isFolderNotSwitchedOn`
+  now also covers 0116's check refusing a 0126 key); a move into them says
+  folders aren't switched on yet; the phone's outbox drops `job_photos.folder`
+  when the folder CHECK refuses it (`OPTIONAL_CHECKED_VALUES` in
+  `mobile/lib/data/optionalColumns.ts` — `23514` naming `job_photos_folder_check`;
+  a folder-only move is then done with nothing to write, and the photo stays
+  where it was after a reload); site plans are empty (no document can be in
+  Plans yet).
+- **Tests:** `tests/unit/job-document-upload.test.ts` (rules; upload-url:
+  technician on the job gets a server-chosen path, not on the job refused before
+  signing, office allowed, bad type/size refused; complete: row as the caller,
+  technician can't set office-only, admin can, foreign / money-shaped / nested
+  paths refused, wrong bytes removed, not uploaded → 409, idempotent, Other
+  fallback before 0126; site-plans: filters `folder`/`office_only`, excludes
+  this job, no money words, missing column → [], signed-out refused);
+  `mobile/lib/jobDocumentUpload.test.ts`, `mobile/lib/data/optionalColumns.test.ts`.
+  Not checked in a browser or on a device; not tried against live Supabase
+  Storage (signed upload + `info` + `Range`).
+- **To know:** the hosted project's **Storage upload limit** (Supabase →
+  Storage → Settings, "Upload file size limit"; 50 MB by default) must be raised
+  to 200 MB, or bigger videos fail with "That file is bigger than the server
+  accepts." The web Documents tab uploads straight from the browser as before
+  (same limit).
+- **Apply / deploy order:** paste `supabase/migrations/0126_repairs_plans_folders.sql`
+  → paste `supabase/tests/0126_repairs_plans_folders_test.sql` (needs an active
+  technician and an active office/admin), trust only `0126 PASSED` → change
+  0126's STATUS line to applied, add the ledger row
+  (`('0126','repairs_plans_folders')`) → deploy the web (the three routes) →
+  ship the next phone build (no new native module — expo-document-picker is in
+  the 27 Nov binary; on an older binary "Choose file" is hidden). No PowerSync
+  redeploy; types unchanged (the column already exists).
+- **Not done — next stage:** an **AI overview of each camera report**, submitted
+  direct to the customer "ideally without the office touching them" (Justin).
+  The upload route is the hook: on complete, a report in Camera Inspections
+  could be read (as the service-invoice / supplier-invoice readers do) into a
+  summary the office approves, then sent. Also not done: technicians can't
+  move or delete documents on the phone; no resumable uploads (a dropped
+  connection restarts the file); videos aren't transcoded or thumbnailed.
+
 **Five October migrations were never applied (found 24 Nov 2026; catch-up `0117` applied 2026-11-24 — `CATCH-UP PASSED`, then a read-only check of production found nothing from 0060–0116 missing after 0114–0116 went in on 25 Nov).**
 A read-only check against production (every migration 0060–0116 by a column,
 table, index, trigger or policy it creates) found **0064, 0065, 0066, 0067 and
@@ -2180,8 +2302,9 @@ update reaching an older binary just hides the new buttons.
   website instead."); a picked photo (HEIC included) is shrunk by `prepareImage`
   like the camera path; the bytes are sniffed as the routes do (a renamed Word
   file is refused); the picker's cache copy is deleted after reading.
-- Technicians: unchanged — no technician screen uploads documents on the phone
-  (the routes above are office/admin).
+- Technicians: since 1 Dec 2026 the job's crew upload documents too (camera
+  reports, up to 200 MB, through a signed upload URL) — see "Repairs and Plans
+  folders, camera reports from the phone".
 
 **Fleet service history takes the invoice by drag and drop (17 Nov 2026; no migration).**
 Justin: "What happened to the drag and drop in the fleet? We drop the invoices
@@ -4472,6 +4595,7 @@ a shippable release.
 | **Technicians start work themselves: record 0118** | Justin | `0118` applied 2026-11-25 (gate test passed). Ledger row if not yet run: `insert into supabase_migrations.schema_migrations (version,name) values ('0118','self_start_bookings') on conflict do nothing;` Deploy the web, then the phone build. No PowerSync redeploy. |
 | **Sent back + Didn't make it: ship the phone build** | Justin | `0121` and `0122` applied, ledger rows recorded and PowerSync streams redeployed (2026-11-27). Only the phone build is left (with 0120's). |
 | **Supplier credit notes: record 0125** | Justin | `0125` applied 2026-11-28 (gate test passed). Ledger row if not yet run: `insert into supabase_migrations.schema_migrations (version,name) values ('0125','vendor_order_credits') on conflict do nothing;` No PowerSync redeploy. |
+| **Repairs/Plans folders: apply 0126** | Justin | `0126` is a DRAFT. Paste `supabase/migrations/0126_repairs_plans_folders.sql` → paste `supabase/tests/0126_repairs_plans_folders_test.sql` → trust only `0126 PASSED` → ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0126','repairs_plans_folders') on conflict do nothing;` Raise Supabase → Storage → Settings → upload file size limit to 200 MB (camera-report videos). Deploy the web, then the next phone build (technicians' camera-report uploads). No PowerSync redeploy. |
 | **Supplier invoices from Gmail: reconnect Google** | Justin | `0124` applied 2026-11-27 (gate test passed). Ledger row if not yet run: `insert into supabase_migrations.schema_migrations (version,name) values ('0124','gmail_supplier_invoices') on conflict do nothing;` Then Settings → the **Google (Calendar and Gmail)** card (it was titled "Google Calendar") → **Reconnect** (adds Gmail read; make sure the Gmail API is enabled and the scope is on the OAuth consent screen in Google Cloud), create the **Supplier invoices** label + a filter in the accounts mailbox, then Supplier POs → Check now. No PowerSync redeploy. |
 | **Time against variations: ship the phone build** | Justin | `0120` applied, ledger row recorded and PowerSync streams redeployed (2026-11-27). Only the phone build is left. Office: tick "Charged by the hour" on hourly variations. |
 | **Cost of mistakes: record 0119** | Justin | `0119` applied 2026-11-25 (gate test passed). Ledger row if not yet run: `insert into supabase_migrations.schema_migrations (version,name) values ('0119','mistake_tracking') on conflict do nothing;` Deploy the web, then the phone build. No PowerSync redeploy. Check Settings → Mistake categories. |

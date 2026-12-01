@@ -613,7 +613,7 @@ export default function JobDetailScreen() {
         {activeTab === "pos" && isOfficeOrAdmin && <JobPurchaseOrdersTab jobId={job.id} />}
         {/* Log mistake (0119): the crew on the job, and office. No money; online only. */}
         {activeTab === "mistakes" && userId && onJob && <JobMistakesTab jobId={job.id} />}
-        {activeTab === "documents" && <JobDocumentsTab jobId={job.id} />}
+        {activeTab === "documents" && <JobDocumentsTab jobId={job.id} canUpload={onJob && !viewOnly} />}
         {activeTab === "notes" && userId && <JobNotesTab jobId={job.id} currentUserId={userId} readOnly={viewOnly} canEditAll={isOfficeOrAdmin} />}
         {activeTab === "signature" && userId && (
           <JobSignatureTab

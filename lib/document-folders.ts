@@ -7,10 +7,23 @@
 // (tests/unit/document-folders.test.ts) — change this file first, then copy.
 
 /**
- * The folders a document or photo can be filed in (0116, drafted). NULL in the
- * database = "Other". One list for job_documents.folder and job_photos.folder.
+ * The folders a document or photo can be filed in (0116; Plans and Repairs
+ * added by 0126, drafted). NULL in the database = "Other". One list for
+ * job_documents.folder and job_photos.folder. Plans first — the site's plans
+ * are what a technician opens most — and Repairs (before/after photos of
+ * repairs) last before Other.
  */
-export const DOCUMENT_FOLDERS = ["drains", "soil_rock", "r1", "r2", "rough_in", "fit_off", "camera_inspections"] as const;
+export const DOCUMENT_FOLDERS = [
+  "plans",
+  "drains",
+  "soil_rock",
+  "r1",
+  "r2",
+  "rough_in",
+  "fit_off",
+  "camera_inspections",
+  "repairs",
+] as const;
 export type DocumentFolder = (typeof DOCUMENT_FOLDERS)[number];
 /** Every group the Documents and Photos tabs show, in order — "other" last. */
 export type DocumentFolderGroup = DocumentFolder | "other";
@@ -24,6 +37,7 @@ export const DOCUMENT_FOLDER_GROUPS: readonly DocumentFolderGroup[] = [...DOCUME
 export const DEFAULT_FOLDER_GROUP: DocumentFolderGroup = "other";
 
 const LABELS: Record<DocumentFolderGroup, string> = {
+  plans: "Plans",
   drains: "Drains",
   soil_rock: "Soil & Rock",
   r1: "R1",
@@ -31,6 +45,7 @@ const LABELS: Record<DocumentFolderGroup, string> = {
   rough_in: "Rough In",
   fit_off: "Fit Off",
   camera_inspections: "Camera Inspections",
+  repairs: "Repairs",
   other: "Other",
 };
 
@@ -117,8 +132,8 @@ export function isMissingFolderColumn(error: { code?: string; message?: string }
 
 /**
  * True when a write failed because these folders aren't in the database yet:
- * the column is missing, or (0114 applied, 0116 not) the old folder check
- * refused a new key.
+ * the column is missing, or an older folder check refused a newer key (0114's
+ * check a 0116 key, or 0116's check Plans / Repairs while the drafted 0126 is not applied).
  */
 export function isFolderNotSwitchedOn(error: { code?: string; message?: string } | null | undefined): boolean {
   if (isMissingFolderColumn(error)) return true;
