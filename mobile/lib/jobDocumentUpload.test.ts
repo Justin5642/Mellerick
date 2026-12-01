@@ -41,22 +41,26 @@ import {
 beforeEach(() => jest.clearAllMocks());
 
 describe("what can be uploaded", () => {
-  it("takes PDFs, photos and videos, by name or reported type", () => {
+  it("takes PDFs and photos, by name or reported type — never a video", () => {
     expect(documentContentType({ name: "Report.PDF", mimeType: null })).toBe("application/pdf");
-    expect(documentContentType({ name: "IMG_1.MOV", mimeType: null })).toBe("video/quicktime");
-    expect(documentContentType({ name: "clip", mimeType: "video/mp4" })).toBe("video/mp4");
+    expect(documentContentType({ name: "scan", mimeType: "image/png" })).toBe("image/png");
+    expect(documentContentType({ name: "IMG_1.MOV", mimeType: null })).toBeNull();
+    expect(documentContentType({ name: "clip", mimeType: "video/mp4" })).toBeNull();
     expect(documentContentType({ name: "notes.docx", mimeType: "application/msword" })).toBeNull();
   });
 
-  it("refuses other types and anything over 200 MB (a photo is shrunk, so no size check)", () => {
+  it("refuses videos, other types and anything over 50 MB (a photo is shrunk, so no size check)", () => {
+    expect(MAX_DOCUMENT_UPLOAD_BYTES).toBe(50 * 1024 * 1024);
     expect(documentUploadProblem({ name: "a.zip", uri: "f", size: 10, mimeType: null })).toMatch(/can't be uploaded/);
-    expect(documentUploadProblem({ name: "a.mp4", uri: "f", size: MAX_DOCUMENT_UPLOAD_BYTES + 1, mimeType: null })).toMatch(/at most/);
-    expect(documentUploadProblem({ name: "a.mp4", uri: "f", size: 150 * 1024 * 1024, mimeType: null })).toBeNull();
+    expect(documentUploadProblem({ name: "a.mp4", uri: "f", size: 10, mimeType: "video/mp4" })).toMatch(/choose a PDF or a photo/);
+    expect(documentUploadProblem({ name: "IMG_1.MOV", uri: "f", size: 10, mimeType: null })).toMatch(/can't be uploaded/);
+    expect(documentUploadProblem({ name: "a.pdf", uri: "f", size: MAX_DOCUMENT_UPLOAD_BYTES + 1, mimeType: null })).toMatch(/at most/);
+    expect(documentUploadProblem({ name: "a.pdf", uri: "f", size: MAX_DOCUMENT_UPLOAD_BYTES, mimeType: null })).toBeNull();
     expect(documentUploadProblem({ name: "a.heic", uri: "f", size: MAX_DOCUMENT_UPLOAD_BYTES * 2, mimeType: null })).toBeNull();
   });
 
   it("names the upload from the label, keeping the file's own extension", () => {
-    expect(documentUploadName("CCTV Lot 12", "IMG_0001.MOV")).toBe("CCTV Lot 12.mov");
+    expect(documentUploadName("CCTV Lot 12", "Report.PDF")).toBe("CCTV Lot 12.pdf");
     expect(documentUploadName("", "Report.pdf")).toBe("Report.pdf");
   });
 });

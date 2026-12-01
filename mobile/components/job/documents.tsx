@@ -52,8 +52,8 @@ function extLabel(fileName: string) {
 // 2026, the job's crew — camera inspection reports, plans, before/after
 // shots (Justin: technicians upload camera reports from their phones for the
 // office to download and send on). A photo from the camera or library, or (builds
-// with expo-document-picker) a PDF / photo / video from the phone's files,
-// up to 200 MB, streamed straight to storage through a signed upload URL
+// with expo-document-picker) a PDF or photo from the phone's files (videos go
+// by Drive/Dropbox link), up to 50 MB, streamed straight to storage through a signed upload URL
 // (lib/jobDocumentUpload.ts — online only). Technicians' uploads default to
 // Camera Inspections and can never be office-only (the server refuses it, and
 // RLS 0065 too). Only office/admin mark "Office only", move or delete here,
@@ -290,7 +290,7 @@ export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; c
           {documentPickerAvailable() && (
             <TouchableOpacity style={styles.uploadBtn} onPress={() => void startFileUpload()}>
               <Ionicons name="document-attach-outline" size={16} color={colors.blue600} />
-              <Text style={styles.uploadText}>Choose file (PDF, video)</Text>
+              <Text style={styles.uploadText}>Choose file (PDF, photo)</Text>
             </TouchableOpacity>
           )}
         </View>

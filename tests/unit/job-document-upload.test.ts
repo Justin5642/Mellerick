@@ -7,7 +7,6 @@ import {
   isDirectUploadPath,
   planDirectUpload,
   sniffDirectUpload,
-  sniffMatches,
 } from "@/lib/job-document-upload";
 
 // Camera reports (and any large document) from the phone: the rules, the
@@ -44,15 +43,21 @@ const EXE = new Uint8Array([...ascii("MZ"), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
 const onJob = (role: string) => requireOnJob.mockResolvedValue({ ok: true, userId: "u1", role });
 
 describe("upload rules", () => {
-  it("accepts PDFs, photos and videos up to the limit, and names them safely", () => {
+  it("accepts PDFs and photos up to the 50 MB limit, refuses videos, and names them safely", () => {
     expect(planDirectUpload({ fileName: "CCTV report Lot 12.pdf", size: 5_000_000 })).toEqual({
       ok: true,
       kind: "pdf",
       fileName: "CCTV_report_Lot_12.pdf",
       contentType: "application/pdf",
     });
-    expect(planDirectUpload({ fileName: "IMG_0001.MOV", size: 150_000_000 })).toMatchObject({ ok: true, kind: "mov", contentType: "video/quicktime" });
-    expect(planDirectUpload({ fileName: "clip", size: 10, contentType: "video/mp4" })).toMatchObject({ ok: true, fileName: "clip.mp4" });
+    expect(MAX_DIRECT_UPLOAD_BYTES).toBe(50 * 1024 * 1024);
+    expect(planDirectUpload({ fileName: "IMG_0001.JPG", size: MAX_DIRECT_UPLOAD_BYTES })).toMatchObject({ ok: true, kind: "jpeg", fileName: "IMG_0001.jpg" });
+    expect(planDirectUpload({ fileName: "scan", size: 10, contentType: "image/png" })).toMatchObject({ ok: true, fileName: "scan.png" });
+    // Videos are shared as Drive / Dropbox links, never uploaded.
+    expect(planDirectUpload({ fileName: "IMG_0001.MOV", size: 10 })).toEqual({ ok: false, error: expect.stringMatching(/can't be uploaded/) });
+    expect(planDirectUpload({ fileName: "clip.mp4", size: 10 }).ok).toBe(false);
+    expect(planDirectUpload({ fileName: "clip", size: 10, contentType: "video/mp4" }).ok).toBe(false);
+    expect(planDirectUpload({ fileName: "clip", size: 10, contentType: "video/quicktime" }).ok).toBe(false);
     expect(planDirectUpload({ fileName: "a.exe", size: 10 }).ok).toBe(false);
     expect(planDirectUpload({ fileName: "a.docx", size: 10 }).ok).toBe(false);
     expect(planDirectUpload({ fileName: "a.pdf", size: 0 }).ok).toBe(false);
@@ -71,17 +76,16 @@ describe("upload rules", () => {
     expect(isDirectUploadPath(JOB, `${OTHER}/1700000000000_a.pdf`)).toBe(false);
     expect(isDirectUploadPath(JOB, `${JOB}/1700000000000_../x.pdf`)).toBe(false);
     expect(isDirectUploadPath(JOB, `${JOB}/1700000000000_a.exe`)).toBe(false);
+    expect(isDirectUploadPath(JOB, `${JOB}/1700000000000_a.mp4`)).toBe(false);
+    expect(isDirectUploadPath(JOB, `${JOB}/1700000000000_a.mov`)).toBe(false);
     expect(fileNameFromPath(p)).toBe("expense-receipt-1.pdf");
   });
 
-  it("sniffs the first bytes; MP4 and MOV stand in for each other", () => {
+  it("sniffs the first bytes; a video is not recognised", () => {
     expect(sniffDirectUpload(PDF)).toBe("pdf");
-    expect(sniffDirectUpload(MP4)).toBe("mp4");
-    expect(sniffDirectUpload(MOV)).toBe("mov");
+    expect(sniffDirectUpload(MP4)).toBeNull();
+    expect(sniffDirectUpload(MOV)).toBeNull();
     expect(sniffDirectUpload(EXE)).toBeNull();
-    expect(sniffMatches("mov", "mp4")).toBe(true);
-    expect(sniffMatches("pdf", "jpeg")).toBe(false);
-    expect(sniffMatches("pdf", null)).toBe(false);
   });
 });
 
@@ -136,11 +140,14 @@ describe("POST /documents/upload-url", () => {
     onJob("office");
     const { client } = storageMock();
     callerClient.mockResolvedValue(client);
-    expect((await uploadUrl(post({ fileName: "a.mp4", size: 100 }), params)).status).toBe(200);
+    expect((await uploadUrl(post({ fileName: "a.pdf", size: MAX_DIRECT_UPLOAD_BYTES }), params)).status).toBe(200);
+    const video = await uploadUrl(post({ fileName: "a.mp4", size: 100 }), params);
+    expect(video.status).toBe(400);
+    expect((await video.json()).error).toMatch(/a PDF or a photo/);
     const bad = await uploadUrl(post({ fileName: "a.zip", size: 100 }), params);
     expect(bad.status).toBe(400);
     expect((await bad.json()).error).toMatch(/can't be uploaded/);
-    expect((await uploadUrl(post({ fileName: "a.pdf", size: MAX_DIRECT_UPLOAD_BYTES * 2 }), params)).status).toBe(400);
+    expect((await uploadUrl(post({ fileName: "a.pdf", size: MAX_DIRECT_UPLOAD_BYTES + 1 }), params)).status).toBe(400);
   });
 });
 

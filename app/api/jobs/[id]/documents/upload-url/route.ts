@@ -6,7 +6,7 @@ import { isUuidLike } from "@/lib/job-purchase-orders";
 import { directUploadPath, planDirectUpload } from "@/lib/job-document-upload";
 
 // Step 1 of a large document upload from the phone (camera inspection reports,
-// plans, videos — Dec 2026; rules and the whole flow in
+// plans, photos — Dec 2026; videos go by Drive/Dropbox link; rules and the whole flow in
 // lib/job-document-upload.ts). The job's crew (lead or crew) and office/admin
 // only (requireOnJob). The SERVER picks the storage path — `{job}/{ts}_{name}`,
 // never a money-file shape — and asks storage for a signed upload URL as the

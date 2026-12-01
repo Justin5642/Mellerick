@@ -12,14 +12,13 @@ import {
   kindInfo,
   kindOfPath,
   sniffDirectUpload,
-  sniffMatches,
 } from "@/lib/job-document-upload";
 
 // Step 3 of a large document upload from the phone (lib/job-document-upload.ts):
 // the file is already in the job-documents bucket at the path /upload-url
 // picked. Checks — as the CALLER throughout — that the path is one of this
 // job's upload paths, the object is there, within the size limit and really a
-// PDF / photo / video by its first bytes (anything else is removed again), then
+// PDF / photo by its first bytes (anything else is removed again), then
 // adds the job_documents row. RLS decides the row (0065/0074/0117: the job's
 // crew may add one that isn't office-only); a technician asking for office-only
 // is refused here first. Idempotent: a retry after a lost answer finds the row.
@@ -65,7 +64,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     }
 
     // The first bytes, read through a short-lived signed URL with a Range
-    // header (never the whole file — it may be 200 MB).
+    // header (never the whole file — it may be 50 MB).
     const { data: signed, error: signError } = await bucket.createSignedUrl(path, 60);
     if (signError || !signed?.signedUrl) {
       console.error("job document complete: sign failed", signError);
@@ -81,7 +80,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
       return NextResponse.json({ error: CHECK_FAILED }, { status: 502 });
     }
     const actual = sniffDirectUpload(head);
-    if (!sniffMatches(expected, actual)) {
+    if (!actual || actual !== expected) {
       await bucket.remove([path]).catch(() => {});
       return NextResponse.json({ error: UPLOAD_ERRORS.sniff }, { status: 400 });
     }

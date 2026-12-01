@@ -8,27 +8,30 @@ import type { DocumentFolder } from "./documentFolders";
 // Justin wants the crew to upload camera inspection reports "off their phones
 // into documents", as they did in Simpro, for the office to download and send).
 //
-// A report is often a big PDF or a video, too big to travel as base64 through
+// A report is often a big PDF, too big to travel as base64 through
 // the web server (3 MB). So the upload goes straight to storage
 // (web: lib/job-document-upload.ts):
 //   1. POST /api/jobs/[id]/documents/upload-url — the server checks we're on
 //      the job, the name/type/size, picks the path and signs an upload URL;
 //   2. the file is PUT to that URL, STREAMED FROM DISK (createUploadTask — a
-//      200 MB video never sits in the JS heap), with progress;
+//      50 MB PDF never sits in the JS heap), with progress;
 //   3. POST …/documents/complete — the server checks the bytes and adds the
 //      row as us (RLS: the crew may add a document that isn't office-only).
 //
 // ONLINE ONLY, not the outbox: the server checks the file before it is listed,
-// a 200 MB video queued for later would sit on the phone unannounced, and the
+// a 50 MB file queued for later would sit on the phone unannounced, and the
 // technician should see at once that the office has it. Offline it says so.
+//
+// No videos (Justin, 1 Dec 2026): they are shared as Google Drive / Dropbox
+// links, not uploaded to the app.
 
 export const UPLOAD_NEEDS_SIGNAL = "Uploading needs signal. Try again when you have it.";
 
 /** Matches the server's limit (lib/job-document-upload.ts MAX_DIRECT_UPLOAD_BYTES). */
-export const MAX_DOCUMENT_UPLOAD_BYTES = 200 * 1024 * 1024;
+export const MAX_DOCUMENT_UPLOAD_BYTES = 50 * 1024 * 1024;
 
-/** What the picker offers: PDFs, photos and videos. */
-export const DOCUMENT_PICKER_TYPES = ["application/pdf", "image/*", "video/mp4", "video/quicktime"];
+/** What the picker offers: PDFs and photos. */
+export const DOCUMENT_PICKER_TYPES = ["application/pdf", "image/*"];
 
 const UPLOAD_TIMEOUT_MS = 20 * 60 * 1000;
 
@@ -40,9 +43,6 @@ const CONTENT_TYPES: Record<string, string> = {
   jpeg: "image/jpeg",
   png: "image/png",
   webp: "image/webp",
-  mp4: "video/mp4",
-  m4v: "video/mp4",
-  mov: "video/quicktime",
 };
 
 /** The content type for a picked file (by its name, else what the OS said); null when not allowed. */
@@ -57,7 +57,7 @@ export function documentContentType(file: Pick<PickedFile, "name" | "mimeType">)
 export function documentUploadProblem(file: PickedFile): string | null {
   const photo = isPickedImage(file);
   if (!photo && !documentContentType(file)) {
-    return `${file.name} can't be uploaded — choose a PDF, a photo or a video (MP4, MOV).`;
+    return `${file.name} can't be uploaded — choose a PDF or a photo.`;
   }
   if (!photo && file.size != null && file.size > MAX_DOCUMENT_UPLOAD_BYTES) {
     return `${file.name} is ${formatPickedBytes(file.size)} — ${formatPickedBytes(MAX_DOCUMENT_UPLOAD_BYTES)} at most.`;
@@ -81,7 +81,7 @@ export interface DocumentToUpload {
 }
 
 /**
- * Opens the phone's files for ONE PDF / photo / video. A photo (HEIC too) is
+ * Opens the phone's files for ONE PDF / photo. A photo (HEIC too) is
  * shrunk to a JPEG first, as the camera path does. Null when cancelled.
  */
 export async function pickJobDocument(): Promise<{ ok: true; file: PickedFile } | { ok: false; error: string } | null> {
@@ -106,7 +106,7 @@ export async function prepareDocument(source: { uri: string; name: string; mimeT
     name = documentUploadName(label, `${source.name.replace(/\.[A-Za-z0-9]{1,5}$/, "")}.jpg`);
     contentType = "image/jpeg";
   }
-  if (!contentType) throw new Error("That file can't be uploaded — choose a PDF, a photo or a video (MP4, MOV).");
+  if (!contentType) throw new Error("That file can't be uploaded — choose a PDF or a photo.");
   const info = await FileSystem.getInfoAsync(uri);
   if (!info.exists) throw new Error("The file isn't on this phone any more. Choose it again.");
   const size = "size" in info && typeof info.size === "number" ? info.size : 0;

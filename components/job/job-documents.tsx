@@ -21,9 +21,9 @@ import { FileDropZone } from "@/components/ui/file-drop-zone";
 
 // The Upload button's accept list — also checked for drops and pastes, which
 // the browser doesn't filter.
-// Videos too (Dec 2026): camera inspection reports are sometimes a recording.
-const DOCUMENT_ACCEPT = ".pdf,.doc,.docx,.dwg,.dxf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.mp4,.mov";
-const DOCUMENT_HINT = "PDF, Word, Excel, DWG/DXF, PNG, JPG or a video (MP4, MOV)";
+// No videos (Justin, 1 Dec 2026): they are shared as Google Drive / Dropbox links.
+const DOCUMENT_ACCEPT = ".pdf,.doc,.docx,.dwg,.dxf,.png,.jpg,.jpeg,.webp,.xlsx,.xls";
+const DOCUMENT_HINT = "PDF, Word, Excel, DWG/DXF, PNG or JPG";
 
 const fileIcons: Record<string, string> = {
   "application/pdf": "PDF",
@@ -34,6 +34,7 @@ const fileIcons: Record<string, string> = {
   "application/dxf": "DXF",
 };
 
+// A video uploaded before videos were dropped still gets a film icon.
 const isVideo = (doc: { file_type?: string | null; file_name?: string | null }) =>
   (doc.file_type ?? "").startsWith("video/") || /\.(mp4|mov|m4v)$/i.test(doc.file_name ?? "");
 
