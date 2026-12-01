@@ -39,6 +39,8 @@ import {
   type AttendanceClient,
 } from "@/lib/booking-attendance-data";
 import { scheduleActuals, type ScheduleActuals } from "@/lib/schedule-actuals";
+import { doneCandidateJobIds, doneDayKeys, doneDaysByBooking, withoutDoneBookings, type DoneDay } from "@/lib/booking-done-for-day";
+import { loadDoneNotes } from "@/lib/booking-done-for-day-data";
 
 const BOARD_COLUMNS =
   // priority, description, customers.company and the site's full address +
@@ -255,6 +257,10 @@ export default async function SchedulePage() {
   const jobStatusById = new Map(jobs.map((j) => [j.id, j.status]));
   const jobStatus = (id: string) => jobStatusById.get(id);
   const attendanceJobIds = canSeeOverHours ? attendanceCandidateJobIds(rawBookings, jobStatus, attendanceWindow) : [];
+  // "Done for the day" (1 Dec 2026, lib/booking-done-for-day.ts) — office/admin
+  // only: the technician's own "Finish for today" / stage sign-off note on the
+  // job, on a booked day. Ids, sources and timestamps; never the note's text.
+  const doneJobIds = canSeeOverHours ? doneCandidateJobIds(rawBookings, attendanceWindow) : [];
 
   // Actual clocked time beside each booking (27 Nov 2026, lib/schedule-
   // actuals.ts) — office/admin only; a technician's page never reads it.
@@ -262,7 +268,7 @@ export default async function SchedulePage() {
   // technician (time on a job they weren't booked on shows too). Ids and
   // timestamps only; null = the read failed and nothing is drawn.
   const nowIso = new Date().toISOString();
-  const [poRows, missingProfiles, costCenterRows, overHours, attendanceEntries, actualEntries] = await Promise.all([
+  const [poRows, missingProfiles, costCenterRows, overHours, attendanceEntries, actualEntries, doneNotes] = await Promise.all([
     todoIds.length > 0
       ? supabase.from("purchase_orders_public").select("job_id, total_hours").in("job_id", todoIds).then(({ data }) => data)
       : null,
@@ -289,7 +295,12 @@ export default async function SchedulePage() {
       ? loadAttendanceEntries(supabase as unknown as AttendanceClient, attendanceJobIds, businessDayRange(leaveRange.from).dayStartIso)
       : null,
     canSeeOverHours ? loadActualEntries(supabase as unknown as ActualsClient, businessDayRange(leaveRange.from).dayStartIso, nowIso) : null,
+    doneJobIds.length > 0
+      ? loadDoneNotes(supabase as unknown as AttendanceClient, doneJobIds, businessDayRange(leaveRange.from).dayStartIso)
+      : null,
   ]);
+  const doneForDay: Record<string, DoneDay[]> = doneNotes ? doneDaysByBooking(rawBookings, doneNotes) : {};
+  const doneKeys = doneDayKeys(doneForDay);
   const actuals: ScheduleActuals | null = actualEntries ? scheduleActuals(actualEntries, rawBookings, Date.parse(nowIso)) : null;
   // An unbooked span's block names its job: from the board's jobs, else read
   // (id, number, title only).
@@ -305,9 +316,10 @@ export default async function SchedulePage() {
     }
     if (toRead.length > 0) Object.assign(actualJobs, await loadActualJobLabels(supabase as never, toRead));
   }
+  // A booking finished for the day on any of its days was attended.
   const notAttended =
     canSeeOverHours && (attendanceJobIds.length === 0 || attendanceEntries)
-      ? notAttendedBookings(rawBookings, jobStatus, attendanceEntries ?? [], attendanceWindow)
+      ? withoutDoneBookings(notAttendedBookings(rawBookings, jobStatus, attendanceEntries ?? [], attendanceWindow), doneForDay)
       : [];
   const notAttendedIds = new Set(notAttended.map((n) => n.bookingId));
   const costCenterNames = new Map((costCenterRows ?? []).map((cc) => [cc.id, cc.name]));
@@ -326,6 +338,7 @@ export default async function SchedulePage() {
     cost_center_completed_at: b.cost_center_id ? costCenterDone.get(b.cost_center_id) ?? null : null,
     added_by_technician: isAddedByTechnician(b, roleOf),
     not_attended: notAttendedIds.has(b.id),
+    ...(doneKeys[b.id] ? { done_days: doneKeys[b.id] } : null),
   }));
 
   const poHours = todoIds.length > 0 ? allocatedHoursByJob(poRows ?? []) : new Map<string, number>();
@@ -387,6 +400,7 @@ export default async function SchedulePage() {
         viewerRole={viewerRole}
         overHours={overHours}
         notAttended={notAttended}
+        doneForDay={doneForDay}
         actuals={actuals}
         actualJobs={actuals ? actualJobs : undefined}
         viewerId={viewer?.user?.id ?? null}

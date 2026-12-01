@@ -78,6 +78,8 @@ export type BoardBooking = JobBooking & {
   running?: boolean;
   /** Past, not flagged "Didn't make it", and nobody clocked on (lib/booking-attendance.ts) — office/admin only. */
   not_attended?: boolean;
+  /** The days its technician finished for the day / signed a stage off (lib/booking-done-for-day.ts) — office/admin only. */
+  done_days?: string[];
 };
 
 /**

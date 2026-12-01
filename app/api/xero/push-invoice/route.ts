@@ -6,7 +6,9 @@ import { callerClient } from "@/lib/api/caller-client";
 import { billingName } from "@/lib/customer-billing";
 import { Invoice, LineItem, Contact, Invoices, LineAmountTypes } from "xero-node";
 import { reportError } from "@/lib/monitoring";
-import { INVOICE_SITE_SELECT, invoiceJobSite, xeroReference } from "@/lib/job-site";
+import { INVOICE_SITE_SELECT, xeroReference } from "@/lib/job-site";
+import { loadInvoiceSite } from "@/lib/invoice-site";
+import { recordInvoiceEvent } from "@/lib/invoice-events";
 
 // A user is waiting on this request while it calls an outside service (Xero,
 // Google, the email provider, or the PDF renderer). Without a cap a hung
@@ -85,7 +87,7 @@ export async function POST(request: NextRequest) {
       // first (0083), then our job number (also how to find a job's invoice
       // in Xero, now that Xero owns the invoice number), then the site, since
       // builders match bills to jobs by lot. Omitted when there is none of them.
-      reference: xeroReference(invoiceJobSite(invoice), invoice.customer_po, invoice.is_progress_claim ? invoice.claim_number : null),
+      reference: xeroReference(await loadInvoiceSite(supabase, invoice), invoice.customer_po, invoice.is_progress_claim ? invoice.claim_number : null),
       // Xero owns invoice numbering: we let it auto-assign its next number
       // rather than forcing ours. Forcing it (the old approach, migration
       // 0019) only worked while the two sequences stayed aligned -- but
@@ -175,6 +177,14 @@ export async function POST(request: NextRequest) {
         else console.error("Xero number adoption failed:", numErr);
       }
     }
+
+    // The invoice log (0127, drafted). Never fails the push.
+    await recordInvoiceEvent(
+      supabase,
+      invoiceId,
+      isUpdate ? "xero_updated" : "xero_pushed",
+      result?.invoiceNumber ? { xero_number: String(result.invoiceNumber).slice(0, 50) } : {}
+    );
 
     return NextResponse.json({ success: true, xeroInvoiceId: result?.invoiceID, updated: isUpdate, invoiceNumber: adoptedNumber });
   } catch (err: any) {

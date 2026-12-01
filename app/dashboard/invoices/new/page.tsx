@@ -19,6 +19,7 @@ import { claimBuilderPo, poForCustomerPo, poInvoiceLines, poInvoiceState, priced
 import { melbourneDay } from "@/lib/invoice-terms";
 import { moneyTotals } from "@/lib/replace-line-items";
 import { variationLineDescription } from "@/lib/variation-qty";
+import { CONTACT_NAME_MAX, invoiceContactColumns, isMissingInvoiceContactColumn, withoutContactColumns } from "@/lib/invoice-contact";
 import { ProgressClaimFields, emptyClaimDraft, claimColumns, claimDraftFromInvoice, type ClaimDraft } from "@/components/invoice/progress-claim-fields";
 
 interface LineItem { name: string; description: string; quantity: string; unit_price: string; variationId?: string; }
@@ -90,6 +91,12 @@ function NewInvoiceForm() {
     work_description: "",
     customer_po: "",
   });
+  // Contact / supervisor and, for a manual invoice, its site (0127). Shown
+  // only once a read has found the columns (hidden before 0127 is applied).
+  const [contactName, setContactName] = useState("");
+  const [siteId, setSiteId] = useState("");
+  const [contactColumns, setContactColumns] = useState(false);
+  const [customerSites, setCustomerSites] = useState<{ id: string; name: string | null; address_line1: string | null; suburb: string | null }[]>([]);
   // Edited by hand: a later job pick must not overwrite it.
   const [poTouched, setPoTouched] = useState(!!poIdParam);
   // Payment terms count from today, the day the invoice is raised.
@@ -119,9 +126,27 @@ function NewInvoiceForm() {
       ]);
       setPricingItems(p ?? []);
       setAllJobs((j as any) ?? []);
+      const probe = await supabase.from("invoices").select("contact_name, site_id").limit(1);
+      setContactColumns(!probe.error);
     }
     load();
   }, []);
+
+  // The customer's active sites, for an invoice with no job.
+  useEffect(() => {
+    if (!form.customer_id || form.job_id || !contactColumns) { setCustomerSites([]); return; }
+    supabase
+      .from("sites")
+      .select("id, name, address_line1, suburb")
+      .eq("customer_id", form.customer_id)
+      .eq("is_active", true)
+      .order("name")
+      .then(({ data }) => setCustomerSites((data as any) ?? []));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.customer_id, form.job_id, contactColumns]);
+  useEffect(() => {
+    if (siteId && !customerSites.some((s) => s.id === siteId)) setSiteId("");
+  }, [customerSites, siteId]);
 
   useEffect(() => {
     // Keeps form fields synced to the URL's job_id/customer_id/title any time
@@ -426,7 +451,7 @@ function NewInvoiceForm() {
     const claimCols = claimColumns(claim);
     if (!claimCols.ok) { toast.error(claimCols.error); return; }
     setLoading(true);
-    const { data: invoice, error } = await supabase.from("invoices").insert({
+    const row = {
       ...claimCols.columns,
       ...form,
       job_id: form.job_id || null,
@@ -434,7 +459,14 @@ function NewInvoiceForm() {
       customer_po: normalizeCustomerPo(form.customer_po),
       subtotal, tax_amount: gst, total,
       status: "draft",
-    }).select().single();
+      ...invoiceContactColumns({ columnsPresent: contactColumns, contactName, siteId, jobId: form.job_id }),
+    };
+    let { data: invoice, error } = await supabase.from("invoices").insert(row).select().single();
+    if (error && isMissingInvoiceContactColumn(error)) {
+      // A database without 0127: save without the contact / site.
+      ({ data: invoice, error } = await supabase.from("invoices").insert(withoutContactColumns(row)).select().single());
+      if (!error && contactName.trim()) toast.warning("Saved without the contact / supervisor — that isn't switched on yet.");
+    }
 
     if (error || !invoice) { toast.error(error?.message ?? "Failed to create invoice"); setLoading(false); return; }
 
@@ -524,7 +556,7 @@ function NewInvoiceForm() {
           <CardHeader><CardTitle className="text-base">Invoice Details</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label>Linked Job</Label>
+              <Label>Linked Job <span className="font-normal text-slate-400">(optional)</span></Label>
               <div className="relative">
                 <Input
                   value={jobQuery}
@@ -570,7 +602,7 @@ function NewInvoiceForm() {
                   </div>
                 )}
               </div>
-              <p className="text-xs text-slate-400">Picking a job fills in the customer and title below automatically.</p>
+              <p className="text-xs text-slate-400">Picking a job fills in the customer and title below automatically. Leave it blank for a manual invoice — pick the customer and type the lines.</p>
             </div>
             <div className="space-y-2">
               <Label>Title *</Label>
@@ -599,6 +631,38 @@ function NewInvoiceForm() {
                 invoiceDay={invoiceDay}
                 onChange={(d) => setField("due_date", d)}
               />
+              {contactColumns && (
+                <div className="space-y-2">
+                  <Label htmlFor="contact_name">Contact / supervisor</Label>
+                  <Input
+                    id="contact_name"
+                    value={contactName}
+                    onChange={(e) => setContactName(e.target.value)}
+                    maxLength={CONTACT_NAME_MAX}
+                    placeholder="e.g. Sam Smith (site supervisor)"
+                  />
+                  <p className="text-xs text-slate-400">Printed as &ldquo;Attn:&rdquo; on the invoice, in place of the customer&rsquo;s contact.</p>
+                </div>
+              )}
+              {contactColumns && !form.job_id && form.customer_id && (
+                <div className="space-y-2">
+                  <Label htmlFor="invoice_site">Site <span className="font-normal text-slate-400">(optional)</span></Label>
+                  <select
+                    id="invoice_site"
+                    value={siteId}
+                    onChange={(e) => setSiteId(e.target.value)}
+                    className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm"
+                  >
+                    <option value="">No site</option>
+                    {customerSites.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {[s.name, s.address_line1, s.suburb].filter(Boolean).join(" — ")}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-slate-400">Printed as the job site on the invoice.</p>
+                </div>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="customer_po">Customer PO number</Label>
                 <Input

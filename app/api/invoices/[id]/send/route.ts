@@ -5,7 +5,8 @@ import { callerClient } from "@/lib/api/caller-client";
 import { renderDocumentPdf } from "@/lib/pdf/render";
 import { loadBillingAddress } from "@/lib/customer-address-load";
 import { businessInfo } from "@/lib/business-info";
-import { INVOICE_SITE_SELECT, invoiceJobSite } from "@/lib/job-site";
+import { INVOICE_SITE_SELECT } from "@/lib/job-site";
+import { loadInvoiceSite } from "@/lib/invoice-site";
 import { invoiceProgress } from "@/lib/progress-claim";
 import { customerPoLabel } from "@/lib/customer-po";
 import { getResend, getFromAddress, getReplyTo } from "@/lib/resend";
@@ -16,6 +17,7 @@ import { reportError } from "@/lib/monitoring";
 import { parseJobReportRequest } from "@/lib/job-report";
 import { parseExtraAttachments } from "@/lib/invoice-attachments";
 import { buildJobReportPdf, loadJobReportContext } from "@/lib/job-report-data";
+import { emailedDetail, recordInvoiceEvent } from "@/lib/invoice-events";
 
 // A user is waiting on this request while it calls an outside service (Xero,
 // Google, the email provider, or the PDF renderer). Without a cap a hung
@@ -82,8 +84,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       notes: invoice.notes,
       // The emailed copy left this out while the downloaded PDF had it.
       workDescription: invoice.work_description,
-      jobSite: invoiceJobSite(invoice),
+      jobSite: await loadInvoiceSite(supabase, invoice),
       poNumber: invoice.customer_po,
+      contactName: invoice.contact_name ?? null,
       amountPaid: Number(invoice.amount_paid ?? 0),
       progress: invoiceProgress(invoice),
       business: businessInfo,
@@ -167,6 +170,20 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
 
     if (sendError) throw new Error(sendError.message);
+
+    // The invoice log (0127, drafted): who sent it, to whom, with which files (names
+    // only). Never fails the send — the email is already gone.
+    await recordInvoiceEvent(
+      supabase,
+      id,
+      "emailed",
+      emailedDetail({
+        to,
+        attachments: [invoiceFile, ...(jobReport ? [reportFile] : []), ...extras.value.map((a) => a.filename)],
+        jobReport: !!jobReport,
+        resent: invoice.status !== "draft",
+      })
+    );
 
     // The email is already gone. This write only records that, and it used to
     // be discarded — so a refused update left the invoice showing "draft", and

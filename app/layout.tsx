@@ -44,7 +44,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${geist.variable} h-full`} suppressHydrationWarning>
       <body className="h-full antialiased">
         {children}
-        <Toaster richColors position="top-right" />
+        {/* Bottom-right (Justin, 1 Dec 2026): at the top the green "scheduled"
+            box sat under the browser's own bars and the phone's status bar,
+            too high to read. On a phone-width screen sonner puts it full
+            width at the bottom, clear of the home indicator. */}
+        <Toaster
+          richColors
+          position="bottom-right"
+          offset={{ bottom: 24, right: 24 }}
+          mobileOffset={{ bottom: "calc(env(safe-area-inset-bottom) + 16px)", left: 16, right: 16 }}
+        />
       </body>
     </html>
   );

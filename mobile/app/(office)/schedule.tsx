@@ -91,7 +91,8 @@ import { useIsAdmin, useIsOfficeOrAdmin } from "../../design/guards/useRole";
 // allow, and a count above the grid. Hours only; office/admin only.
 import { bookingOverHours, formatOverHours, jobsOverHours, overHoursHeadline, type HoursByJob } from "../../lib/overHours";
 import { listJobHours } from "../../lib/data/reads/overHours";
-import { listActualEntries, listActualJobLabels, listAttendanceEntries } from "../../lib/data/reads/attendance";
+import { listActualEntries, listActualJobLabels, listAttendanceEntries, listDoneNotes } from "../../lib/data/reads/attendance";
+import { doneCandidateJobIds, doneDayKeys, doneDaysByBooking, DONE_FOR_DAY, isDoneOn } from "../../lib/bookingDoneForDay";
 import { scheduleActuals, type ActualEntry } from "../../lib/scheduleActuals";
 import { attendanceCandidateJobIds, isMissed, missedTagText, NOT_ATTENDED, notAttendedBookings } from "../../lib/bookingAttendance";
 import { readAllPages } from "../../lib/data/reads/pagedRows";
@@ -454,9 +455,32 @@ export default function ScheduleScreen() {
     };
   }, [attendanceInput]);
 
+  // "Done for the day" (1 Dec 2026, lib/bookingDoneForDay.ts) — office/admin,
+  // online, best-effort: the booking's technician pressed "Finish for today"
+  // (or signed a stage off) on that job on that booked day. Their own
+  // job_notes (ids, sources and times — never the text), from 60 days back as
+  // the web board. A booking done on any day is never "Not attended".
+  const [doneDays, setDoneDays] = useState<Record<string, string[]>>({});
+  useEffect(() => {
+    const { window, list } = attendanceInput;
+    const jobIds = canTodo ? doneCandidateJobIds(list, window) : [];
+    if (jobIds.length === 0) {
+      setDoneDays({});
+      return;
+    }
+    let live = true;
+    void listDoneNotes(jobIds, businessDayRange(window.fromKey).dayStartIso).then((notes) => {
+      if (live) setDoneDays(notes ? doneDayKeys(doneDaysByBooking(list, notes)) : {});
+    });
+    return () => {
+      live = false;
+    };
+  }, [attendanceInput, canTodo]);
+  const isNotAttended = useCallback((id: string) => notAttendedIds.has(id) && !(id in doneDays), [notAttendedIds, doneDays]);
+
   // Every booking on the grid: the real ones, plus a read-only stand-in for
   // any job without bookings (job_bookings missing, or a read that failed).
-  const realBookings = useMemo<(JobBooking & Pick<BoardBooking, "added_by_technician" | "running" | "not_attended">)[]>(() => {
+  const realBookings = useMemo<(JobBooking & Pick<BoardBooking, "added_by_technician" | "running" | "not_attended" | "done_days">)[]>(() => {
     const seen = new Set<string>();
     const out: JobBooking[] = [];
     for (const b of [...(bookings ?? []), ...(doneBookings ?? [])]) {
@@ -472,9 +496,10 @@ export default function ScheduleScreen() {
     return withRunningEnds(out, roleOf, Date.now()).map((b) => ({
       ...b,
       added_by_technician: isAddedByTechnician(b, roleOf),
-      not_attended: notAttendedIds.has(b.id),
+      not_attended: isNotAttended(b.id),
+      ...(doneDays[b.id] ? { done_days: doneDays[b.id] } : null),
     }));
-  }, [bookings, doneBookings, staff, notAttendedIds]);
+  }, [bookings, doneBookings, staff, isNotAttended, doneDays]);
   // Actual clocked time beside each booking (27 Nov 2026, lib/scheduleActuals.ts)
   // — office/admin, online, best-effort, display only: every work entry
   // clocked on in the days shown (up to now), matched to its booking, or
@@ -1495,7 +1520,7 @@ export default function ScheduleScreen() {
                 title={item.job.title}
                 // Rows under "Earlier" have no day heading above them, so they
                 // carry their own date.
-                subtitle={`${item.booking && isMissed(item.booking) ? `${missedTagText(item.booking)} · ` : item.booking && canTodo && notAttendedIds.has(item.booking.id) ? `${NOT_ATTENDED} · ` : ""}${canTodo && overHours && bookingOverHours({ job_id: item.job.id, cost_center_id: item.booking?.cost_center_id ?? null }, overHours) ? "⚠ Over hours · " : ""}${item.booking && reassign.get(item.booking.id)?.some((c) => c.dateKey === day.dateKey) ? `${NEEDS_REASSIGNING} · ` : ""}${section.earlier ? `${businessDayLabel(day.startIso)} · ` : ""}${item.job.customers?.name ?? "—"} · ${item.who ?? "Unassigned"}${count > 1 ? ` · Day ${index + 1} of ${count}` : ""}`}
+                subtitle={`${item.booking && canTodo && item.job.status !== "completed" && isDoneOn({ done_days: doneDays[item.booking.id] }, day.dateKey) ? `✓ ${DONE_FOR_DAY} · ` : ""}${item.booking && isMissed(item.booking) ? `${missedTagText(item.booking)} · ` : item.booking && canTodo && isNotAttended(item.booking.id) ? `${NOT_ATTENDED} · ` : ""}${canTodo && overHours && bookingOverHours({ job_id: item.job.id, cost_center_id: item.booking?.cost_center_id ?? null }, overHours) ? "⚠ Over hours · " : ""}${item.booking && reassign.get(item.booking.id)?.some((c) => c.dateKey === day.dateKey) ? `${NEEDS_REASSIGNING} · ` : ""}${section.earlier ? `${businessDayLabel(day.startIso)} · ` : ""}${item.job.customers?.name ?? "—"} · ${item.who ?? "Unassigned"}${count > 1 ? ` · Day ${index + 1} of ${count}` : ""}`}
                 status={item.job.status}
                 leading={
                   <View style={styles.timeCol}>

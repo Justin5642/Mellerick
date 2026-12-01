@@ -35,4 +35,14 @@ describe("withoutMissingOptionalColumns", () => {
     // Nothing to drop when the payload never had it.
     expect(withoutMissingOptionalColumns("job_bookings", { staff_id: "dave" }, missing)).toBeNull();
   });
+  it("drops a folder value an older folder check refuses (Plans / Repairs before 0126)", () => {
+    const refused = { code: "23514", message: 'new row for relation "job_photos" violates check constraint "job_photos_folder_check"' };
+    expect(withoutMissingOptionalColumns("job_photos", { job_id: "j1", folder: "repairs" }, refused)).toEqual({ job_id: "j1" });
+    // Another check on the same table still fails loudly.
+    expect(
+      withoutMissingOptionalColumns("job_photos", { job_id: "j1", folder: "repairs" }, { code: "23514", message: 'violates check constraint "job_photos_photo_type_check"' })
+    ).toBeNull();
+    // Not a table with an optional checked value.
+    expect(withoutMissingOptionalColumns("job_documents", { folder: "repairs" }, { code: "23514", message: "job_documents_folder_check" })).toBeNull();
+  });
 });

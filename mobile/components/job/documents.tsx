@@ -7,8 +7,7 @@ import { ScreenError } from "../../design/components/ScreenError";
 import { openExternalUrl } from "../../lib/open-external-url";
 import { useIsOfficeOrAdmin } from "../../design/guards/useRole";
 import { KeyboardSheet, KEYBOARD_SHEET_INPUT_FONT_SIZE } from "../KeyboardSheet";
-import { prepareImage } from "../../lib/imageUpload";
-import { deleteJobDocument, documentPhotoName, setJobDocumentFolder, setJobDocumentOfficeOnly, uploadJobDocument } from "../../lib/jobPurchaseOrders";
+import { deleteJobDocument, documentPhotoName, setJobDocumentFolder, setJobDocumentOfficeOnly } from "../../lib/jobPurchaseOrders";
 import {
   DEFAULT_FOLDER_GROUP,
   DOCUMENT_FOLDER_GROUPS,
@@ -19,7 +18,8 @@ import {
   type DocumentFolderGroup,
 } from "../../lib/documentFolders";
 import { pickPhoto } from "../../lib/pickPhoto";
-import { documentPickerAvailable, pickUploadFile, pickedBaseName, uploadFileName, type ReadyUpload } from "../../lib/documentPicker";
+import { documentPickerAvailable, isPickedImage, isPickedPdf, pickedBaseName } from "../../lib/documentPicker";
+import { loadSitePlans, pickJobDocument, prepareDocument, uploadJobDocumentFile, type SitePlan } from "../../lib/jobDocumentUpload";
 
 interface Document {
   id: string;
@@ -48,24 +48,33 @@ function extLabel(fileName: string) {
   return ext.length <= 4 ? ext : "FILE";
 }
 
-// Office/admin can also add a document from the phone (Nov 2026) — a photo
-// from the camera or the library, or (builds with expo-document-picker) a PDF
-// or photo chosen from the phone's files — and mark one "Office only" (0065:
-// hidden from technicians, row and file) or delete it. Those go online through
-// /api/jobs/[id]/documents/** (requireOfficeOrAdmin, as the caller), never a
-// direct write from this screen.
+// Adding a document from the phone: office/admin (Nov 2026) and, since Dec
+// 2026, the job's crew — camera inspection reports, plans, before/after
+// shots (Justin: technicians upload camera reports from their phones for the
+// office to download and send on). A photo from the camera or library, or (builds
+// with expo-document-picker) a PDF or photo from the phone's files (videos go
+// by Drive/Dropbox link), up to 50 MB, streamed straight to storage through a signed upload URL
+// (lib/jobDocumentUpload.ts — online only). Technicians' uploads default to
+// Camera Inspections and can never be office-only (the server refuses it, and
+// RLS 0065 too). Only office/admin mark "Office only", move or delete here,
+// through /api/jobs/[id]/documents/** as the caller.
 interface UploadDraft {
-  /** A photo from the camera / library (shrunk on Upload)… */
-  uri: string | null;
-  /** …or a file chosen from the phone, already read and checked. */
-  picked: ReadyUpload | null;
+  /** A camera / library photo (image: true, shrunk on Upload) or a picked file. */
+  source: { uri: string; name: string; mimeType: string | null; image: boolean };
+  /** The size the OS reported for a picked file (shown on the sheet). */
+  size: number | null;
   name: string;
   officeOnly: boolean;
   folder: DocumentFolderGroup;
 }
 
-export function JobDocumentsTab({ jobId }: { jobId: string }) {
+export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; canUpload?: boolean }) {
   const isOffice = useIsOfficeOrAdmin();
+  const mayUpload = isOffice || canUpload;
+  // The crew's uploads are mostly camera inspection reports.
+  const defaultFolder: DocumentFolderGroup = isOffice ? DEFAULT_FOLDER_GROUP : "camera_inspections";
+  const [progress, setProgress] = useState<number | null>(null);
+  const [sitePlans, setSitePlans] = useState<SitePlan[]>([]);
   const [documents, setDocuments] = useState<Document[]>([]);
   const [upload, setUpload] = useState<UploadDraft | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -103,11 +112,23 @@ export function JobDocumentsTab({ jobId }: { jobId: string }) {
     void loadDocuments();
   }, [loadDocuments]);
 
+  // Plans filed on the OTHER jobs at this site, read-only (online,
+  // best-effort — offline or on a failure there's simply no such section).
+  useEffect(() => {
+    let live = true;
+    void loadSitePlans(jobId).then((plans) => {
+      if (live) setSitePlans(plans);
+    });
+    return () => {
+      live = false;
+    };
+  }, [jobId]);
+
   // Clearing the spinner in `finally` rather than on the line after the await:
   // a throw on the way to the signed URL used to leave this row turning forever
   // with nothing said. The storage error keeps its own name now that the
   // component has an `error` of its own.
-  async function handleOpen(doc: Document) {
+  async function handleOpen(doc: Pick<Document, "id" | "storage_path">) {
     setOpeningId(doc.id);
     try {
       const { data, error: urlError } = await supabase.storage.from("job-documents").createSignedUrl(doc.storage_path, 300);
@@ -125,42 +146,56 @@ export function JobDocumentsTab({ jobId }: { jobId: string }) {
 
   async function startUpload(source: "camera" | "library") {
     const uri = await pickPhoto(source);
-    if (uri) setUpload({ uri, picked: null, name: "", officeOnly: false, folder: DEFAULT_FOLDER_GROUP });
+    if (uri) {
+      setUpload({
+        source: { uri, name: documentPhotoName(""), mimeType: "image/jpeg", image: true },
+        size: null,
+        name: "",
+        officeOnly: false,
+        folder: defaultFolder,
+      });
+    }
   }
 
   async function startFileUpload() {
-    const res = await pickUploadFile();
+    const res = await pickJobDocument();
     if (!res) return;
     if (!res.ok) {
       Alert.alert("Can't upload that file", res.error);
       return;
     }
-    setUpload({ uri: null, picked: res.upload, name: pickedBaseName(res.upload.originalName), officeOnly: false, folder: DEFAULT_FOLDER_GROUP });
+    const f = res.file;
+    setUpload({
+      source: { uri: f.uri, name: f.name, mimeType: f.mimeType, image: isPickedImage(f) && !isPickedPdf(f) },
+      size: f.size,
+      name: pickedBaseName(f.name),
+      officeOnly: false,
+      folder: defaultFolder,
+    });
   }
 
   async function saveUpload() {
     if (!upload || uploading) return;
     setUploading(true);
+    setProgress(0);
     try {
-      let file: string;
-      let fileName: string;
-      if (upload.picked) {
-        file = upload.picked.base64;
-        fileName = uploadFileName(upload.name, upload.picked.originalName, upload.picked.kind);
-      } else {
-        if (!upload.uri) throw new Error("Choose the file again.");
-        const { base64 } = await prepareImage(upload.uri, { base64: true });
-        if (!base64) throw new Error("Couldn't prepare the photo — take it again.");
-        file = base64;
-        fileName = documentPhotoName(upload.name);
-      }
-      await uploadJobDocument(jobId, { file, fileName, officeOnly: upload.officeOnly, folder: folderValue(upload.folder) });
+      const doc = await prepareDocument(upload.source, upload.name);
+      const folder = folderValue(upload.folder);
+      const res = await uploadJobDocumentFile(jobId, doc, {
+        folder,
+        officeOnly: isOffice && upload.officeOnly,
+        onProgress: setProgress,
+      });
       setUpload(null);
       await loadDocuments();
+      if (folder && res.folder === null) {
+        Alert.alert("Uploaded", `Saved under Other — the ${documentFolderLabel(upload.folder)} folder isn't switched on yet.`);
+      }
     } catch (e) {
       Alert.alert("Not uploaded", e instanceof Error ? e.message : "Try again.");
     } finally {
       setUploading(false);
+      setProgress(null);
     }
   }
 
@@ -241,8 +276,8 @@ export function JobDocumentsTab({ jobId }: { jobId: string }) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.hint}>Plans, specs, permits &amp; compliance certificates for this job.</Text>
-      {isOffice && (
+      <Text style={styles.hint}>Plans, camera inspection reports, specs, permits &amp; certificates for this job.</Text>
+      {mayUpload && (
         <View style={styles.uploadRow}>
           <TouchableOpacity style={styles.uploadBtn} onPress={() => void startUpload("camera")}>
             <Ionicons name="camera-outline" size={16} color={colors.blue600} />
@@ -255,7 +290,7 @@ export function JobDocumentsTab({ jobId }: { jobId: string }) {
           {documentPickerAvailable() && (
             <TouchableOpacity style={styles.uploadBtn} onPress={() => void startFileUpload()}>
               <Ionicons name="document-attach-outline" size={16} color={colors.blue600} />
-              <Text style={styles.uploadText}>Choose file</Text>
+              <Text style={styles.uploadText}>Choose file (PDF, photo)</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -329,6 +364,35 @@ export function JobDocumentsTab({ jobId }: { jobId: string }) {
           );
         })
       )}
+      {sitePlans.length > 0 && (
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="folder-outline" size={16} color={colors.slate500} />
+            <Text style={styles.sectionTitle}>Plans from other jobs at this site</Text>
+            <Text style={styles.sectionCount}>{sitePlans.length}</Text>
+          </View>
+          {sitePlans.map((plan) => (
+            <TouchableOpacity key={plan.id} style={styles.row} onPress={() => handleOpen(plan)} disabled={openingId === plan.id}>
+              <View style={styles.iconBox}>
+                {openingId === plan.id ? (
+                  <ActivityIndicator size="small" color={colors.blue600} />
+                ) : (
+                  <Text style={styles.iconText}>{extLabel(plan.file_name)}</Text>
+                )}
+              </View>
+              <View style={styles.rowContent}>
+                <Text style={styles.fileName} numberOfLines={1}>{plan.file_name}</Text>
+                <Text style={styles.fileMeta} numberOfLines={1}>
+                  {[`#${plan.job_number ?? "—"}${plan.job_title ? ` ${plan.job_title}` : ""}`, formatBytes(plan.file_size), new Date(plan.created_at).toLocaleDateString("en-AU")]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Text>
+              </View>
+              <Ionicons name="open-outline" size={20} color={colors.blue600} />
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
       {upload && (
         <KeyboardSheet
           visible
@@ -340,7 +404,15 @@ export function JobDocumentsTab({ jobId }: { jobId: string }) {
                 <Text style={styles.sheetCancelText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.sheetBtn, styles.sheetSave]} onPress={() => void saveUpload()} disabled={uploading}>
-                {uploading ? <ActivityIndicator color={colors.white} /> : <Text style={styles.sheetSaveText}>Upload</Text>}
+                {uploading ? (
+                  progress != null && progress > 0 ? (
+                    <Text style={styles.sheetSaveText}>{Math.round(progress * 100)}%</Text>
+                  ) : (
+                    <ActivityIndicator color={colors.white} />
+                  )
+                ) : (
+                  <Text style={styles.sheetSaveText}>Upload</Text>
+                )}
               </TouchableOpacity>
             </View>
           }
@@ -350,11 +422,11 @@ export function JobDocumentsTab({ jobId }: { jobId: string }) {
             style={styles.input}
             value={upload.name}
             onChangeText={(name) => setUpload({ ...upload, name })}
-            placeholder="e.g. Plumbing plan sheet 2"
+            placeholder={isOffice ? "e.g. Plumbing plan sheet 2" : "e.g. Camera report Lot 12"}
           />
-          {upload.picked && (
+          {!upload.source.image && (
             <Text style={styles.pickedNote} numberOfLines={2}>
-              {upload.picked.originalName} · {formatBytes(upload.picked.bytes)}
+              {[upload.source.name, formatBytes(upload.size)].filter(Boolean).join(" · ")}
             </Text>
           )}
           {foldersReady && (
@@ -374,13 +446,15 @@ export function JobDocumentsTab({ jobId }: { jobId: string }) {
               </View>
             </>
           )}
-          <View style={styles.switchRow}>
-            <View style={styles.rowContent}>
-              <Text style={styles.label}>Office only</Text>
-              <Text style={styles.fileMeta}>Hidden from technicians — for anything with prices.</Text>
+          {isOffice && (
+            <View style={styles.switchRow}>
+              <View style={styles.rowContent}>
+                <Text style={styles.label}>Office only</Text>
+                <Text style={styles.fileMeta}>Hidden from technicians — for anything with prices.</Text>
+              </View>
+              <Switch value={upload.officeOnly} onValueChange={(officeOnly) => setUpload({ ...upload, officeOnly })} />
             </View>
-            <Switch value={upload.officeOnly} onValueChange={(officeOnly) => setUpload({ ...upload, officeOnly })} />
-          </View>
+          )}
         </KeyboardSheet>
       )}
       {moveDoc && (

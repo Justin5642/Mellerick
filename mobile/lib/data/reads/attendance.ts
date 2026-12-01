@@ -9,6 +9,7 @@
 import { supabase } from "../../supabase";
 import type { AttendanceEntry } from "../../bookingAttendance";
 import type { ActualEntry } from "../../scheduleActuals";
+import { DONE_FOR_DAY_SOURCES, DONE_NOTE_COLUMNS, type DoneNote } from "../../bookingDoneForDay";
 import { chunkIds, mergeResults, readAllPages } from "./pagedRows";
 import { unwrapRows, type SupabaseResult } from "./unwrap";
 
@@ -121,4 +122,44 @@ export async function listActualJobLabels(jobIds: readonly string[]): Promise<Ma
     console.warn("[schedule] clocked-time job labels unavailable:", e);
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// "Done for the day" on the office Schedule tab (1 Dec 2026; rules in
+// lib/bookingDoneForDay.ts, the web's loadDoneNotes is the same read): the
+// candidate jobs' "Finish for today" and stage sign-off notes from the
+// window's first day on. Online, best-effort. Ids, sources and timestamps
+// only — never the note's text. null = couldn't read; nothing is tagged.
+// ---------------------------------------------------------------------------
+
+export async function listDoneNotes(jobIds: readonly string[], fromIso: string): Promise<DoneNote[] | null> {
+  const ids = Array.from(new Set(jobIds));
+  if (ids.length === 0) return [];
+  try {
+    const res = mergeResults(
+      await Promise.all(
+        chunkIds(ids).map((part) =>
+          readAllPages<Row>((from, to) =>
+            db
+              .from("job_notes")
+              .select(DONE_NOTE_COLUMNS)
+              .in("job_id", part)
+              .in("source", DONE_FOR_DAY_SOURCES)
+              .gte("created_at", fromIso)
+              .order("id")
+              .range(from, to)
+          )
+        )
+      )
+    );
+    return unwrapRows(res, "listDoneNotes").map((r) => ({
+      job_id: text(r.job_id),
+      author_id: text(r.author_id),
+      source: text(r.source),
+      created_at: text(r.created_at),
+    }));
+  } catch (e) {
+    console.warn("[schedule] done-for-day unavailable:", e);
+    return null;
+  }
 }

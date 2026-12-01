@@ -12,7 +12,7 @@ import { isFolderNotSwitchedOn, parseDocumentFolder } from "@/lib/document-folde
 // `{job}/{ts}_{name}`, and a job_documents row is added — both as the CALLER,
 // so storage and table RLS decide exactly as on the web. `officeOnly` marks it
 // hidden from technicians from the start (0065). `folder` files it (the drafted 0116's
-// keys — drains, soil_rock, r1, r2, rough_in, fit_off, camera_inspections;
+// keys — plans, drains, soil_rock, r1, r2, rough_in, fit_off, camera_inspections, repairs (0126);
 // "other"/null/absent = Other; an older build's 0114 key is mapped as 0116
 // did). A database without the column, or with 0114's check that refuses
 // the new keys, saves it under Other. A failed row insert removes the file

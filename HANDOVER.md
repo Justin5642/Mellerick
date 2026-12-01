@@ -541,6 +541,131 @@ website and the phone; technicians pick the folder when taking a photo.
   constraint); signature and docket photos are filed like any other photo
   (under Other) — the job report and docket rules don't look at folders.
 
+**Repairs and Plans folders, camera reports from the phone (1 Dec 2026; migration `0126` DRAFT — not applied; no PowerSync redeploy; NEXT PHONE BUILD).**
+Justin: "We need our technicians to be able to upload camera reports … off their
+phones into documents [as in Simpro] … the office to be able to download them …
+to send to customers", "a Repairs folder so we can have before and after photos
+of repairs", and "a Plans folder so we can have all the plans … for that site
+accessible from within the app".
+- **Folders.** Two new keys for documents AND photos (one list,
+  `lib/document-folders.ts`, mirrored byte for byte below the header at
+  `mobile/lib/documentFolders.ts`): **Plans** first, **Repairs** last before
+  Other. Order: Plans, Drains, Soil & Rock, R1, R2, Rough In, Fit Off, Camera
+  Inspections, Repairs, Other. Repairs is a folder; Before / After / General is
+  still the photo's own tag, so before/after shots of a repair are a Repairs
+  folder + the Before/After tag (web and phone pickers unchanged — both lists
+  come from the shared file). `tests/unit/document-folders.test.ts` now pins the
+  list to 0126's two checks.
+- **Migration `0126_repairs_plans_folders.sql` (DRAFT):** drops each folder
+  check on `job_documents` / `job_photos` BY DEFINITION (pg_constraint), re-adds
+  `job_documents_folder_check` / `job_photos_folder_check` with the nine keys,
+  asserts one check per table naming every key and the column grants.
+  Idempotent, no temp tables, ends `select '0126 applied'`. No grants or stream
+  change (`tech_job_photos` already lists `folder`). Gate test
+  `supabase/tests/0126_repairs_plans_folders_test.sql` (one self-undoing DO
+  block): unknown keys refused, all nine accepted on both tables, the job's
+  technician files a document into Plans and a photo into Repairs, still no
+  office-only document for them. **Checked** on a scratch Postgres 16
+  (`/var/tmp/pg125`, chain to 0125 + CI seed): applies twice cleanly, `0126
+  PASSED`; fails (scenario run failed, naming the check) with `repairs` missing
+  from the photo check.
+- **Camera reports from the phone (technicians on the job, and office).** The
+  phone Documents tab (`mobile/components/job/documents.tsx`, `canUpload` =
+  on the job and not view-only, from `app/job/[id].tsx`) shows Take photo / Add
+  photo / **Choose file (PDF, photo)** to the crew too. Their uploads default
+  to **Camera Inspections**, never office-only (no switch for them; the server
+  refuses it, and RLS 0065 too); they can't move or delete documents on the
+  phone (office only, as before). Up to **50 MB** (Supabase Storage's default
+  per-file limit — no project setting to change): PDF or JPEG/PNG/WebP (a
+  photo — HEIC too — is shrunk to JPEG first). Progress shown as %. **No
+  videos** (Justin, 1 Dec 2026): camera-inspection videos are shared as Google
+  Drive / Dropbox links, not uploaded to the app — the picker, the routes and
+  the byte check all refuse them.
+- **Upload path — signed upload URL, not base64 through Vercel** (the old
+  `POST …/documents` caps at 3 MB; Vercel at 4.5 MB). Rules
+  `lib/job-document-upload.ts`, phone calls `mobile/lib/jobDocumentUpload.ts`:
+  1. `POST /api/jobs/[id]/documents/upload-url` — `requireOnJob` (lead, crew,
+     office/admin); checks name/type/size; **the server picks the path**
+     `{job}/{ts}_{safe name}` (the web tab's shape — the `{ts}_` prefix means it
+     can never match `storage_object_is_money_document()`'s `/expense-…` or
+     `/variations/` shapes); `createSignedUploadUrl` **as the caller**, so the
+     bucket's insert policy is checked as them.
+  2. The phone PUTs the file to the signed URL streamed from disk
+     (`FileSystem.createUploadTask`, BINARY_CONTENT, 20-min cap).
+  3. `POST …/documents/complete` — `requireOnJob`; the path must be one of this
+     job's upload shapes (`isDirectUploadPath`); a technician asking for
+     office-only → 403; reads the object's size (`storage.info`) and its first
+     16 bytes (a signed URL + `Range`) — not PDF/JPEG/PNG/WebP, or too
+     big → the object is removed and refused; then inserts `job_documents` **as
+     the caller** (folder retried as Other when 0116's check refuses
+     Plans/Repairs); idempotent on `storage_path`. Fixed sentences throughout.
+  **Online only** ("Uploading needs signal"), not the outbox: the server checks
+  the bytes before the file is listed, and a 50 MB file shouldn't sit queued
+  unannounced. The old base64 route stays for older builds.
+- **RLS / storage findings** (no change needed): `job_documents` insert =
+  permissive "not office_only, or office/admin" (0117) + restrictive
+  `user_can_manage_job` (0074), so the crew may already add non-office-only
+  documents on their jobs; storage INSERT in `job-documents` is open to any
+  signed-in user for non-money paths (0047 — there is **no** per-job restrictive
+  INSERT on storage, only UPDATE/DELETE, 0074), which is why the path is chosen
+  by the server and checked again on complete. Technicians READ every
+  non-office-only `job_documents` row of every job (0065/0117; limited accounts
+  only their own, 0110).
+- **Office download (web Documents tab, `components/job/job-documents.tsx`):**
+  every document now has **Open** (new tab — a PDF opens in the browser) and
+  **Download** (signed URL with `download` = the file name, saved ready to
+  attach) always visible; the upload / drop accept list takes `.webp` too (no
+  videos; an old video document still gets a film icon). Camera Inspections is a folder section as
+  before.
+- **Plans across the site:** the Documents tab (web and phone) lists **"Plans
+  from other jobs at this site"** under the job's own folders — read-only, each
+  with its job number (web links to that job's Documents tab), open/download.
+  `GET /api/jobs/[id]/site-plans` (`requireRole` admin/office/technician — the
+  tab shows on view-only jobs too), every read **as the caller**
+  (`lib/site-plans.ts`): this job's `site_id`, the other jobs at that site (≤ 500),
+  their documents with `folder = 'plans'` AND `office_only = false` (explicit,
+  for everyone), newest 100, names/sizes/dates/paths only — no money. RLS
+  allows these reads, so no service role. Phone: online, best-effort (offline
+  → no section).
+- **Before 0126 is applied nothing breaks:** a document filed in Plans/Repairs
+  is saved under Other (web upload, both document routes — `isFolderNotSwitchedOn`
+  now also covers 0116's check refusing a 0126 key); a move into them says
+  folders aren't switched on yet; the phone's outbox drops `job_photos.folder`
+  when the folder CHECK refuses it (`OPTIONAL_CHECKED_VALUES` in
+  `mobile/lib/data/optionalColumns.ts` — `23514` naming `job_photos_folder_check`;
+  a folder-only move is then done with nothing to write, and the photo stays
+  where it was after a reload); site plans are empty (no document can be in
+  Plans yet).
+- **Tests:** `tests/unit/job-document-upload.test.ts` (rules; upload-url:
+  technician on the job gets a server-chosen path, not on the job refused before
+  signing, office allowed, bad type/size refused; complete: row as the caller,
+  technician can't set office-only, admin can, foreign / money-shaped / nested
+  paths refused, wrong bytes removed, not uploaded → 409, idempotent, Other
+  fallback before 0126; site-plans: filters `folder`/`office_only`, excludes
+  this job, no money words, missing column → [], signed-out refused);
+  `mobile/lib/jobDocumentUpload.test.ts`, `mobile/lib/data/optionalColumns.test.ts`.
+  Not checked in a browser or on a device; not tried against live Supabase
+  Storage (signed upload + `info` + `Range`).
+- **To know:** uploads are capped at 50 MB, which is the hosted project's
+  default Storage upload limit, so nothing in Supabase needs changing. Videos
+  go by Google Drive / Dropbox link (Justin, 1 Dec 2026). The web Documents
+  tab uploads straight from the browser as before (same limit).
+- **Apply / deploy order:** paste `supabase/migrations/0126_repairs_plans_folders.sql`
+  → paste `supabase/tests/0126_repairs_plans_folders_test.sql` (needs an active
+  technician and an active office/admin), trust only `0126 PASSED` → change
+  0126's STATUS line to applied, add the ledger row
+  (`('0126','repairs_plans_folders')`) → deploy the web (the three routes) →
+  ship the next phone build (no new native module — expo-document-picker is in
+  the 27 Nov binary; on an older binary "Choose file" is hidden). No PowerSync
+  redeploy; types unchanged (the column already exists).
+- **Not done — next stage:** an **AI overview of each camera report**, submitted
+  direct to the customer "ideally without the office touching them" (Justin).
+  The upload route is the hook: on complete, a report in Camera Inspections
+  could be read (as the service-invoice / supplier-invoice readers do) into a
+  summary the office approves, then sent. Also not done: technicians can't
+  move or delete documents on the phone; no resumable uploads (a dropped
+  connection restarts the file).
+
 **Five October migrations were never applied (found 24 Nov 2026; catch-up `0117` applied 2026-11-24 — `CATCH-UP PASSED`, then a read-only check of production found nothing from 0060–0116 missing after 0114–0116 went in on 25 Nov).**
 A read-only check against production (every migration 0060–0116 by a column,
 table, index, trigger or policy it creates) found **0064, 0065, 0066, 0067 and
@@ -1054,6 +1179,77 @@ day".
 - **Not done:** the phone's office Schedule tab has neither (schedule parity
   is allowed — a follow-up if wanted); no part-day sick from the board (use
   the Leave Log); Week view still resizes by days only.
+
+**Schedule: Done for the day, readable toasts, no overlapping text, not-attended by person (1 Dec 2026; no migration).**
+Justin: "jobs completed for that day should say completed for the day once
+hours have been put in" (Iggy, 24 Nov, 327 Sessions Road still showed open
+after he pressed Finish for today); "some writing over the top of each
+other"; the green "scheduled" box "too far at the top of the screen to read";
+and "a filter by person" on "bookings not attended" to send each person their
+list. No stream change; nothing written.
+- **Done for the day** (office/admin only; web board + the phone's office
+  Schedule tab). Rule `lib/booking-done-for-day.ts` (pure, tested in
+  `tests/unit/booking-done-for-day.test.ts`), mirrored byte for byte below the
+  imports at `mobile/lib/bookingDoneForDay.ts`
+  (`tests/unit/booking-done-for-day-mirror.test.ts`): a booking's day is done
+  when ITS technician has their own `job_notes` row with source `day_finish`
+  ("Finish for today") or `stage_complete` (stage-only sign-off) on that job,
+  created on that Melbourne day, and the day is one of the booking's booked
+  days (0071/0079 via `scheduleDays`) — the same signal as My Jobs
+  (`lib/my-jobs-actioned.ts`). A whole-job sign-off already shows Completed;
+  a clock-off alone does NOT count. A booking done on any day is never "Not
+  attended" (`withoutDoneBookings`). Reads, as the CALLER: web
+  `lib/booking-done-for-day-data.ts` `loadDoneNotes` (the schedule page;
+  `id, job_id, author_id, source, created_at` — never the note's text;
+  candidate jobs only, `.in()` in chunks of 100, paged, 60 days back), phone
+  `listDoneNotes` in `mobile/lib/data/reads/attendance.ts` (online,
+  best-effort). A failed read tags nothing. `BoardBooking.done_days` (both
+  board-model mirrors) carries the day keys.
+  - **Web:** the block turns green (emerald tint and border, solid — Completed
+    stays slate and dashed), "✓" before the job number and "✓ Done for the
+    day ·" first on its title line (Week, Day, drag overlay); the hover card
+    says "Finished for the day at 3:12 pm" / "Stage signed off at …"; the
+    List tab lists "✓ Done for the day Mon 30 Nov · Iggy" under the job row
+    (`components/schedule/done-for-day-tag.tsx`).
+  - **Phone:** the same green block and title prefix in `ScheduleGrid`, and a
+    "✓ Done for the day ·" prefix on List rows. Next build (no native module).
+- **Overlapping / cut-off text on the web board.** Found with a throwaway
+  Chromium harness (dense mock data, 1280/1366/1920 px, a text-overlap
+  detector, not committed): no two pieces of text were drawn over each other
+  in Week or Day, but a block is a fixed three lines tall and "Not attended",
+  "Didn't make it", "Added by technician" (and the new tag) were extra lines
+  below the third — cut off at the block's bottom edge, half drawn or not
+  shown at all. They are now inline at the front of the title line, as on the
+  phone's block (`AddedByTechnicianTag` / `BookingAttendanceTag` take
+  `inline`), with the whole line on hover; the cost-centre / note line
+  truncates both parts; the red "now" line in Day view goes BEHIND the
+  blocks (it was struck through their text). Also seen, not changed:
+  `app/globals.css` sets `--font-sans: var(--font-sans)` (self-reference), so
+  the whole website renders in the browser's default serif, not Geist — a
+  one-line fix (`var(--font-geist-sans)`) that changes every page's look, so
+  left for Justin to approve; and a pre-existing nested `<a>` hydration warning
+  on the board in dev.
+- **Toasts at the bottom** (`app/layout.tsx`): sonner was `top-right` — on a
+  phone in a Safari tab it sat under the status bar / notch, and on a laptop
+  it was tight under the browser bars. Now `bottom-right` (24 px in) on a
+  desktop and full width at the bottom on a phone, above the home indicator
+  (`env(safe-area-inset-bottom)`); `richColors` kept. The board's sticky
+  banners (copy / cut / schedule / place) were checked at 375 px and 1366 px:
+  they stick below the phone's top bar (the scroll container's padding), not
+  under it — unchanged.
+- **"N bookings not attended" by person** (`components/schedule/not-attended-summary.tsx`,
+  rules `lib/not-attended-list.ts`, tested in `tests/unit/not-attended-list.test.ts`):
+  chips All / each technician with a count; the list shows day(s), job,
+  address (site street, suburb) and cost centre, oldest first. **Copy list**
+  puts plain text on the clipboard ("Bookings not attended — Dave Smith" then
+  "• Mon 24 Nov — #2594 Templestowe, 12 Smith St, Templestowe — Sewer"; All =
+  grouped by person); **Print / Save as PDF** opens a plain printable page
+  (escaped) and the print dialog. No money. The phone's office tab has no
+  not-attended list (only the tags), so no filter there.
+- Checked in Chromium with the harness: the green Done blocks, the hover
+  line, the List tags, the inline flags in Week and Day, the chips, Copy (the
+  clipboard text above) and the print page, toasts at the bottom on desktop
+  and 390 px. Phone not checked on a device.
 
 **Clock-out backstop: 7 am admin email, Monday email line, morning push (29 Nov 2026; no migration).**
 Justin: every technician signs out at the end of each working day. The phone
@@ -1794,6 +1990,93 @@ due date (`components/invoice/payment-terms-field.tsx`, rules in
 (today on New, `created_at` on Edit, Melbourne days); only `due_date` is
 stored. The phone's New Invoice has "14 days" / "30 days" chips.
 
+**Invoices: contact / supervisor, a sent log, manual invoices (1 Dec 2026; migration `0127` DRAFT — not applied; no PowerSync redeploy; web only).**
+Justin: "Contact/Supervisor name field added", "Log tab under the job (in the
+invoice section) so we know if an invoice has been sent (like Simpro)", and "a
+manual invoice from Invoices … instead of it having to track through a
+technician". Office/admin only throughout; nothing new on the phone (the office
+uses the website).
+- **Migration `0127_invoice_log_contact.sql` (DRAFT):** `invoices.contact_name`
+  (≤ 200) and `invoices.site_id` (→ sites, on delete set null — the site of an
+  invoice with no job). **`invoice_events`** (id, `invoice_id` cascade, `kind`
+  check-listed: created / edited / emailed / marked_sent / xero_pushed /
+  xero_updated / payment_recorded / payment_removed / paid_in_xero /
+  marked_paid, `actor_id`, `detail` jsonb, `created_at`). A stamp trigger forces
+  `actor_id` = `auth.uid()` and `created_at` = now() for a signed-in caller (the
+  service role keeps what it sets). ONE FOR ALL policy on `is_office_or_admin()`
+  (dropped by enumeration first); `authenticated` gets select + insert only — the
+  log is append-only for clients; service_role all; anon nothing; in no
+  publication. **Created and edited are written by the database**
+  (`invoices_log_event`, SECURITY DEFINER, AFTER INSERT/UPDATE on invoices), so
+  every path is logged (web, phone outbox, approvals, Day Works); an edit is a
+  signed-in user changing title / customer / job / site / contact / due date /
+  customer PO / notes / works / totals / claim fields, or cancelling — status,
+  amount paid, Xero id and sync flags are not edits; a failure to log raises a
+  WARNING and never fails the invoice write. **Backfill**, once per invoice with
+  no log: created (its `created_at`, `created_by`), each `invoice_payments` row,
+  "pushed to Xero" (has a Xero id) or "sent" (status sent/overdue/paid), and
+  "paid" (paid with no payment rows) — marked `backfilled`, shown without a time.
+  Idempotent, no temp tables, end state asserted (columns + grants, the one
+  policy, no update/delete for clients, not in a publication, both triggers,
+  SECURITY DEFINER not callable by clients, every invoice has a log).
+- **Routes write the rest, as the caller** (`recordInvoiceEvent`,
+  `lib/invoice-events.ts` — never throws, silent before 0127): send →
+  `emailed` (addresses, attachment NAMES incl. the invoice and job-report PDFs,
+  `job_report`, `resent` when the invoice wasn't a draft; written after the
+  email has gone); Xero push → `xero_pushed` (Xero number) / `xero_updated`;
+  payments POST / DELETE → `payment_recorded` / `payment_removed` (amount, date,
+  method — office-only table); the Xero poll (`lib/xero.ts`, service role) →
+  `paid_in_xero` at Xero's paid date.
+- **Where it shows:** the invoice page has a **Log** card (newest first: what,
+  who, when, recipients, files — `components/invoice/invoice-log.tsx`), and
+  refreshes after a send or push. The job page has a new **Invoices** tab
+  (office/admin, `components/job/job-invoices.tsx`, browser reads as the caller
+  like the PO tab): each of the job's invoices with status, total and a summary
+  — "Last sent Sat 28 Nov, 3:15 pm to builder@x.com (2 times) · In Xero · Paid"
+  (`invoiceLogSummary`) — and an expandable log; "New invoice" for the job.
+- **Contact / supervisor:** a field on New and Edit Invoice; printed as
+  **"Attn: <contact>"** on the invoice PDF (emailed and downloaded) and the
+  invoice page, **replacing** the customer's own contact when typed
+  (`invoiceAttention`, `lib/customer-billing.ts`); the Send dialog says who it
+  is addressed to. Quotes are unchanged.
+- **Manual invoices:** New Invoice already saved without a job; now the Linked
+  Job box says "(optional) … leave it blank for a manual invoice", and with no
+  job an optional **Site** (the customer's active sites) is printed as the job
+  site and used in the Xero reference (`lib/invoice-site.ts` — the invoice's own
+  site wins, else the job's, else the quote's; read with its own query so the
+  big invoice select never names `site_id`). Send, PDF and Xero push already
+  worked without a job (the job report and hours panels hide; the unpriced-hours
+  check only runs with a job); job-keyed readers (Unbilled work, ledgers, Ready
+  to Invoice) simply don't see a manual invoice. The from-job path is unchanged.
+- **Before 0127 is applied nothing breaks:** New Invoice probes the columns and
+  hides contact/site; Edit shows them only when the loaded row has them; a write
+  refused for them (42703/PGRST204) is retried without
+  (`isMissingInvoiceContactColumn`); log readers treat 42P01/PGRST205 as "the
+  log isn't switched on yet"; log writes are silent. Office devices get the two
+  columns through `office_invoices` (`invoices.*`; added to
+  `mobile/lib/powersync/schema.ts` by hand) — nothing on the phone reads them.
+- **Checked** on a scratch Postgres 16 (`/var/tmp/pg127`: full chain 0000–0125 +
+  CI seed): 0127 applies twice cleanly; `supabase/tests/0127_invoice_log_contact_test.sql`
+  passes (16 scenarios: anon nothing, not published; office saves a manual
+  invoice with site + contact; created/edited rows by the office user with the
+  fields; a status change alone isn't an edit; who/when forced; unknown kind
+  refused; office can't change or delete a row; a technician reads/adds nothing
+  and reads no invoice; cascade on delete) and fails naming the scenario with a
+  loose SELECT policy (1) or the invoices trigger disabled (4) — it first caught a
+  real bug (`text[] || 'x'` parsed as array literal; now `array_append`). Money
+  sweep intact. Tests: `tests/unit/invoice-log.test.ts`. **Not checked in a
+  browser.**
+- **Not done:** the phone's invoice screens don't show the log or the contact
+  (office features are web only); quotes have no log; line-item-only edits that
+  leave the total unchanged aren't logged as edits; the email's delivery
+  (bounces) isn't tracked — "sent" means Resend accepted it.
+- **Apply order:** paste `supabase/migrations/0127_invoice_log_contact.sql` →
+  paste `supabase/tests/0127_invoice_log_contact_test.sql` (needs an active
+  technician and an active office/admin), trust only `0127 PASSED` → change
+  0127's STATUS line to applied, add the ledger row
+  (`('0127','invoice_log_contact')`), regenerate types (`lib/database.types.ts`
+  has the table and columns by hand). The web may deploy before or after.
+
 **Office invoice and quote actions on the phone (19 Nov 2026; no migration).**
 Justin: the office should be able to run invoices and quotes from the phone,
 not only create drafts. Office/admin only on every layer: the screens are in
@@ -2093,8 +2376,9 @@ update reaching an older binary just hides the new buttons.
   website instead."); a picked photo (HEIC included) is shrunk by `prepareImage`
   like the camera path; the bytes are sniffed as the routes do (a renamed Word
   file is refused); the picker's cache copy is deleted after reading.
-- Technicians: unchanged — no technician screen uploads documents on the phone
-  (the routes above are office/admin).
+- Technicians: since 1 Dec 2026 the job's crew upload documents too (camera
+  reports, PDFs and photos up to 50 MB, through a signed upload URL) — see "Repairs and Plans
+  folders, camera reports from the phone".
 
 **Fleet service history takes the invoice by drag and drop (17 Nov 2026; no migration).**
 Justin: "What happened to the drag and drop in the fleet? We drop the invoices
@@ -3044,6 +3328,89 @@ built on the server). Each section links to where it is invoiced.
   `admin_status = approved`) may still show hours or POs — the "older than"
   filter and the customer filter narrow them; a variation's or a Day Works
   line's amount is today's figure, not what an eventual invoice says.
+
+**Reports → Turnover & profit; job templates (1 Dec 2026; migration `0128` DRAFT — not applied; no PowerSync change; web only).**
+Justin: "Reports — turnover, annual turnover, plumbing — last 12 months (same as
+Simpro). Profit/loss would be better. Iggy uses this." and "Job template for
+Luxton jobs."
+- **Turnover & profit** (`app/dashboard/reports/turnover`, linked from the Reports
+  header): **office/admin**, like the other Xero-mirror reports (0105's tables are
+  office/admin read by RLS; Iggy's role isn't recorded here — if he is a
+  technician he won't see it). Columns: the last 12 months (this month is a part
+  month), **FY to date** and **last FY** (July–June). Reads as the caller, named
+  columns, paged (`lib/turnover-report-data.ts`); maths pure in
+  `lib/turnover-report.ts` (tested, `tests/unit/turnover-report.test.ts`):
+  - **Turnover** = `xero_invoices` ACCREC, AUTHORISED/PAID, `sub_total` (ex GST),
+    by `invoice_date` (a date — no time-zone shift); drafts/voided out. Sales
+    credit notes (ACCRECCREDIT) are subtracted, but **0105's sync mirrors only
+    ACCREC/ACCPAY**, so credits aren't in the copy yet — the page says so.
+  - **By line of business:** a Xero invoice the app pushed (its id on an app
+    invoice) is split across company cost centres by its builder PO's lines,
+    weighted by `allocated_amount` — the PO named in the invoice's Customer PO,
+    else all the job's POs; an untagged line's share, and every invoice keyed
+    straight into Xero (Simpro-era included), is **Not split**. One line on the
+    page says so. A failed split read still shows the totals.
+  - **Profit & loss** from `xero_pl_monthly`: Xero's sections grouped (`plGroup`:
+    cost of sales / other income / income / everything else = operating
+    expenses) → income, cost of sales, gross profit, gross margin %, other
+    income, operating expenses, net profit; account lines per section in
+    collapsible lists.
+  - A recharts bar (turnover) + line (net profit) chart, **Download CSV** (months
+    then the three periods). Before any data: "Xero data hasn't been synced yet —
+    Settings → Xero → Reconnect…"; without 0105 it says the tables aren't set up.
+  - **Not checked** in a browser or against live Xero data (the P&L section
+    titles are the likeliest thing to need a tweak — an unknown title counts as
+    an expense).
+- **Job templates** (office/admin, web only): a template = name, optional
+  customer, job type, priority, **title pattern** (`{site}`, `{customer}`),
+  description and cost-centre lines (company cost centre + optional stage name,
+  allowed hours, optional amount ex GST). **Settings → Job templates**
+  (`app/dashboard/settings/job-templates`): list, new/edit (the PO tab's
+  `BuilderPoLines`), hide/offer, delete. **New Job → "Start from template"**
+  (shown only when the list loads — office/admin, after 0128): fills customer,
+  type, priority, description and the PO split (`templateLinesToForm`); the title
+  follows the pattern as the site is picked until it is typed over; the office
+  picks site, dates and crew; the PO is saved as before (blank value = the lines'
+  total). **Job page → "Save as template"** (beside Copy job;
+  `components/job/save-template-dialog.tsx`): the job's customer (optional), type,
+  priority, description and its PO lines that carry a company cost centre (stage =
+  the line's name when it differs from the centre's; untagged lines left out and
+  counted).
+  - **Routes** (`requireOfficeOrAdmin`, every read and write as the CALLER via
+    `callerClient`, fixed sentences): `GET/POST /api/job-templates` (`?active=1`;
+    GET answers `{ready:false}` before 0128), `PATCH/DELETE /api/job-templates/[id]`
+    (`{isActive}` alone flips the flag), `POST /api/jobs/[id]/save-as-template`.
+    Rules `lib/job-templates.ts` (`parseTemplateBody`, `renderTitle`,
+    `linesFromJobPos`, `templateWriteError`); tests `tests/unit/job-templates.test.ts`.
+  - **Migration `0128_job_templates.sql` (DRAFT):** `job_templates` (name unique
+    case-blind, checked job type/priority, lengths, `created_by` forced by
+    trigger) and `job_template_lines` (`allocated_amount` — **money**, so ONE FOR
+    ALL policy on `is_office_or_admin()` on both, dropped by enumeration first;
+    granted to authenticated + service_role, revoked from anon; in no
+    publication; end state asserted). Two tables rather than a JSON column so the
+    money sweep sees the amount by name. `save_job_template(p_template, p_lines)`
+    saves a template and replaces its lines in one transaction — **SECURITY
+    INVOKER** (RLS decides; it refuses non-office first; anon can't execute).
+    CI's `seed-roles.sql` seeds one priced line. `lib/database.types.ts` has both
+    tables and the function by hand.
+  - **Checked** on a scratch Postgres 16 (`/var/tmp/pg128`: chain 0000–0125 + CI
+    seed): 0128 applies twice cleanly; `supabase/tests/0128_job_templates_test.sql`
+    passes (22 scenarios: anon nothing; a technician reads/adds/saves/renames/
+    deletes nothing; office saves through the function (name trimmed,
+    `created_by` forced), a re-save replaces the lines, duplicate name, bad job
+    type, negative hours and a blank name refused, delete cascades) and fails
+    naming 3 scenarios with the lines policy loosened to `using (true)` and 7 with
+    `is_office_or_admin` answering true; the money sweep stays intact with the
+    seeded line. Not checked in a browser or against PostgREST.
+  - **Before 0128 is applied nothing breaks:** the picker hides on New Job,
+    Settings says templates aren't switched on, writes answer 409.
+  - **Not done:** not on the phone (office feature); no "{lot}" placeholder; a
+    template doesn't set the builder's PO number, crew or schedule.
+  - **Apply order:** paste `supabase/migrations/0128_job_templates.sql` → paste
+    `supabase/tests/0128_job_templates_test.sql` (needs an active technician and
+    an active office/admin), trust only `0128 PASSED` → change 0128's STATUS line
+    to applied, add the ledger row (`('0128','job_templates')`), regenerate types.
+    The web may deploy before or after. No PowerSync redeploy.
 
 **Time against variations (25 Nov 2026; migration `0120` applied 2026-11-27, gate test passed; PowerSync streams redeployed 2026-11-27).**
 Justin: a stage's allowed hours (sewer and stormwater, 16 h) blow out when the
@@ -4385,11 +4752,14 @@ a shippable release.
 | **Technicians start work themselves: record 0118** | Justin | `0118` applied 2026-11-25 (gate test passed). Ledger row if not yet run: `insert into supabase_migrations.schema_migrations (version,name) values ('0118','self_start_bookings') on conflict do nothing;` Deploy the web, then the phone build. No PowerSync redeploy. |
 | **Sent back + Didn't make it: ship the phone build** | Justin | `0121` and `0122` applied, ledger rows recorded and PowerSync streams redeployed (2026-11-27). Only the phone build is left (with 0120's). |
 | **Supplier credit notes: record 0125** | Justin | `0125` applied 2026-11-28 (gate test passed). Ledger row if not yet run: `insert into supabase_migrations.schema_migrations (version,name) values ('0125','vendor_order_credits') on conflict do nothing;` No PowerSync redeploy. |
+| **Repairs/Plans folders: apply 0126** | Justin | `0126` is a DRAFT. Paste `supabase/migrations/0126_repairs_plans_folders.sql` → paste `supabase/tests/0126_repairs_plans_folders_test.sql` → trust only `0126 PASSED` → ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0126','repairs_plans_folders') on conflict do nothing;` No Supabase Storage setting to change (uploads are PDF/photo up to 50 MB, the default limit; videos go by Drive/Dropbox link). Deploy the web, then the next phone build (technicians' camera-report uploads). No PowerSync redeploy. |
 | **Supplier invoices from Gmail: reconnect Google** | Justin | `0124` applied 2026-11-27 (gate test passed). Ledger row if not yet run: `insert into supabase_migrations.schema_migrations (version,name) values ('0124','gmail_supplier_invoices') on conflict do nothing;` Then Settings → the **Google (Calendar and Gmail)** card (it was titled "Google Calendar") → **Reconnect** (adds Gmail read; make sure the Gmail API is enabled and the scope is on the OAuth consent screen in Google Cloud), create the **Supplier invoices** label + a filter in the accounts mailbox, then Supplier POs → Check now. No PowerSync redeploy. |
 | **Time against variations: ship the phone build** | Justin | `0120` applied, ledger row recorded and PowerSync streams redeployed (2026-11-27). Only the phone build is left. Office: tick "Charged by the hour" on hourly variations. |
 | **Cost of mistakes: record 0119** | Justin | `0119` applied 2026-11-25 (gate test passed). Ledger row if not yet run: `insert into supabase_migrations.schema_migrations (version,name) values ('0119','mistake_tracking') on conflict do nothing;` Deploy the web, then the phone build. No PowerSync redeploy. Check Settings → Mistake categories. |
 | **Record the 24–25 Nov migrations; redeploy PowerSync** | Justin | The catch-up (0067 + 0070 + 0117, which did 0064–0066's job) and 0114, 0116, 0115 are applied and confirmed by a read-only check (nothing from 0060–0116 missing). Ledger rows: `insert into supabase_migrations.schema_migrations (version,name) values ('0064','restrict_site_writes_to_office_admin'),('0065','office_only_job_documents'),('0066','backflow_certificate_storage_policies'),('0067','job_todo_list'),('0070','page_load_indexes'),('0114','customer_address_doc_folders'),('0115','job_mistakes'),('0116','job_folders'),('0117','catch_up_sites_and_office_only_documents') on conflict do nothing;` Then **redeploy the PowerSync streams** (`tech_job_photos` lists `folder`; docs/powersync-deploy.md), then the phone build. Run `scripts/audit-job-documents.mjs` to mark priced Simpro attachments office-only. Add billing addresses to customers. |
 | **Clock-out backstop: check admin emails** | Justin | Nothing to switch on. The 7 am email goes to every active admin's `profiles.email`, so make sure those are right (and `EMAIL_FROM` is Resend-verified, as for supplier POs). The push's tap-through to the Time tab reaches phones with the next build. |
+| **Invoice log and contact: apply 0127** | Justin | `0127` is a DRAFT. Paste `supabase/migrations/0127_invoice_log_contact.sql`, then `supabase/tests/0127_invoice_log_contact_test.sql`, and trust only `0127 PASSED`. Then the ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0127','invoice_log_contact') on conflict do nothing;` and mark 0127's STATUS line applied. No PowerSync redeploy. |
+| **Job templates: apply 0128** | Justin | `0128` is a DRAFT. Paste `supabase/migrations/0128_job_templates.sql`, then `supabase/tests/0128_job_templates_test.sql`; trust only `0128 PASSED`. Then mark the STATUS line applied and add the ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0128','job_templates') on conflict do nothing;` No PowerSync redeploy. Then Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |
 
 ### QA fixture — do not delete

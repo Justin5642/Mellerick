@@ -74,6 +74,7 @@ import {
 } from "../../lib/scheduleGrid";
 import { bookingOverHours, formatOverHours, type HoursByJob, type OverHours } from "../../lib/overHours";
 import { isMissed, missedDetailText, missedTagText, NOT_ATTENDED } from "../../lib/bookingAttendance";
+import { DONE_FOR_DAY, isDoneOn } from "../../lib/bookingDoneForDay";
 import { leaveColour, leaveDayLabel, leaveRangeLabel, NEEDS_REASSIGNING, type LeaveConflict, type LeaveDay, type LeaveIndex } from "../../lib/staffLeave";
 import type { DayGap } from "../../lib/todoBoard";
 import {
@@ -860,6 +861,9 @@ function Block({ placed, top, view, rowStaffId, staffNames, others, saveState, r
   const { entry, left, width } = placed;
   const { job, booking, day } = entry;
   const completed = isCompletedJob(job);
+  // "Done for the day" (1 Dec 2026, lib/bookingDoneForDay.ts): its technician
+  // finished for the day on this booked day — green, still an open job.
+  const doneToday = !completed && isDoneOn(booking, day.dateKey);
   const blocked = moveBlockedReason(job, booking);
   const source: BoardCell = { staffId: rowStaffId, dateKey: day.dateKey };
   const narrow = view === "week" || width < 120;
@@ -944,6 +948,7 @@ function Block({ placed, top, view, rowStaffId, staffNames, others, saveState, r
     dayOfLabel(entry),
     names.join(", "),
     completed ? "completed" : null,
+    doneToday ? DONE_FOR_DAY : null,
     reassign ? NEEDS_REASSIGNING : null,
     booking.added_by_technician ? ADDED_BY_TECHNICIAN : null,
     isMissed(booking) ? missedDetailText(booking) : booking.not_attended ? NOT_ATTENDED : null,
@@ -967,6 +972,7 @@ function Block({ placed, top, view, rowStaffId, staffNames, others, saveState, r
           { left, top, width, height: LANE_HEIGHT - 6 },
           tone ? { backgroundColor: tone.bg, borderColor: tone.text } : null,
           completed && styles.blockDone,
+          doneToday && styles.blockDoneForDay,
           lifted && styles.blockLifted,
           saveState === "failed" && styles.blockFailed,
           over && !reassign && styles.blockOver,
@@ -975,7 +981,7 @@ function Block({ placed, top, view, rowStaffId, staffNames, others, saveState, r
       >
         <View style={styles.blockTop}>
           <Text style={[styles.blockNumber, completed && styles.doneText]} numberOfLines={1}>
-            {completed ? "✓ " : ""}#{job.job_number}
+            {completed ? "✓ " : doneToday ? <Text style={styles.selfStartText}>✓ </Text> : ""}#{job.job_number}
           </Text>
           {label || more ? (
             <Text style={[styles.techBadge, completed && styles.doneText]} numberOfLines={1}>
@@ -986,6 +992,7 @@ function Block({ placed, top, view, rowStaffId, staffNames, others, saveState, r
         </View>
         <Text style={[styles.blockTitle, completed && styles.doneText]} numberOfLines={1}>
           {completed ? "Completed · " : ""}
+          {doneToday ? <Text style={styles.selfStartText}>✓ {DONE_FOR_DAY} · </Text> : null}
           {reassign ? <Text style={styles.reassignText}>{NEEDS_REASSIGNING} · </Text> : null}
           {booking.added_by_technician ? (
             <Text style={styles.selfStartText}>
@@ -1073,6 +1080,7 @@ const styles = StyleSheet.create({
     minWidth: MIN_TOUCH,
   },
   blockDone: { backgroundColor: colors.slate100, borderColor: colors.slate400, borderStyle: "dashed", opacity: 0.85 },
+  blockDoneForDay: { backgroundColor: "#ecfdf5", borderColor: "#059669" },
   blockLifted: { opacity: 0.35 },
   blockFailed: { borderColor: colors.red600, borderWidth: 2 },
   blockOver: { borderColor: "#d97706", borderWidth: 2, borderLeftWidth: 4 },

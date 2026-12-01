@@ -15,6 +15,7 @@ import { JobOverview } from "./job-overview";
 import { SentBackBanner } from "./sent-back-banner";
 import { DeleteJobDialog } from "./delete-job-dialog";
 import { CopyJobDialog } from "./copy-job-dialog";
+import { SaveTemplateDialog } from "./save-template-dialog";
 import { JobHoursScoreboard } from "./job-hours-scoreboard";
 import { JobTodoControl } from "./job-todo-control";
 import { linkableCosts } from "./variation-costs";
@@ -39,6 +40,7 @@ const JobLineItems = dynamic(() => import("./job-line-items").then((m) => m.JobL
 const JobNotes = dynamic(() => import("./job-notes").then((m) => m.JobNotes), { loading: TabLoading });
 const JobSignature = dynamic(() => import("./job-signature").then((m) => m.JobSignature), { loading: TabLoading });
 const JobLedger = dynamic(() => import("./job-ledger").then((m) => m.JobLedger), { loading: TabLoading });
+const JobInvoices = dynamic(() => import("./job-invoices").then((m) => m.JobInvoices), { loading: TabLoading });
 const JobPO = dynamic(() => import("./job-po").then((m) => m.JobPO), { loading: TabLoading });
 const JobMistakes = dynamic(() => import("./job-mistakes").then((m) => m.JobMistakes), { loading: TabLoading });
 const CrewMistakes = dynamic(() => import("./crew-mistakes").then((m) => m.CrewMistakes), { ssr: false });
@@ -139,6 +141,7 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
   const highlightVariationId = searchParams.get("variation");
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
   // `?schedule=1` (the Schedule page's To-do list "Schedule" action) opens the
   // schedule wizard straight away. Office/admin only — the same people that
   // list reaches; a technician following the link just gets the job page.
@@ -379,6 +382,11 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
                 <Copy className="w-4 h-4" />Copy job
               </Button>
             )}
+            {isOffice && (
+              <Button variant="ghost" size="sm" className="gap-1.5 text-slate-500" onClick={() => setTemplateOpen(true)} title="Keep this job's shape for New Job">
+                <ClipboardList className="w-4 h-4" />Save as template
+              </Button>
+            )}
             {isAdmin && (
               <Button
                 variant="ghost" size="sm"
@@ -406,6 +414,7 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
               {[
                 { value: "overview", label: "Overview", icon: Briefcase },
                 ...(isOffice ? [{ value: "po", label: "Purchase Orders", icon: ClipboardList }] : []),
+                ...(isOffice ? [{ value: "invoices", label: "Invoices", icon: Receipt }] : []),
                 { value: "time", label: "Time", icon: Clock },
                 { value: "variations", label: "Variations", icon: GitPullRequestArrow },
                 { value: "expenses", label: "Expenses", icon: DollarSign },
@@ -487,6 +496,11 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
                 <JobMistakes jobId={job.id} costCenters={costCenters} staff={staff} isAdmin={isAdmin} />
               </div>
             </TabsContent>
+            )}
+            {isOffice && (
+              <TabsContent value="invoices" className="m-0 h-full">
+                <JobInvoices jobId={job.id} />
+              </TabsContent>
             )}
             <TabsContent value="time" className="m-0 h-full">
               <JobTime jobId={job.id} currentUserId={currentUserId} timeEntries={timeEntries} site={job.sites} costCenters={costCenters} isAdmin={isAdmin} staff={staff} onUpdate={setTimeEntries} scheduledCostCenterId={job.scheduled_cost_center_id} canLinkMistakes={isOffice} isOffice={isOffice} variations={variations} />
@@ -578,6 +592,9 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
 
       {isOffice && (
         <CopyJobDialog jobId={job.id} jobNumber={job.job_number} jobTitle={job.title} open={copyOpen} onOpenChange={setCopyOpen} />
+      )}
+      {isOffice && (
+        <SaveTemplateDialog jobId={job.id} jobTitle={job.title} open={templateOpen} onOpenChange={setTemplateOpen} />
       )}
 
       <DeleteJobDialog

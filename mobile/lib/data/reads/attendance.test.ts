@@ -23,7 +23,8 @@ function mockBuilder(table: string) {
 }
 jest.mock("../../supabase", () => ({ supabase: { from: (t: string) => mockBuilder(t) } }));
 
-import { ACTUAL_ENTRY_COLUMNS, ATTENDANCE_ENTRY_COLUMNS, listActualEntries, listActualJobLabels, listAttendanceEntries } from "./attendance";
+import { ACTUAL_ENTRY_COLUMNS, ATTENDANCE_ENTRY_COLUMNS, listActualEntries, listActualJobLabels, listAttendanceEntries, listDoneNotes } from "./attendance";
+import { DONE_NOTE_COLUMNS } from "../../bookingDoneForDay";
 
 beforeEach(() => {
   calls.length = 0;
@@ -91,5 +92,29 @@ describe("listActualEntries (clocked time on the Schedule tab)", () => {
     const out = await listActualJobLabels(["j9"]);
     expect(calls[0].chain[0]).toEqual(["select", "id, job_number, title"]);
     expect(out.get("j9")).toEqual({ job_number: 123, title: "Sewer" });
+  });
+});
+
+describe("listDoneNotes (Done for the day on the Schedule tab)", () => {
+  it("reads Finish for today / stage sign-off notes — never the text", async () => {
+    rows = [{ id: "n1", job_id: "j1", author_id: "t", source: "day_finish", created_at: "2026-11-24T04:12:00Z", content: "secret" }];
+    const out = await listDoneNotes(["j1", "j1"], "2026-09-27T14:00:00Z");
+    expect(calls[0].table).toBe("job_notes");
+    expect(calls[0].chain).toEqual(
+      expect.arrayContaining([
+        ["select", DONE_NOTE_COLUMNS],
+        ["in", "job_id", 1],
+        ["in", "source", 2],
+        ["gte", "created_at", "2026-09-27T14:00:00Z"],
+      ])
+    );
+    expect(DONE_NOTE_COLUMNS).not.toMatch(/content|\*/);
+    expect(out).toEqual([{ job_id: "j1", author_id: "t", source: "day_finish", created_at: "2026-11-24T04:12:00Z" }]);
+  });
+
+  it("null on a failed read; [] for no jobs", async () => {
+    fail = true;
+    expect(await listDoneNotes(["j1"], "x")).toBeNull();
+    expect(await listDoneNotes([], "x")).toEqual([]);
   });
 });

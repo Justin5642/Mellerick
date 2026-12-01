@@ -390,6 +390,21 @@ begin
 end;
 $$;
 
+-- A job template with a priced line (0128, a draft until applied), so the
+-- money sweep checks job_template_lines.allocated_amount with data.
+do $$
+begin
+  if to_regclass('public.job_template_lines') is not null then
+    insert into job_templates (id, name, job_type)
+    values ('b5b5b5b5-0000-0000-0000-000000000001', 'CI template', 'project')
+    on conflict (id) do nothing;
+    insert into job_template_lines (id, template_id, stage, allocated_hours, allocated_amount)
+    values ('b5b5b5b5-0000-0000-0000-000000000002', 'b5b5b5b5-0000-0000-0000-000000000001', 'CI stage', 16, 4200.00)
+    on conflict (id) do nothing;
+  end if;
+end;
+$$;
+
 insert into inventory (id, name, sku, unit_cost, unit_sell)
 values ('c1c1c1c1-0000-0000-0000-000000000001', 'CI Part', 'CI-SKU-1', 12.50, 25.00)
 on conflict (id) do nothing;

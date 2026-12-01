@@ -20,6 +20,7 @@ const SCAN_DIRS = ["app", "components", "lib", "mobile/app", "mobile/components"
 const DISPLAY_ONLY: Record<string, string> = {
   "components/jobs/jobs-list-client.tsx": "jobs list search — finds jobs at any site, archived included",
   "app/dashboard/customers/[id]/page.tsx": "customer page lists every site with an archive/restore button",
+  "lib/invoice-site.ts": "prints the site an invoice was raised for (0127, drafted), archived or not",
   "mobile/lib/data/reads/jobs.ts": "Search tab (searchJobs) — matches site ids to find jobs at any site, archived included",
 };
 

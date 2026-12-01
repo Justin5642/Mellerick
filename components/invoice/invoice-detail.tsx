@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,7 +27,9 @@ import type { JobSite } from "@/lib/job-site";
 import { invoiceProgress } from "@/lib/progress-claim";
 import type { JobReportRequest } from "@/lib/job-report";
 import { JobReportOptions } from "./job-report-options";
-import { attentionName, billingName } from "@/lib/customer-billing";
+import { billingName, invoiceAttention } from "@/lib/customer-billing";
+import type { InvoiceEvent } from "@/lib/invoice-events";
+import { InvoiceLogList } from "./invoice-log";
 import { billingAddressLines } from "@/lib/customer-address";
 import { InvoiceAttachmentsField, fileToBase64, type PickedAttachment } from "./invoice-attachments-field";
 import { InvoiceHours } from "./invoice-hours";
@@ -40,9 +43,13 @@ interface Props {
   payments: InvoicePayment[] | null;
   /** customers.billing_address (0114, drafted — null until it is applied). */
   billingAddress?: string | null;
+  /** The invoice log (0127, drafted); null when it isn't switched on yet. */
+  events?: InvoiceEvent[] | null;
 }
 
-export function InvoiceDetail({ invoice, jobSite, xeroConnected, payments, billingAddress = null }: Props) {
+export function InvoiceDetail({ invoice, jobSite, xeroConnected, payments, billingAddress = null, events = null }: Props) {
+  const router = useRouter();
+  const attention = invoiceAttention(invoice.customers, invoice.contact_name);
   const progress = invoiceProgress(invoice);
   const [pushing, setPushing] = useState(false);
   const [pushed, setPushed] = useState(!!invoice.xero_invoice_id);
@@ -106,6 +113,7 @@ export function InvoiceDetail({ invoice, jobSite, xeroConnected, payments, billi
       setStatus("sent");
       setAttachments([]);
       setSendOpen(false);
+      router.refresh(); // the log shows the send
     } catch (err: any) {
       toast.error(err.message ?? "Failed to send invoice");
     }
@@ -131,6 +139,7 @@ export function InvoiceDetail({ invoice, jobSite, xeroConnected, payments, billi
       if (!res.ok) throw new Error(data.error);
       toast.success(pushedMessage(!!data.updated));
       setPushed(true);
+      router.refresh(); // the log shows the push
     } catch (err: any) {
       toast.error(err.message ?? pushFailedMessage(pushed));
     }
@@ -200,6 +209,11 @@ export function InvoiceDetail({ invoice, jobSite, xeroConnected, payments, billi
               }
             >
               <div className="space-y-3">
+                {attention && (
+                  <p className="text-sm text-slate-600">
+                    The invoice is addressed to <span className="font-medium">{billingName(invoice.customers)}</span>, Attn: {attention}.
+                  </p>
+                )}
                 <div className="space-y-2">
                   <Label>Send to</Label>
                   <Input type="email" value={sendTo} onChange={(e) => setSendTo(e.target.value)} placeholder="customer@example.com" />
@@ -287,7 +301,7 @@ export function InvoiceDetail({ invoice, jobSite, xeroConnected, payments, billi
           <CardHeader><CardTitle className="text-sm">Customer</CardTitle></CardHeader>
           <CardContent className="text-sm space-y-1">
             <p className="font-medium">{billingName(invoice.customers)}</p>
-            {attentionName(invoice.customers) && <p className="text-slate-500">Attn: {attentionName(invoice.customers)}</p>}
+            {attention && <p className="text-slate-500">Attn: {attention}</p>}
             {billingAddressLines(billingAddress).map((line, i) => (
               <p key={`addr-${i}`} className="text-slate-500">{line}</p>
             ))}
@@ -296,7 +310,7 @@ export function InvoiceDetail({ invoice, jobSite, xeroConnected, payments, billi
             {jobSite && (
               <div className="pt-2 mt-2 border-t">
                 <p className="text-xs text-slate-400 uppercase">
-                  Job site
+                  {invoice.job_id ? "Job site" : "Site"}
                   {jobSite.jobNumber && invoice.job_id ? (
                     <> · <Link href={`/dashboard/jobs/${invoice.job_id}`} className="hover:underline">Job #{jobSite.jobNumber}</Link></>
                   ) : null}
@@ -406,6 +420,17 @@ export function InvoiceDetail({ invoice, jobSite, xeroConnected, payments, billi
           <CardContent><p className="text-sm text-slate-600">{invoice.notes}</p></CardContent>
         </Card>
       )}
+
+      <Card id="log">
+        <CardHeader><CardTitle className="text-sm">Log</CardTitle></CardHeader>
+        <CardContent>
+          {events ? (
+            <InvoiceLogList events={events} />
+          ) : (
+            <p className="text-sm text-slate-400">The invoice log isn&apos;t switched on yet.</p>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

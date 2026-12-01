@@ -24,8 +24,9 @@ describe("job folders (documents and photos)", () => {
     expect(body("lib/document-folders.ts").length).toBeGreaterThan(500);
   });
 
-  it("is Justin's list, in his order, matching migration 0116's check", () => {
+  it("is Justin's list, in his order, matching migration 0126's checks", () => {
     expect(DOCUMENT_FOLDERS.map((f) => documentFolderLabel(f))).toEqual([
+      "Plans",
       "Drains",
       "Soil & Rock",
       "R1",
@@ -33,8 +34,10 @@ describe("job folders (documents and photos)", () => {
       "Rough In",
       "Fit Off",
       "Camera Inspections",
+      "Repairs",
     ]);
-    const sql = readFileSync("supabase/migrations/0116_job_folders.sql", "utf8");
+    // 0126 (Plans, Repairs) is the latest migration to set the folder checks.
+    const sql = readFileSync("supabase/migrations/0126_repairs_plans_folders.sql", "utf8");
     const checks = sql.match(/check \(folder is null or folder in \(([^)]*)\)\)/g) ?? [];
     expect(checks).toHaveLength(2); // job_documents and job_photos
     for (const check of checks) {
@@ -52,6 +55,8 @@ describe("job folders (documents and photos)", () => {
   it("parses a folder from a request: known, Other, legacy, or refused", () => {
     expect(parseDocumentFolder("drains")).toBe("drains");
     expect(parseDocumentFolder("camera_inspections")).toBe("camera_inspections");
+    expect(parseDocumentFolder("plans")).toBe("plans");
+    expect(parseDocumentFolder("repairs")).toBe("repairs");
     expect(parseDocumentFolder("other")).toBeNull();
     expect(parseDocumentFolder(null)).toBeNull();
     expect(parseDocumentFolder("")).toBeNull();
@@ -93,6 +98,7 @@ describe("job folders (documents and photos)", () => {
       ["other", "Other", ["1"]],
     ]);
     expect(groupDocumentsByFolder([], true).map((g) => g.label)).toEqual([
+      "Plans",
       "Drains",
       "Soil & Rock",
       "R1",
@@ -100,6 +106,7 @@ describe("job folders (documents and photos)", () => {
       "Rough In",
       "Fit Off",
       "Camera Inspections",
+      "Repairs",
       "Other",
     ]);
   });
@@ -117,6 +124,13 @@ describe("job folders (documents and photos)", () => {
       isFolderNotSwitchedOn({
         code: "23514",
         message: 'new row for relation "job_documents" violates check constraint "job_documents_folder_check"',
+      })
+    ).toBe(true);
+    // 0116 applied, 0126 not: its check refuses Plans / Repairs the same way.
+    expect(
+      isFolderNotSwitchedOn({
+        code: "23514",
+        message: 'new row for relation "job_photos" violates check constraint "job_photos_folder_check"',
       })
     ).toBe(true);
     expect(isFolderNotSwitchedOn({ code: "PGRST204", message: "Could not find the 'folder' column" })).toBe(true);

@@ -1,11 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { FileText, Upload, Trash2, Download, File, Lock, LockOpen, ChevronDown, ChevronRight, Folder } from "lucide-react";
+import { FileText, Upload, Trash2, Download, File, Lock, LockOpen, ChevronDown, ChevronRight, Folder, ExternalLink, Film } from "lucide-react";
 import { formatDate } from "@/lib/date";
 import {
   DEFAULT_FOLDER_GROUP,
@@ -21,16 +21,35 @@ import { FileDropZone } from "@/components/ui/file-drop-zone";
 
 // The Upload button's accept list — also checked for drops and pastes, which
 // the browser doesn't filter.
-const DOCUMENT_ACCEPT = ".pdf,.doc,.docx,.dwg,.dxf,.png,.jpg,.jpeg,.xlsx,.xls";
+// No videos (Justin, 1 Dec 2026): they are shared as Google Drive / Dropbox links.
+const DOCUMENT_ACCEPT = ".pdf,.doc,.docx,.dwg,.dxf,.png,.jpg,.jpeg,.webp,.xlsx,.xls";
 const DOCUMENT_HINT = "PDF, Word, Excel, DWG/DXF, PNG or JPG";
 
 const fileIcons: Record<string, string> = {
   "application/pdf": "PDF",
   "image/jpeg": "IMG",
   "image/png": "IMG",
+  "image/webp": "IMG",
   "application/dwg": "DWG",
   "application/dxf": "DXF",
 };
+
+// A video uploaded before videos were dropped still gets a film icon.
+const isVideo = (doc: { file_type?: string | null; file_name?: string | null }) =>
+  (doc.file_type ?? "").startsWith("video/") || /\.(mp4|mov|m4v)$/i.test(doc.file_name ?? "");
+
+/** The Plans of the other jobs at this job's site (GET /api/jobs/[id]/site-plans). */
+interface SitePlan {
+  id: string;
+  job_id: string;
+  job_number: number | null;
+  job_title: string | null;
+  file_name: string;
+  file_size: number | null;
+  file_type: string | null;
+  created_at: string;
+  storage_path: string;
+}
 
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -60,6 +79,22 @@ export function JobDocuments({ jobId, documents, onUpdate, currentUserId, isOffi
   const [moving, setMoving] = useState<string | null>(null);
   const foldersReady = documents.length === 0 || documents.some((d) => d && "folder" in d);
   const sections = groupDocumentsByFolder(documents);
+  // Plans filed on OTHER jobs at this site, read-only (Dec 2026). Read as the
+  // viewer (RLS) through the route; office-only documents never come back.
+  // Best-effort: a failed read just shows nothing.
+  const [sitePlans, setSitePlans] = useState<SitePlan[]>([]);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/jobs/${jobId}/site-plans`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { plans?: SitePlan[] } | null) => {
+        if (live && Array.isArray(d?.plans)) setSitePlans(d.plans);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [jobId]);
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = e.target.files;
@@ -178,9 +213,28 @@ export function JobDocuments({ jobId, documents, onUpdate, currentUserId, isOffi
     });
   }
 
-  async function handleDownload(doc: any) {
-    const { data } = await supabase.storage.from("job-documents").createSignedUrl(doc.storage_path, 60);
+  // Open = view in a new tab (a PDF or video plays in the browser); Download
+  // saves the file under its own name, ready to attach to a customer email.
+  async function handleOpen(doc: { storage_path: string }) {
+    const { data } = await supabase.storage.from("job-documents").createSignedUrl(doc.storage_path, 300);
     if (data?.signedUrl) window.open(data.signedUrl, "_blank");
+    else toast.error("Couldn't open the document");
+  }
+
+  async function handleDownload(doc: { storage_path: string; file_name: string }) {
+    const { data } = await supabase.storage
+      .from("job-documents")
+      .createSignedUrl(doc.storage_path, 300, { download: doc.file_name || true });
+    if (!data?.signedUrl) {
+      toast.error("Couldn't download the document");
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = data.signedUrl;
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   }
 
   return (
@@ -197,7 +251,7 @@ export function JobDocuments({ jobId, documents, onUpdate, currentUserId, isOffi
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-semibold text-slate-900">Documents</h2>
-          <p className="text-sm text-slate-500">Plans, specs, permits, compliance certificates</p>
+          <p className="text-sm text-slate-500">Plans, camera inspection reports, specs, permits, compliance certificates</p>
         </div>
         <div>
           <input ref={inputRef} type="file" multiple className="hidden" onChange={handleUpload}
@@ -257,7 +311,7 @@ export function JobDocuments({ jobId, documents, onUpdate, currentUserId, isOffi
                 <Card key={doc.id} className="group">
                   <CardContent className="flex items-center gap-4 p-4">
                     <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-blue-100 text-blue-700 text-xs font-bold flex-shrink-0">
-                      {fileIcons[doc.file_type] ?? <File className="w-4 h-4" />}
+                      {isVideo(doc) ? <Film className="w-4 h-4" /> : fileIcons[doc.file_type] ?? <File className="w-4 h-4" />}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-slate-900 truncate">
@@ -271,6 +325,14 @@ export function JobDocuments({ jobId, documents, onUpdate, currentUserId, isOffi
                       <p className="text-xs text-slate-500">
                         {doc.file_size ? formatBytes(doc.file_size) : ""} · {doc.profiles?.full_name ?? "Unknown"} · {formatDate(doc.created_at)}
                       </p>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => handleOpen(doc)} className="h-8 w-8 p-0 text-slate-500 hover:text-blue-600" title={isVideo(doc) ? "Play" : "Open"} aria-label={`Open ${doc.file_name}`}>
+                        <ExternalLink className="w-4 h-4" />
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => handleDownload(doc)} className="h-8 w-8 p-0 text-slate-500 hover:text-blue-600" title="Download" aria-label={`Download ${doc.file_name}`}>
+                        <Download className="w-4 h-4" />
+                      </Button>
                     </div>
                     <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                       {isOffice && (
@@ -298,9 +360,6 @@ export function JobDocuments({ jobId, documents, onUpdate, currentUserId, isOffi
                           ))}
                         </select>
                       )}
-                      <Button variant="ghost" size="sm" onClick={() => handleDownload(doc)} className="h-8 w-8 p-0 text-slate-500 hover:text-blue-600">
-                        <Download className="w-4 h-4" />
-                      </Button>
                       {!readOnly && (
                       <Button variant="ghost" size="sm" onClick={() => handleDelete(doc)} disabled={deleting === doc.id} className="h-8 w-8 p-0 text-slate-500 hover:text-red-600">
                         <Trash2 className="w-4 h-4" />
@@ -313,6 +372,41 @@ export function JobDocuments({ jobId, documents, onUpdate, currentUserId, isOffi
               </div>
             );
           })}
+        </div>
+      )}
+      {sitePlans.length > 0 && (
+        <div className="space-y-2 pt-2">
+          <div className="flex items-center gap-2 px-1 text-sm font-semibold text-slate-700">
+            <Folder className="w-4 h-4 text-slate-400" />
+            Plans from other jobs at this site
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{sitePlans.length}</span>
+          </div>
+          {sitePlans.map((plan) => (
+            <Card key={plan.id}>
+              <CardContent className="flex items-center gap-4 p-4">
+                <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold flex-shrink-0">
+                  {isVideo(plan) ? <Film className="w-4 h-4" /> : (plan.file_type && fileIcons[plan.file_type]) ?? <File className="w-4 h-4" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-slate-900 truncate">{plan.file_name}</p>
+                  <p className="text-xs text-slate-500 truncate">
+                    <a href={`/dashboard/jobs/${plan.job_id}?tab=documents`} className="text-blue-600 hover:underline">
+                      #{plan.job_number ?? "—"}
+                    </a>
+                    {plan.job_title ? ` ${plan.job_title}` : ""} · {plan.file_size ? `${formatBytes(plan.file_size)} · ` : ""}{formatDate(plan.created_at)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="sm" onClick={() => handleOpen(plan)} className="h-8 w-8 p-0 text-slate-500 hover:text-blue-600" title="Open" aria-label={`Open ${plan.file_name}`}>
+                    <ExternalLink className="w-4 h-4" />
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => handleDownload(plan)} className="h-8 w-8 p-0 text-slate-500 hover:text-blue-600" title="Download" aria-label={`Download ${plan.file_name}`}>
+                    <Download className="w-4 h-4" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
       )}
     </div>

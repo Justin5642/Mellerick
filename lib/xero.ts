@@ -1,4 +1,5 @@
 import { XeroClient, Invoice } from "xero-node";
+import { recordInvoiceEvent } from "@/lib/invoice-events";
 import { createAdminClient } from "@/lib/supabase/admin";
 // The OAuth token tables are read and written ONLY through the service role.
 // Migration 0075 revokes the token columns from every signed-in user, so an
@@ -243,7 +244,19 @@ export async function pollXeroInvoicePayments(supabase: any) {
           })
           .eq("id", local.id);
         if (error) failed.push(`${local.id}: ${error.message}`);
-        else markedPaid++;
+        else {
+          markedPaid++;
+          // The invoice log (0127, drafted): once, when it turns paid. Never fails the poll.
+          if (local.status !== "paid") {
+            await recordInvoiceEvent(
+              supabase,
+              local.id,
+              "paid_in_xero",
+              { amount_paid: Number(xInv.amountPaid ?? local.total) },
+              xInv.fullyPaidOnDate ? new Date(xInv.fullyPaidOnDate as any).toISOString() : undefined
+            );
+          }
+        }
         continue;
       }
 

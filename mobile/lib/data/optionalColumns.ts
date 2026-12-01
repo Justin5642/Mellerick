@@ -27,6 +27,18 @@ export const OPTIONAL_COLUMNS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
+ * Optional columns whose VALUES a migration may not allow yet: when the
+ * column's own check constraint (`<table>_<column>_check`) refuses the value,
+ * the write is retried without it, like a missing column. Today:
+ * job_photos.folder — a photo filed in Plans or Repairs while 0126 (drafted) is not applied
+ * (0116's check refuses those keys) lands under "Other" instead of
+ * dead-lettering.
+ */
+export const OPTIONAL_CHECKED_VALUES: Readonly<Record<string, readonly string[]>> = {
+  job_photos: ["folder"],
+};
+
+/**
  * The payload without the optional column(s) the error says are missing, or
  * null when this error is not about one (the caller then throws as before).
  */
@@ -35,8 +47,18 @@ export function withoutMissingOptionalColumns(
   payload: Record<string, unknown>,
   error: { code?: string; message?: string } | null | undefined
 ): Record<string, unknown> | null {
-  if (!error || (error.code !== "PGRST204" && error.code !== "42703")) return null;
+  if (!error) return null;
   const message = error.message ?? "";
+  if (error.code === "23514") {
+    const refused = (OPTIONAL_CHECKED_VALUES[table] ?? []).filter(
+      (col) => col in payload && payload[col] != null && message.includes(`${table}_${col}_check`)
+    );
+    if (refused.length === 0) return null;
+    const rest = { ...payload };
+    for (const col of refused) delete rest[col];
+    return rest;
+  }
+  if (error.code !== "PGRST204" && error.code !== "42703") return null;
   const missing = (OPTIONAL_COLUMNS[table] ?? []).filter(
     (col) => col in payload && new RegExp(`\\b${col}\\b`).test(message)
   );

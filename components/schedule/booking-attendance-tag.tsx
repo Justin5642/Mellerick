@@ -10,13 +10,29 @@ export function BookingAttendanceTag({
   booking,
   className,
   who,
+  inline,
 }: {
   booking: MissedFields & { not_attended?: boolean };
   className?: string;
   /** Whose booking, for the List tab's per-job row ("· Dan"). */
   who?: string | null;
+  /** A span at the front of a board card's title line ("… · "), not a line of its own. */
+  inline?: boolean;
 }) {
   const suffix = who ? ` · ${who}` : "";
+  if (inline) {
+    if (!isMissed(booking) && !booking.not_attended) return null;
+    const missed = isMissed(booking);
+    return (
+      <span
+        className={cn("font-extrabold", missed ? "text-red-700" : "text-amber-700")}
+        title={missed ? missedDetailText(booking) : "Booked on a day that has passed, and nobody clocked on to the job"}
+        {...(missed ? { "data-booking-missed": booking.missed_reason ?? "" } : { "data-booking-not-attended": true })}
+      >
+        {missed ? missedTagText(booking) : NOT_ATTENDED} ·{" "}
+      </span>
+    );
+  }
   if (isMissed(booking)) {
     return (
       <p
