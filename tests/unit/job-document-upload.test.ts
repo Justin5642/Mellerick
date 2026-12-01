@@ -104,7 +104,7 @@ function storageMock(opts: { info?: unknown; head?: Uint8Array; existing?: unkno
     return chain;
   });
   const client = { from, storage: { from: vi.fn(() => bucket) } };
-  global.fetch = vi.fn(async () => new Response(opts.head ?? PDF, { status: 206 })) as unknown as typeof fetch;
+  global.fetch = vi.fn(async () => new Response((opts.head ?? PDF) as unknown as BodyInit, { status: 206 })) as unknown as typeof fetch;
   return { client, bucket, inserts };
 }
 
@@ -222,7 +222,7 @@ describe("POST /documents/complete", () => {
     const { client, inserts } = storageMock();
     const realFrom = client.from;
     client.from = vi.fn((t: string) => {
-      const chain = realFrom(t) as Record<string, unknown>;
+      const chain = (realFrom as unknown as (t: string) => unknown)(t) as Record<string, unknown>;
       chain.insert = vi.fn((row: Record<string, unknown>) => {
         inserts.push(row);
         n += 1;
