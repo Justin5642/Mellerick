@@ -666,6 +666,51 @@ accessible from within the app".
   move or delete documents on the phone; no resumable uploads (a dropped
   connection restarts the file).
 
+**job-documents bucket: uploads only into your own jobs (1 Dec 2026; migration `0129` DRAFT — not applied; no app change, no PowerSync redeploy).**
+Found while adding the phone camera-report upload: the bucket's INSERT policy
+(0047) only said "not a money path, or office/admin" and never looked at the
+job, so **any signed-in user (a technician with the anon key) could put a file
+in any job's folder** (`<jobId>/…`) at a non-money path. UPDATE was already
+per-job (0074's RESTRICTIVE "replace only on jobs you can manage"); INSERT had
+nothing. The app never did it — upload-url / complete pick and re-check the
+path server-side — but the bucket allowed it.
+- **Migration `0129_job_documents_write_own_jobs.sql` (DRAFT):** drops the
+  permissive job-documents INSERT/UPDATE policies on `storage.objects` by
+  enumeration, re-creates one of each: office/admin anywhere (money paths
+  included, as today), otherwise not a money document AND
+  `user_can_manage_job((storage.foldername(name))[1])` (any current assignee,
+  0059). The segment goes in as TEXT — the function compares
+  `job_id::text`, so a non-uuid segment just doesn't match (no `::uuid` cast to
+  raise); `foldername` refuses a bare `<jobId>` key. Asserts: every other
+  storage policy (0074's and 0110's RESTRICTIVE ones, SELECT/DELETE, other
+  buckets) unchanged byte for byte; exactly two permissive job-documents write
+  policies, no FOR ALL; no permissive storage write policy without a bucket
+  test. One DO block, no temp tables, idempotent, ends `select '0129 applied'`.
+- **Gate test** `supabase/tests/0129_job_documents_write_own_jobs_test.sql`
+  (one self-undoing DO block, like 0126): crew upload to own job OK; to another
+  job, a money path, a non-job folder or a bare job-id key refused; crew update
+  of own file OK, of another job's file 0 rows, move into another job refused;
+  office upload to any job and a money path OK. Needs an active technician and
+  an active office/admin.
+- **Checked** on a scratch Postgres 16 (Supabase shim, full chain 0000–0128):
+  the test BEFORE 0129 fails naming the hole ("crew uploaded to another job");
+  0129 applies, re-applies cleanly, test `0129 PASSED` both times; a stray
+  `with check (true)` insert policy makes 0129 raise; 0110, 0116 and 0126 gate
+  tests still pass after it. Not run against production.
+- **Every app upload still allowed** (read through 1 Dec): web Documents tab
+  (`components/job/job-documents.tsx`, browser, `<job>/<ts>_<name>` — the row
+  insert was already per-job, 0074) and day-works signature
+  (`job-day-works.tsx`, `<job>/day-works/…`); `documents/upload-url` +
+  `complete`, hire-entry and cartage-load signature routes — `requireOnJob`,
+  i.e. `jobs.assigned_to` or `job_assignments`, and 0059's trigger keeps
+  `assigned_to` in `job_assignments`, so it is the same set
+  `user_can_manage_job` checks; office-only routes (documents POST, PO
+  invoice, Gmail invoices) and the phone outbox's expense receipts
+  (`<job>/expense-<id>`, x-upsert → INSERT+UPDATE, office/admin); cartage
+  dockets and supplier-invoice copies use the service role (no RLS).
+- **Apply:** paste 0129 → paste its test → trust only `0129 PASSED` → STATUS
+  line applied + ledger row (§7). Order-independent of 0126–0128.
+
 **Five October migrations were never applied (found 24 Nov 2026; catch-up `0117` applied 2026-11-24 — `CATCH-UP PASSED`, then a read-only check of production found nothing from 0060–0116 missing after 0114–0116 went in on 25 Nov).**
 A read-only check against production (every migration 0060–0116 by a column,
 table, index, trigger or policy it creates) found **0064, 0065, 0066, 0067 and
@@ -4760,6 +4805,7 @@ a shippable release.
 | **Clock-out backstop: check admin emails** | Justin | Nothing to switch on. The 7 am email goes to every active admin's `profiles.email`, so make sure those are right (and `EMAIL_FROM` is Resend-verified, as for supplier POs). The push's tap-through to the Time tab reaches phones with the next build. |
 | **Invoice log and contact: apply 0127** | Justin | `0127` is a DRAFT. Paste `supabase/migrations/0127_invoice_log_contact.sql`, then `supabase/tests/0127_invoice_log_contact_test.sql`, and trust only `0127 PASSED`. Then the ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0127','invoice_log_contact') on conflict do nothing;` and mark 0127's STATUS line applied. No PowerSync redeploy. |
 | **Job templates: apply 0128** | Justin | `0128` is a DRAFT. Paste `supabase/migrations/0128_job_templates.sql`, then `supabase/tests/0128_job_templates_test.sql`; trust only `0128 PASSED`. Then mark the STATUS line applied and add the ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0128','job_templates') on conflict do nothing;` No PowerSync redeploy. Then Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
+| **job-documents uploads own jobs only: apply 0129** | Justin | `0129` is a DRAFT (security: today any signed-in user can drop a file into any job's documents). Paste `supabase/migrations/0129_job_documents_write_own_jobs.sql`, then `supabase/tests/0129_job_documents_write_own_jobs_test.sql`; trust only `0129 PASSED`. Then mark the STATUS line applied and add the ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0129','job_documents_write_own_jobs') on conflict do nothing;` No app deploy, no PowerSync redeploy. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |
 
 ### QA fixture — do not delete
