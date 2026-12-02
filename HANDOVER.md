@@ -1998,6 +1998,28 @@ OFFERS; the office presses the button. Everything else in the import is unchange
   applied, add the ledger row (`('0125','vendor_order_credits')`), regenerate types.
   The web may deploy before or after. No PowerSync redeploy.
 
+**Reports → Staff attendance & clocking; the Reports card counts the schedule (2 Dec 2026; no migration; web only).**
+Justin: "jobs by staff member doesn't seem to be accurate with the amount of jobs
+assigned to attend", and "a percentage … of efficiency of logging on and off".
+- **Why it was wrong:** the Reports page's "Jobs by Staff Member" counted
+  `jobs.assigned_to` — the crew's PRIMARY only (0059, §10 trap 10), all time, Simpro
+  imports included — so a second technician on a crew job, or anyone booked through
+  `job_bookings` (0079), never showed. The card is now **"Jobs booked per staff
+  member"**: the last 30 days from `job_bookings` (cancelled jobs left out), "x/y
+  completed" = those jobs now completed; a failed bookings read shows an empty card.
+- **Reports → Staff attendance** (`app/dashboard/reports/staff-attendance`,
+  office/admin, ?days=7/30/90, linked from the Reports header and the card). Per
+  person: jobs booked, completed, **booked days attended** (past booked days — the
+  0071/0079 day rules, today not counted — on which they clocked on to that job;
+  % and x/y), "Didn't make it" days (0121), hours clocked, and the **clocking score**:
+  every check that could be made, passed — on site at clock-on and at clock-off
+  (`lib/clock-location.ts`, only where the site has a pin and the phone sent a
+  position) and **clocked off properly** (by themselves within 16 h, not corrected by
+  someone else — `edited_by`). Hours and counts only. Reads as the caller, paged,
+  lookups chunked; named columns (never `rate_override`). Rules
+  `lib/staff-attendance-report.ts`, tested in `tests/unit/staff-attendance-report.test.ts`.
+  Not checked in a browser.
+
 **Supplier bills tab on the job; licences on each staff profile, admins told the day one comes due (2 Dec 2026; no migration; web only).**
 - **Supplier bills tab** (job page, office/admin; `components/job/job-supplier-bills.tsx`). Justin:
   "click on the supplier [bills] that we need to marry up to that job … rather than

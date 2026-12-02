@@ -8,7 +8,8 @@ import { computeLoadedCost } from "@/lib/staff-cost";
 import { computeEquipmentCost } from "@/lib/equipment-cost";
 import { costPerHourOf } from "@/lib/fleet-costs";
 import { attachEffectiveRates } from "@/lib/fleet-rates";
-import { businessDateParts, formatDate } from "@/lib/date";
+import { businessDateParts, dateKeyInBusinessTZ, formatDate, shiftDateKey } from "@/lib/date";
+import { summariseStaffAttendance } from "@/lib/staff-attendance-report";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 // What computeEquipmentCost / computeLoadedCost read, plus the keys the page
@@ -84,10 +85,11 @@ export default async function ReportsPage() {
     ]);
   });
 
-  const [invoicesResult, quotesResult, jobsResult, profilesResult, equipmentResult, equipmentUsageResult, viewer, adminReads] = await Promise.all([
+  const bookingsFromIso = new Date(Date.now() - 31 * 86_400_000).toISOString();
+  const [invoicesResult, quotesResult, jobsResult, profilesResult, equipmentResult, equipmentUsageResult, viewer, adminReads, bookingsResult] = await Promise.all([
     fetchAllRows((c) => supabase.from("invoices").select("total, amount_paid, status, created_at, customer_id, customers(name)", c).order("id")),
     fetchAllRows((c) => supabase.from("quotes").select("total, status", c).order("id")),
-    fetchAllRows((c) => supabase.from("jobs").select("status, assigned_to", c).order("id")),
+    fetchAllRows((c) => supabase.from("jobs").select("id, status", c).order("id")),
     fetchAllRows((c) => supabase.from("profiles").select("id, full_name", c).eq("is_active", true).order("id")),
     fetchAllRows((c) => supabase.from("equipment").select(EQUIPMENT_COST_COLUMNS, c).eq("is_active", true).order("id")),
     fetchAllRows((c) =>
@@ -99,7 +101,17 @@ export default async function ReportsPage() {
     ),
     viewerPromise,
     adminReadsPromise,
+    fetchAllRows<{ job_id: string; staff_id: string | null; starts_at: string; ends_at: string | null; daily: boolean }>((c) =>
+      supabase
+        .from("job_bookings")
+        .select("id, job_id, staff_id, starts_at, ends_at, daily", c)
+        .lt("starts_at", new Date(Date.now() + 86_400_000).toISOString())
+        .or(`ends_at.is.null,ends_at.gte.${bookingsFromIso}`)
+        .order("id") as never
+    ),
   ]);
+  // The per-person card only: a failed read shows an empty card, never a wrong page.
+  const bookingsData = bookingsResult.ok ? bookingsResult.rows : [];
 
   // A report that cannot read all its rows must say so rather than render a
   // confident wrong number. This is the whole point of the change: the failure
@@ -282,17 +294,23 @@ export default async function ReportsPage() {
     jobStatusCounts[j.status] = (jobStatusCounts[j.status] ?? 0) + 1;
   });
 
+  // Jobs per person from the SCHEDULE (job_bookings, 0079), last 30 days —
+  // jobs.assigned_to is only the crew's primary, so it under-counted anyone
+  // who is second on a crew (Justin, 2 Dec 2026). Full report:
+  // Reports → Staff attendance (lib/staff-attendance-report.ts).
   const profileMap = new Map(profilesData.map((p: any) => [p.id, p.full_name]));
-  const staffJobCounts = new Map<string, { name: string; total: number; completed: number }>();
-  jobsData.forEach((j: any) => {
-    if (!j.assigned_to) return;
-    const name = profileMap.get(j.assigned_to) ?? "Unknown";
-    const entry = staffJobCounts.get(j.assigned_to) ?? { name, total: 0, completed: 0 };
-    entry.total += 1;
-    if (j.status === "completed") entry.completed += 1;
-    staffJobCounts.set(j.assigned_to, entry);
-  });
-  const jobsByStaff = Array.from(staffJobCounts.values()).sort((a, b) => b.total - a.total);
+  const jobsByStaff = summariseStaffAttendance({
+    bookings: bookingsData,
+    jobStatus: new Map(jobsData.map((j: any) => [j.id, j.status])),
+    entries: [],
+    sites: new Map(),
+    staffNames: profileMap as Map<string, string>,
+    fromKey: shiftDateKey(dateKeyInBusinessTZ(new Date()), -30),
+    todayKey: dateKeyInBusinessTZ(new Date()),
+    now: new Date(),
+  })
+    .filter((r) => r.jobsBooked > 0)
+    .map((r) => ({ name: r.name, total: r.jobsBooked, completed: r.jobsCompleted }));
 
   // ---- Top customers by spend ----
   const customerSpend = new Map<string, { name: string; total: number }>();
