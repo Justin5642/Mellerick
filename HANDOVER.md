@@ -1251,6 +1251,21 @@ list. No stream change; nothing written.
   clipboard text above) and the print page, toasts at the bottom on desktop
   and 390 px. Phone not checked on a device.
 
+**Phone office Schedule tab: names no longer spill over the row above; free hours in every box (2 Dec 2026; no migration; phone only, next build).**
+Justin: "the names of the technicians overlapping the technician above, and I'm
+unable to see the amount of hours free in each box." In Day view a name cell
+held the name (2 lines), "8 h · 7.5 h clocked" (wrapping) and the "N h free"
+pill, but the row was only as tall as its bookings (one lane = 64 px), so the
+centred content overflowed up into the row above and the next row painted over
+the pill. Now (`mobile/components/schedule/ScheduleGrid.tsx`): the name cell's
+content is measured (`onLayout`) and a row is never shorter than its name cell
+needs (`nameNeed`, per view and technician; hit-testing and drags use the same
+heights); the cell clips (`overflow: hidden`); the pill sits on its own line.
+Every working day from today on now shows a pill — "N h free" (green, tap → the
+to-do jobs that fit) or "Full" (grey, not tappable) — instead of hiding a fully
+booked day; weekends, past days and leave days still show none. Week view's
+strip under each row is 24 px and the pill text 11 px. Not checked on a device.
+
 **Clock-out backstop: 7 am admin email, Monday email line, morning push (29 Nov 2026; no migration).**
 Justin: every technician signs out at the end of each working day. The phone
 already asks at 17:00 and 19:00 ("Still clocked on", see "Clock prompts for
@@ -3427,6 +3442,129 @@ Luxton jobs."
     to applied, add the ledger row (`('0128','job_templates')`), regenerate types.
     The web may deploy before or after. No PowerSync redeploy.
 
+**Staff licences (2 Dec 2026; migration `0129` DRAFT — not applied; no PowerSync change; web only).**
+The operations manager: staff load their own licences and tickets; admins see
+everyone's and are warned before anything expires.
+- **My Licences** (`app/dashboard/my-licences`, sidebar for EVERY role —
+  technician, office, admin; built for a phone browser): the person's own
+  licences, expired first, then expiring soonest, with a chip — green current,
+  orange within 60 days, red expired, grey "No expiry". **Add licence**
+  (`components/licences/licence-form-dialog.tsx`, a `KeyboardSafeDialogContent`):
+  pick a type from the fixed list (plumbing licence / registration with class
+  chips — Sanitary, Drainage, Water supply, Roofing, Gas fitting, Type A,
+  Backflow, TMV, Mechanical, Fire, Irrigation — plus free-text extras; White
+  Card (no expiry); first aid; CPR; working at heights; confined space; traffic
+  control; excavator / plant ticket, HRWL, driver's and heavy vehicle licences
+  with a free-text class; Other, name required), take / choose a photo
+  (`capture="environment"`, shrunk by `lib/image-resize.ts`), then number and
+  expiry (optional for every type). The photo is read by Claude
+  (`POST /api/licences/read`, `lib/licence-read.ts` — the service-invoice
+  reader's model and setup, structured output, rate limited `licence-read`
+  20 / 10 min, JPEG/PNG/WebP sniffed, ≤ 5 MB) to PREFILL number, expiry and
+  classes — only empty boxes; what was typed always stays (`applyLicenceRead`)
+  — and shows "Name on the card: …" to check. Nothing is saved until **Save**.
+  **Driver's and heavy vehicle licences have no photo step**; the route and the
+  database refuse one. **Renew** = the form with a new photo and expiry; the old
+  photo file is removed once the new one is saved. Edit, Delete (the photo
+  goes too), Photo (1-hour signed URL).
+- **Admin → Licences** (`app/dashboard/licences`, sidebar for admins only —
+  `NavItem.admin` in `lib/nav-items.ts`; office and technicians typing the
+  address get "This page is for admins"): every ACTIVE person's licences in the
+  same order, counts (expired / expiring / not checked), filter by person and
+  type, "No licences entered" list, **Mark checked / Unmark**, and add / edit /
+  renew / delete for anyone (`components/licences/admin-licences.tsx`).
+- **Routes** (fixed sentences; guard first; every read and write as the
+  CALLER via `callerClient` — RLS decides whose rows): `GET /api/licences`
+  (own; `?all=1` admin only → 403 otherwise), `POST /api/licences` (own; an
+  admin may pass `staffId`; client id → a retry answers the same row),
+  `PATCH/DELETE /api/licences/[id]` (changing to a no-photo type drops the
+  photo), `GET/POST /api/licences/[id]/photo` (multipart; uploaded as the
+  caller to `<staff_id>/<licence_id>/<ts>.jpg`, then `photo_path`, then the old
+  file removed; the new file is removed again if the row write fails),
+  `POST /api/licences/[id]/verify` (`requireAdmin`). Rules `lib/staff-licences.ts`,
+  helpers `lib/staff-licences-api.ts`. Uploads go multipart, not base64; Vercel
+  caps a request at 4.5 MB, so the 5 MB limit is 4.5 MB in practice — the
+  browser shrinks photos first (a 1600 px JPEG is a few hundred KB).
+- **Migration `0129_staff_licences.sql` (DRAFT):** `staff_licences` (staff_id →
+  profiles cascade, type check-listed, custom_name, classes text[], number,
+  expiry date, photo_path, verified_by/at, `reminder_days_sent` /
+  `reminder_expiry`, created_by/at, updated_at; length checks; "Other" needs a
+  name; no photo on driver's / heavy vehicle). **RLS:** "Staff manage their own
+  licences" FOR ALL `staff_id = auth.uid()` AND `licence_caller_ok()` (SECURITY
+  DEFINER: active and not limited-access, 0110) + "Admins manage every licence"
+  FOR ALL `is_admin(auth.uid())` (0073 — admin only, NOT office). Trigger
+  `staff_licences_guard`: a non-admin insert is forced to their own staff_id and
+  can't set the checked mark; their change to number / expiry / photo / type
+  clears it; an admin's mark is stamped with the admin and now(); staff_id never
+  moves; the reminder columns are the service role's alone and reset when the
+  expiry changes; a photo path must start with `<staff_id>/`. Private bucket
+  **`staff-licences`** (10 MB, JPEG/PNG/WebP) with two policies of its own (own
+  folder for an active non-limited user; admins all); every other storage
+  policy asserted unchanged (0117's snapshot pattern). **Leavers:** nothing
+  recorded WHEN a profile was deactivated (0073 only flips `is_active`), so
+  `staff_departures` (staff_id, left_at; admin read, service-role write) is
+  stamped by trigger `profiles_stamp_departure` when `is_active` goes false and
+  cleared on reactivation; profiles already inactive are stamped with the day
+  0129 runs (kept 12 months from then). An inactive user is refused by
+  `licence_caller_ok()` as well as by sign-in (0073's ban). Policies dropped by
+  enumeration, grants explicit (anon revoked), in no publication / stream
+  (`sync-streams.yaml` untouched), end state asserted, no temp tables, ends
+  `select '0129 applied'`. No money. `lib/database.types.ts` has both tables by hand.
+- **Reminders** (`GET /api/licences/reminders`, `requireCronSecret` then the
+  service role; `vercel.json` `10 21 * * *` UTC ≈ 8 am Melbourne): for each
+  ACTIVE holder's licence, the nearest of 60 / 30 / 7 days it is inside, once
+  per expiry (`reminderDue` — a missed threshold isn't sent late, only the
+  nearest; nothing once expired) → push via `lib/push.ts` ("Your White Card
+  expires in 30 days", data `{type: "licence_expiry", licenceId}`) AND an email
+  to their `profiles.email` (Resend, `EMAIL_FROM` + `getReplyTo()`); recorded
+  once either reached them, else tried again tomorrow. **Mondays** (Melbourne):
+  one email to the active admins (read from profiles — no addresses in source)
+  listing licences expired or expiring in 60 days and those not checked, linking
+  to `/dashboard/licences`; nothing to report → no email. **Leavers** 12 months
+  after `left_at` (and still inactive): files listed by folder and removed, then
+  the rows. Each part on its own — a failure never stops the rest; `reportError`
+  tags only; answers are counts.
+- **Before 0129 is applied nothing breaks:** the pages say "Licences aren't
+  switched on yet" (42P01/PGRST205), writes answer 409, the cron answers
+  `{skipped: true}`.
+- **Checked** on a scratch Postgres 16 (`/var/tmp/pg129`: chain 0000–0128 + CI
+  seed): 0129 applies twice cleanly; `supabase/tests/0129_staff_licences_test.sql`
+  passes (39 scenarios: anon nothing, not published, bucket private; a
+  technician reads / changes / deletes nobody else's licence or photo, can't
+  upload into another folder, can't mark checked or set reminders, insert filed
+  as their own; no photo on a driver's licence, no photo outside the owner's
+  folder, unnamed Other and unknown types refused; admin reads all, marks checked
+  as themselves, adds for someone; classes edit keeps the mark, a new expiry
+  clears it and the reminder; office reads only their own and can't mark; a
+  deactivated user is stamped a departure and refused, a reactivation clears it;
+  a limited account reads nothing) and fails naming 7 scenarios with the own-rows
+  policy loosened to `using (true)`, 3 with the storage own-folder policy loosened
+  to the whole bucket, and raises (a red error) with the guard trigger disabled.
+  Supabase refuses direct SQL DELETEs on `storage.objects` (`storage.protect_delete`),
+  so the test probes the photo policy with an UPDATE of the same rows (same USING
+  clause) — re-checked with that guard installed: passes, and fails naming 4
+  scenarios with the own-folder policy loosened.
+  Money sweep intact. Tests: `tests/unit/staff-licences.test.ts` (rules, the type
+  list pinned to 0129's check, reminders, summary, purge timing, reader clean /
+  prefill), `tests/unit/staff-licences-routes.test.ts` (caller-only reads,
+  technician can't reach another's licence or photo, office/technician refused
+  the everyone list, driver's licence photo refused, verify admin only, no
+  service role), `tests/unit/licence-reminders.test.ts` (cron). **Not checked in
+  a browser or against live Storage / Anthropic / Expo / Resend.**
+- **Not done:** no Field (phone app) screen — the website works in the phone's
+  browser; a push tap just opens the app (no `licence_expiry` tap handler);
+  no reminder after expiry (the Monday summary covers it); HEIC photos the
+  browser can't shrink are refused by the byte check (iPhone camera capture in
+  Safari hands over JPEG); the old photo goes only after a successful renew, so
+  an abandoned upload can leave one stray file in the person's folder (removed
+  with the rest 12 months after they leave).
+- **Apply order:** paste `supabase/migrations/0129_staff_licences.sql` → paste
+  `supabase/tests/0129_staff_licences_test.sql` (needs an active technician and
+  an active admin; office checks skip without an office user), trust only
+  `0129 PASSED` → change 0129's STATUS line to applied, add the ledger row
+  (`('0129','staff_licences')`), regenerate types → deploy the web. No
+  PowerSync redeploy.
+
 **Time against variations (25 Nov 2026; migration `0120` applied 2026-11-27, gate test passed; PowerSync streams redeployed 2026-11-27).**
 Justin: a stage's allowed hours (sewer and stormwater, 16 h) blow out when the
 crew hit rock. That extra time must go against a VARIATION, so the variation
@@ -4775,6 +4913,7 @@ a shippable release.
 | **Clock-out backstop: check admin emails** | Justin | Nothing to switch on. The 7 am email goes to every active admin's `profiles.email`, so make sure those are right (and `EMAIL_FROM` is Resend-verified, as for supplier POs). The push's tap-through to the Time tab reaches phones with the next build. |
 | **Invoice log and contact** | — | `0127` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Job templates** | Justin | `0128` applied 2026-12-02 and recorded in the ledger. Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
+| **Staff licences: apply 0129** | Justin | Paste `supabase/migrations/0129_staff_licences.sql` → paste `supabase/tests/0129_staff_licences_test.sql` → trust only `0129 PASSED` → ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0129','staff_licences') on conflict do nothing;` → change 0129's STATUS line to applied → log in as a technician and confirm My Licences shows only your own and Licences says it is for admins (and, ideally, that another technician's licence doesn't appear). Check the admins' `profiles.email` (the Monday summary goes there). No PowerSync redeploy. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |
 
 ### QA fixture — do not delete

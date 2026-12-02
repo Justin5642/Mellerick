@@ -6,6 +6,8 @@
 // lucide icon set into the Edge bundle (109 kB) to read a list of strings.
 //
 // `tech: true` means a technician may open it. Everything else is office/admin.
+// `admin: true` is shown to admins only (office gets a "for admins" page if
+// they type the address — the route and RLS refuse them anyway).
 //
 // THIS IS NOT THE MONEY BOUNDARY AND MUST NEVER BECOME IT. RLS is, and stays:
 // migrations 0027/0028/0034/0035/0038/0042/0045 already refuse a technician
@@ -16,7 +18,7 @@
 // customer book, and every job and schedule (baseline:131). Tightening those
 // policies is the durable fix; this stops the app inviting people in meanwhile.
 
-export type NavItem = { href: string; label: string; tech?: boolean };
+export type NavItem = { href: string; label: string; tech?: boolean; admin?: boolean };
 
 export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard" },
@@ -32,7 +34,9 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard/inventory", label: "Inventory" },
   { href: "/dashboard/fleet", label: "Fleet" },
   { href: "/dashboard/backflow", label: "Backflow Testing", tech: true },
+  { href: "/dashboard/my-licences", label: "My Licences", tech: true },
   { href: "/dashboard/staff", label: "Staff" },
+  { href: "/dashboard/licences", label: "Licences", admin: true },
   { href: "/dashboard/reports", label: "Reports" },
   { href: "/dashboard/settings", label: "Settings" },
 ];
@@ -40,7 +44,8 @@ export const NAV_ITEMS: NavItem[] = [
 /** The routes one role may see. One definition, so the sidebar and the
  *  middleware redirect cannot drift into disagreeing. */
 export function navItemsFor(role: string | undefined): NavItem[] {
-  return role === "technician" ? NAV_ITEMS.filter((i) => i.tech) : NAV_ITEMS;
+  if (role === "technician") return NAV_ITEMS.filter((i) => i.tech);
+  return role === "admin" ? NAV_ITEMS : NAV_ITEMS.filter((i) => !i.admin);
 }
 
 /** Pages under a technician section that are still office-only. Creating a
