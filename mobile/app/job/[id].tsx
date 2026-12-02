@@ -272,8 +272,8 @@ export default function JobDetailScreen() {
       listMyOpenWorkEntries(userId)
         .then((rows) => live && setClockedOnHere(rows.some((r) => r.jobId === id)))
         .catch(() => {});
-    read();
-    const off = layer?.outbox.onChange(read);
+    void read();
+    const off = layer?.outbox.onChange(() => void read());
     return () => {
       live = false;
       off?.();
