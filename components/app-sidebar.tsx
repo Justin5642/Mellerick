@@ -28,7 +28,9 @@ import {
   ShoppingCart,
   IdCard,
   BadgeCheck,
+  Search,
 } from "lucide-react";
+import { OPEN_PALETTE_EVENT } from "@/components/command-palette";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useState } from "react";
@@ -210,6 +212,25 @@ export function AppSidebar({ userEmail, userName, userRole }: AppSidebarProps) {
 
         {/* Nav */}
         <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
+          {/* Opens the Ctrl+K command palette (components/command-palette.tsx). */}
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              window.dispatchEvent(new Event(OPEN_PALETTE_EVENT));
+            }}
+            aria-label="Search (Ctrl+K)"
+            title="Search (Ctrl+K)"
+            className="flex w-full items-center gap-3 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+          >
+            <Search className="w-4 h-4 flex-shrink-0" />
+            {!collapsed && (
+              <>
+                <span className="flex-1 text-left">Search…</span>
+                <kbd className="hidden md:inline rounded border border-slate-600 px-1.5 text-[11px] text-slate-500">Ctrl K</kbd>
+              </>
+            )}
+          </button>
           {navSectionsFor(userRole).map((section) => (
             <div key={section.group ?? "all"} className="space-y-1">
               {section.label && (collapsed ? (
