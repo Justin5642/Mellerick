@@ -427,9 +427,8 @@ export default function NewJobPage() {
                     <SelectItem value="pending">Pending</SelectItem>
                     <SelectItem value="scheduled">Scheduled</SelectItem>
                     <SelectItem value="in_progress">In Progress</SelectItem>
-                    <SelectItem value="completed">Completed</SelectItem>
+                    {/* A new job can't start Completed or Cancelled (UX audit, Dec 2026). */}
                     <SelectItem value="on_hold">On Hold</SelectItem>
-                    <SelectItem value="cancelled">Cancelled</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
