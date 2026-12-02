@@ -129,14 +129,17 @@ export function TodayActions({
   clockedOn,
   onAction,
   canFinish,
+  photoNote = null,
 }: {
   clockedOn: boolean;
   onAction: (a: TodayAction) => void;
   canFinish: boolean;
+  /** "2 waiting to upload" under the Photo button, or null. */
+  photoNote?: string | null;
 }) {
-  const items: { key: TodayAction; label: string; icon: keyof typeof Ionicons.glyphMap; tone?: "red" }[] = [
+  const items: { key: TodayAction; label: string; icon: keyof typeof Ionicons.glyphMap; tone?: "red"; note?: string | null }[] = [
     clockedOn ? { key: "clock", label: "Clock off", icon: "stop-circle-outline", tone: "red" } : { key: "clock", label: "Clock on", icon: "play-circle-outline" },
-    { key: "photo", label: "Photo", icon: "camera-outline" },
+    { key: "photo", label: "Photo", icon: "camera-outline", note: photoNote },
     { key: "note", label: "Note", icon: "create-outline" },
     ...(canFinish ? [{ key: "finish" as const, label: "Finish", icon: "checkmark-done-outline" as const }] : []),
   ];
@@ -148,12 +151,17 @@ export function TodayActions({
           onPress={() => onAction(it.key)}
           style={[styles.big, it.tone === "red" && styles.bigRed]}
           accessibilityRole="button"
-          accessibilityLabel={it.label}
+          accessibilityLabel={it.note ? `${it.label}, ${it.note}` : it.label}
         >
           <Ionicons name={it.icon} size={28} color={it.tone === "red" ? colors.red600 : colors.blue600} />
           <Text style={[styles.bigText, it.tone === "red" && styles.bigTextRed]} maxFontSizeMultiplier={1.3}>
             {it.label}
           </Text>
+          {it.note ? (
+            <Text style={styles.bigNote} maxFontSizeMultiplier={1.3} numberOfLines={1}>
+              {it.note}
+            </Text>
+          ) : null}
         </Pressable>
       ))}
     </View>
@@ -203,5 +211,6 @@ const styles = StyleSheet.create({
   },
   bigRed: { borderColor: colors.red100, backgroundColor: colors.red100 },
   bigText: { fontSize: 17, fontWeight: "800", color: colors.blue600 },
+  bigNote: { fontSize: 13, fontWeight: "700", color: colors.yellow700 },
   bigTextRed: { color: colors.red600 },
 });

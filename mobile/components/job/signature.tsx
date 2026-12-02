@@ -24,6 +24,17 @@ import {
 } from "../../lib/stageCompletion";
 import { userMessage } from "../../lib/userMessage";
 import { toast } from "../Toast";
+import { customerSignoffProblems, stageProblem, SIGNATURE_MISSING, type SignoffProblems } from "../../lib/signoffProblems";
+
+/** A missing-field message under its field (red, read out by screen readers). */
+function FieldProblem({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <Text style={styles.problem} accessibilityRole="alert" accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.4}>
+      {text}
+    </Text>
+  );
+}
 
 // Most jobs finish with nobody home (Justin, 2 Nov 2026: "9 times out of 10,
 // the customer is not there"), so the technician signing off themselves is the
@@ -82,6 +93,9 @@ export function JobSignatureTab({
   const [stagesError, setStagesError] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [stagesOnly, setStagesOnly] = useState<OkPlan | null>(null);
+  // What's missing, shown under its own field instead of a pop-up (UX audit, Dec 2026).
+  const [problems, setProblems] = useState<SignoffProblems>({});
+  const clearProblem = (k: keyof SignoffProblems) => setProblems((p) => (p[k] ? { ...p, [k]: undefined } : p));
 
   useEffect(() => {
     let live = true;
@@ -111,6 +125,7 @@ export function JobSignatureTab({
   const plan = useMemo(() => planStageCompletion(stages, picked), [stages, picked]);
 
   function toggle(id: string) {
+    clearProblem("stage");
     setPicked((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -119,17 +134,15 @@ export function JobSignatureTab({
     });
   }
 
-  /** The plan to save, or null after saying what's missing. */
+  /** The plan to save, or null after saying (inline, under the stages) what's missing. */
   function checkedPlan(): OkPlan | null {
-    if (stagesLoading) {
-      Alert.alert("One moment", "Still checking the job's stages.");
+    const problem = stageProblem(stagesLoading, plan);
+    if (problem) {
+      setProblems((p) => ({ ...p, stage: problem }));
       return null;
     }
-    if (!plan.ok) {
-      Alert.alert("Pick a stage", plan.problem);
-      return null;
-    }
-    return plan;
+    clearProblem("stage");
+    return plan.ok ? plan : null;
   }
 
   function finished(p: OkPlan, result: { clockedOut: boolean }) {
@@ -206,11 +219,12 @@ export function JobSignatureTab({
   }
 
   function handleSavePress() {
-    if (!signerName.trim()) {
-      Alert.alert("Customer name required", "Please enter the customer's name before saving.");
+    const missing = customerSignoffProblems(signerName);
+    const p = checkedPlan();
+    if (missing.name) {
+      setProblems((prev) => ({ ...prev, ...missing }));
       return;
     }
-    const p = checkedPlan();
     if (!p) return;
     if (perStage) {
       const c = stageCompletionConfirm(p);
@@ -279,7 +293,7 @@ export function JobSignatureTab({
               </View>
             </View>
           ))}
-          <Text style={styles.hint}>
+          <Text style={styles.hint} maxFontSizeMultiplier={1.4}>
             {!plan.ok
               ? plan.problem
               : plan.closesJob
@@ -288,6 +302,7 @@ export function JobSignatureTab({
           </Text>
         </>
       )}
+      <FieldProblem text={problems.stage} />
     </>
   );
 
@@ -351,28 +366,45 @@ export function JobSignatureTab({
 
           {mode === "technician" ? (
             <>
-              <Text style={styles.hint}>No customer name or signature needed. The office sees you signed it off.</Text>
+              <Text style={styles.hint} maxFontSizeMultiplier={1.4}>No customer name or signature needed. The office sees you signed it off.</Text>
               {stagesPanel}
-              <TouchableOpacity accessibilityRole="button" style={styles.saveButton} onPress={confirmTechnicianSignoff} disabled={saving || stagesLoading}>
-                <Text style={styles.saveButtonText}>{saving ? "Saving..." : completeLabel}</Text>
+              {/* Never greyed out while the stages load: a tap then says why it's waiting, under the stages. */}
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={completeLabel}
+                accessibilityState={{ busy: saving }}
+                style={styles.saveButton}
+                onPress={confirmTechnicianSignoff}
+                disabled={saving}
+              >
+                <Text style={styles.saveButtonText} maxFontSizeMultiplier={1.3}>{saving ? "Saving..." : completeLabel}</Text>
               </TouchableOpacity>
             </>
           ) : (
             <>
-              <Text style={styles.label}>Customer Name</Text>
+              <Text style={styles.label} maxFontSizeMultiplier={1.4}>Customer Name</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, problems.name && styles.inputProblem]}
                 value={signerName}
-                onChangeText={setSignerName}
+                onChangeText={(v) => {
+                  setSignerName(v);
+                  clearProblem("name");
+                }}
                 placeholder="e.g. John Smith"
+                accessibilityLabel="Customer name"
+                maxFontSizeMultiplier={1.4}
               />
+              <FieldProblem text={problems.name} />
 
-              <Text style={styles.label}>Signature</Text>
-              <View style={styles.canvasWrap}>
+              <Text style={styles.label} maxFontSizeMultiplier={1.4}>Signature</Text>
+              <View style={[styles.canvasWrap, problems.signature && styles.inputProblem]}>
                 <Signature
                   ref={ref}
-                  onOK={handleOK}
-                  onEmpty={() => Alert.alert("Signature required", "Please sign before saving.")}
+                  onOK={(sig) => {
+                    clearProblem("signature");
+                    void handleOK(sig);
+                  }}
+                  onEmpty={() => setProblems((p) => ({ ...p, signature: SIGNATURE_MISSING }))}
                   descriptionText=""
                   clearText="Clear"
                   confirmText="Confirm"
@@ -380,11 +412,32 @@ export function JobSignatureTab({
                   autoClear={false}
                 />
               </View>
-              <Text style={styles.hint}>Sign above, then tap Confirm to complete the job.</Text>
+              <FieldProblem text={problems.signature} />
+              <Text style={styles.hint} maxFontSizeMultiplier={1.4}>Sign above, then tap Confirm to complete the job.</Text>
               {stagesPanel}
 
-              <TouchableOpacity accessibilityRole="button" style={styles.saveButton} onPress={handleSavePress} disabled={saving || stagesLoading}>
-                <Text style={styles.saveButtonText}>{saving ? "Saving..." : `Save & ${completeLabel}`}</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Save and ${completeLabel}`}
+                accessibilityState={{ busy: saving }}
+                style={styles.saveButton}
+                onPress={handleSavePress}
+                disabled={saving}
+              >
+                <Text style={styles.saveButtonText} maxFontSizeMultiplier={1.3}>{saving ? "Saving..." : `Save & ${completeLabel}`}</Text>
+              </TouchableOpacity>
+              {/* The customer isn't there after all: one tap (then the one confirm). */}
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Customer not on site — complete as technician"
+                style={styles.notHereButton}
+                onPress={() => {
+                  setMode("technician");
+                  confirmTechnicianSignoff();
+                }}
+                disabled={saving}
+              >
+                <Text style={styles.notHereText} maxFontSizeMultiplier={1.3}>Customer not on site — complete as me</Text>
               </TouchableOpacity>
             </>
           )}
@@ -424,6 +477,10 @@ const styles = StyleSheet.create({
   hint: { fontSize: 11, color: colors.slate400, marginTop: 6 },
   saveButton: { backgroundColor: colors.blue600, borderRadius: 12, minHeight: MAIN_ACTION_HEIGHT, justifyContent: "center", alignItems: "center", marginTop: 20 },
   saveButtonText: { color: "#fff", fontWeight: "700", fontSize: 17 },
+  problem: { color: colors.red600, fontSize: 14, fontWeight: "600", marginTop: 6 },
+  inputProblem: { borderColor: colors.red600, borderWidth: 2 },
+  notHereButton: { minHeight: MIN_TOUCH, marginTop: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", backgroundColor: colors.card },
+  notHereText: { color: colors.slate700, fontWeight: "700", fontSize: 15 },
   modeRow: { flexDirection: "row", gap: 8 },
   modeBtn: { flex: 1, paddingVertical: 12, paddingHorizontal: 6, borderRadius: 10, alignItems: "center", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, minHeight: MIN_TOUCH, justifyContent: "center" },
   modeBtnActive: { backgroundColor: colors.blue600, borderColor: colors.blue600 },

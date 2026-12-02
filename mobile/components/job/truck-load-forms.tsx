@@ -19,6 +19,7 @@ import {
   addTruckLoad,
   attachDocketPhoto,
   loadInputFromDraft,
+  loadTruckLoads,
   loadSummary,
   signTruckLoads,
   updateTruckLoad,
@@ -28,14 +29,21 @@ import {
   type TruckLoadsState,
   type TruckLoadsWriteResult,
 } from "../../lib/truckLoads";
-import { userMessage } from "../../lib/userMessage";
+import { userMessage, QUEUED_MESSAGE } from "../../lib/userMessage";
 import { toast } from "../Toast";
+import { useQueuedTruckLoads } from "../../lib/data/hooks/useQueuedTruckLoads";
+import { M3_PRESETS, presetActive } from "../../lib/truckLoadPresets";
 
 // The truck-load form and the builder's sign-off, shared by the job's Day
 // Works → Truck loads section (./truck-loads.tsx) and the driver's run sheet
 // (components/run/todays-run-screen.tsx) — one form, so the two can never ask
 // for different things. Both write through the existing
 // /api/jobs/[id]/cartage-loads routes (lib/truckLoads.ts). No money here.
+//
+// A NEW load goes through the outbox (UX audit, Dec 2026 — like Time and
+// Photos): saved on the phone at once and sent when there is signal
+// (lib/data/repositories/truckLoads.ts). Edits, the docket photo and the
+// builder's sign-off still need signal.
 
 /** What the form needs to know about the job and the fleet: names only. */
 export interface TruckLoadFormContext {
@@ -65,8 +73,8 @@ export async function takePhoto(): Promise<string | null> {
 
 function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
-    <TouchableOpacity style={[styles.chip, active && styles.chipActive]} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: active }}>
-      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
+    <TouchableOpacity style={[styles.chip, active && styles.chipActive]} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active }}>
+      <Text style={[styles.chipText, active && styles.chipTextActive]} maxFontSizeMultiplier={1.3}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -74,7 +82,7 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
 function Field({ label, value, onChange, numeric, placeholder }: { label: string; value: string; onChange: (v: string) => void; numeric?: boolean; placeholder?: string }) {
   return (
     <View style={{ flex: 1, gap: 4 }}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.label} maxFontSizeMultiplier={1.4}>{label}</Text>
       <TextInput
         style={styles.input}
         value={value}
@@ -104,6 +112,7 @@ export function TruckLoadSheet({ jobId, draft, setDraft, form, onSaved, onClose 
   const [showDate, setShowDate] = useState(false);
   const [pickQuarry, setPickQuarry] = useState(false);
   const [saving, setSaving] = useState(false);
+  const queue = useQueuedTruckLoads();
   // A new load's id, made before the first Save and kept across retries, so a
   // retry after a dropped answer can't log the trip twice.
   const newLoadId = useRef(cryptoIdGen.newId());
@@ -133,6 +142,38 @@ export function TruckLoadSheet({ jobId, draft, setDraft, form, onSaved, onClose 
     setSaving(true);
     const loadId = draft.id ?? newLoadId.current;
     try {
+      if (!draft.id && queue.ready) {
+        // A new load: saved on the phone, sent when there is signal.
+        const truckName = form.trucks.find((t) => t.id === built.input.equipment_id)?.name ?? null;
+        const { synced } = await queue.add(jobId, { ...built.input, id: loadId }, truckName);
+        newLoadId.current = cryptoIdGen.newId();
+        const docket = draft.photoUri;
+        onClose();
+        let onServer = false;
+        if (synced) {
+          try {
+            const fresh = await loadTruckLoads(jobId);
+            onSaved(fresh);
+            onServer = fresh.ready && fresh.loads.some((l) => l.id === loadId);
+          } catch {
+            // The queued row stays on screen; a refresh picks it up.
+          }
+        }
+        if (onServer) toast.success("Load saved.");
+        else toast.info(`Load saved. ${QUEUED_MESSAGE}`);
+        if (docket) {
+          if (!onServer) {
+            toast.info('The docket photo needs signal — use "Add docket photo" on the load once it has sent.');
+            return;
+          }
+          try {
+            onSaved(await uploadDocketPhoto(jobId, loadId, docket));
+          } catch (e) {
+            toast.error(`Load saved, docket photo not: ${userMessage(e, "Try again.")} Use "Add docket photo" on the load.`);
+          }
+        }
+        return;
+      }
       const res = draft.id ? await updateTruckLoad(jobId, draft.id, built.input) : await addTruckLoad(jobId, { ...built.input, id: loadId });
       if (!draft.id) newLoadId.current = cryptoIdGen.newId();
       onSaved(res);
@@ -212,6 +253,16 @@ export function TruckLoadSheet({ jobId, draft, setDraft, form, onSaved, onClose 
             ))}
           </View>
         </View>
+        {draft.unit === "m3" && (
+          <View style={{ gap: 6 }}>
+            <Text style={styles.label} maxFontSizeMultiplier={1.4}>Quick pick (m³)</Text>
+            <View style={styles.chipRow}>
+              {M3_PRESETS.map((v) => (
+                <Chip key={v} label={`${v} m³`} active={presetActive(draft.quantity, v)} onPress={() => set({ quantity: String(v) })} />
+              ))}
+            </View>
+          </View>
+        )}
         <View style={styles.actions}>
           <Field label={`How much (${UNIT_LABEL[draft.unit].toLowerCase()})`} value={draft.quantity} onChange={(v) => set({ quantity: v })} numeric placeholder="off the docket" />
           <Field label="Km travelled" value={draft.km} onChange={(v) => set({ km: v })} numeric placeholder="e.g. 35" />

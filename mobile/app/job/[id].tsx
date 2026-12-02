@@ -51,6 +51,7 @@ import { useDataLayer } from "../../lib/data/DataProvider";
 import { TechNavBar, TechNavMenu, TodayActions, EXTRAS_KEYS, type TodayAction } from "../../components/job/tech-job-nav";
 import { ClockedOnBanner } from "../../components/ClockedOnBanner";
 import { listMyOpenWorkEntries } from "../../lib/data/reads/clock";
+import { waitingBadge, waitingPhotoCount } from "../../lib/data/uploadProgress";
 
 const TABS = [
   { key: "overview", label: "Overview" },
@@ -280,6 +281,24 @@ export default function JobDetailScreen() {
     };
   }, [userId, id, layer, tab]);
 
+  // Photos of this job still waiting in the outbox — "Photos (2 waiting)".
+  const [photosWaiting, setPhotosWaiting] = useState(0);
+  useEffect(() => {
+    if (!layer) return;
+    let live = true;
+    const read = () =>
+      layer.outbox
+        .snapshot()
+        .then((ops) => live && setPhotosWaiting(waitingPhotoCount(ops, id)))
+        .catch(() => {});
+    void read();
+    const off = layer.outbox.onChange(() => void read());
+    return () => {
+      live = false;
+      off();
+    };
+  }, [layer, id]);
+
   // Office/admin quick-edit of a job's own fields (offline-durable, preserve-on-
   // update). Applies the change optimistically; completion is still owned by the
   // sign-off flow — this is for dispatch/triage edits, not customer/site
@@ -440,9 +459,10 @@ export default function JobDetailScreen() {
   // On the job: office, the lead (jobs.assigned_to — known offline too) or the crew.
   const onJob =
     isOfficeOrAdmin || (!!userId && (job.assigned_to === userId || assignedStaff.some((a) => a.id === userId)));
-  const visibleTabs = (viewOnly ? TABS.filter((t) => VIEW_ONLY_TABS.has(t.key)) : TABS).filter(
-    (t) => (t.key !== "dayworks" || onJob) && (t.key !== "mistakes" || onJob) && (t.key !== "pos" || isOfficeOrAdmin)
-  );
+  const visibleTabs = (viewOnly ? TABS.filter((t) => VIEW_ONLY_TABS.has(t.key)) : TABS)
+    .filter((t) => (t.key !== "dayworks" || onJob) && (t.key !== "mistakes" || onJob) && (t.key !== "pos" || isOfficeOrAdmin))
+    // "Photos (2 waiting)" while photos are still in this phone's outbox.
+    .map((t): { key: TabKey; label: string } => (t.key === "photos" && photosWaiting > 0 ? { key: t.key, label: `Photos (${photosWaiting} waiting)` } : t));
   const activeTab: TabKey = visibleTabs.some((t) => t.key === tab) ? tab : "overview";
 
   const sc = statusColors[job.status] ?? statusColors.pending;
@@ -459,7 +479,7 @@ export default function JobDetailScreen() {
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
       <ClockedOnBanner />
       <View style={styles.header}>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={1.3}>
           #{job.job_number} — {job.title}
         </Text>
         {isOfficeOrAdmin && (
@@ -469,26 +489,27 @@ export default function JobDetailScreen() {
           <TouchableOpacity
             style={[styles.scheduleBtn, isJobClosedForScheduling(job.status) && styles.scheduleBtnClosed]}
             onPress={() => setScheduleOpen(true)}
+            accessibilityRole="button"
             accessibilityLabel={isJobClosedForScheduling(job.status) ? `Schedule job — not available, the job is ${job.status}` : "Schedule job"}
           >
             <Ionicons name="calendar-outline" size={14} color="#fff" />
-            <Text style={styles.scheduleText}>Schedule</Text>
+            <Text style={styles.scheduleText} maxFontSizeMultiplier={1.3}>Schedule</Text>
           </TouchableOpacity>
         )}
         {isOfficeOrAdmin && (
-          <TouchableOpacity style={styles.billingBtn} onPress={() => router.push(`/job/${id}/billing`)} accessibilityLabel="Job billing">
+          <TouchableOpacity style={styles.billingBtn} onPress={() => router.push(`/job/${id}/billing`)} accessibilityRole="button" accessibilityLabel="Job billing">
             <Ionicons name="cash-outline" size={14} color={colors.blue600} />
-            <Text style={styles.billingText}>Billing</Text>
+            <Text style={styles.billingText} maxFontSizeMultiplier={1.3}>Billing</Text>
           </TouchableOpacity>
         )}
         {isOfficeOrAdmin ? (
-          <TouchableOpacity style={[styles.badge, styles.badgeEditable, { backgroundColor: sc.bg }]} onPress={openEdit} accessibilityLabel="Edit job">
-            <Text style={[styles.badgeText, { color: sc.text }]}>{job.status.replace("_", " ")}</Text>
+          <TouchableOpacity style={[styles.badge, styles.badgeEditable, { backgroundColor: sc.bg }]} onPress={openEdit} accessibilityRole="button" accessibilityLabel="Edit job">
+            <Text style={[styles.badgeText, { color: sc.text }]} maxFontSizeMultiplier={1.3}>{job.status.replace("_", " ")}</Text>
             <Ionicons name="chevron-down" size={11} color={sc.text} />
           </TouchableOpacity>
         ) : (
           <View style={[styles.badge, { backgroundColor: sc.bg }]}>
-            <Text style={[styles.badgeText, { color: sc.text }]}>{job.status.replace("_", " ")}</Text>
+            <Text style={[styles.badgeText, { color: sc.text }]} maxFontSizeMultiplier={1.3}>{job.status.replace("_", " ")}</Text>
           </View>
         )}
         {currentStage && (
@@ -497,7 +518,7 @@ export default function JobDetailScreen() {
           </View>
         )}
       </View>
-      <Text style={styles.subtitle}>
+      <Text style={styles.subtitle} maxFontSizeMultiplier={1.3}>
         {job.customers?.name}
         {job.sites ? ` · ${job.sites.name}, ${job.sites.suburb}` : ""}
       </Text>
@@ -514,7 +535,7 @@ export default function JobDetailScreen() {
               const clash = flagged.get(b.id);
               return (
                 <View key={b.id}>
-                  <Text style={[styles.scheduleSubtitle, mine && styles.myBooking]} numberOfLines={2}>
+                  <Text style={[styles.scheduleSubtitle, mine && styles.myBooking]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
                     {mine ? "You" : (b.staff_name ?? "Unassigned")} · {formatScheduleSummary(bookingWindow(b))}
                     {stage ? ` · ${stage}` : ""}
                   </Text>
@@ -591,7 +612,12 @@ export default function JobDetailScreen() {
           </View>
         )}
         {techMode && activeTab === "overview" && (
-          <TodayActions clockedOn={clockedOnHere} onAction={onTodayAction} canFinish={visibleTabs.some((t) => t.key === "signature")} />
+          <TodayActions
+            clockedOn={clockedOnHere}
+            onAction={onTodayAction}
+            canFinish={visibleTabs.some((t) => t.key === "signature")}
+            photoNote={waitingBadge(photosWaiting)}
+          />
         )}
         {/* Sent back by the office (0122): the crew and office, never view-only. */}
         {!viewOnly && <SentBackBanner job={job} />}

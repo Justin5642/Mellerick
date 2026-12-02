@@ -284,8 +284,8 @@ export default function ScheduleScreen() {
       setTodoJobs(await listTodoJobs());
       setTodoError(null);
     } catch (e) {
-      console.warn("[schedule] to-do list unavailable:", e);
-      setTodoError("Couldn't load the to-do list — it needs signal.");
+      console.warn("[schedule] unscheduled list unavailable:", e);
+      setTodoError("Couldn't load Unscheduled — it needs signal.");
     }
   }, [canTodo]);
 
@@ -998,7 +998,7 @@ export default function ScheduleScreen() {
         jobId: job.id,
         title: `#${job.job_number} — ${job.title}`,
         message: `Book ${target.staffId ? nameOf(target.staffId) : "it unassigned"} on ${shortDayLabel(target.dateKey)}, ${time}?${
-          job.status === "pending" ? " The job becomes Scheduled and comes off the to-do list." : " It comes off the to-do list."
+          job.status === "pending" ? " The job becomes Scheduled and comes off Unscheduled." : " It comes off Unscheduled."
         }${leaveText}${clashText}`,
         warned,
         job,
@@ -1054,7 +1054,7 @@ export default function ScheduleScreen() {
             }
             showNotice(
               synced
-                ? { tone: "ok", text: plan.kind === "list" ? `#${job.job_number} is back on the to-do list.` : `#${job.job_number}: booking removed.` }
+                ? { tone: "ok", text: plan.kind === "list" ? `#${job.job_number} is back on Unscheduled.` : `#${job.job_number}: booking removed.` }
                 : { tone: "wait", text: `Not on the server yet: #${job.job_number} off the schedule. It sends when you're back online.` }
             );
             if (synced) {
@@ -1091,8 +1091,8 @@ export default function ScheduleScreen() {
       ]);
       showNotice(
         synced
-          ? { tone: "ok", text: `#${job.job_number} added to the to-do list.` }
-          : { tone: "wait", text: `#${job.job_number} goes on the to-do list when you're back online.` }
+          ? { tone: "ok", text: `#${job.job_number} added to Unscheduled.` }
+          : { tone: "wait", text: `#${job.job_number} goes on Unscheduled when you're back online.` }
       );
       if (synced) void loadTodo();
     },
@@ -1102,7 +1102,7 @@ export default function ScheduleScreen() {
   /** The cross on a to-do row: off the list, nothing else changes. */
   const removeFromTodo = useCallback(
     (job: TodoJob) => {
-      Alert.alert(`Take #${job.job_number} off the to-do list?`, job.title, [
+      Alert.alert(`Take #${job.job_number} off Unscheduled?`, job.title, [
         { text: "Cancel", style: "cancel" },
         {
           text: "Take off",
@@ -1114,8 +1114,8 @@ export default function ScheduleScreen() {
               const { synced } = await schedule.unlistTodo(job.id);
               showNotice(
                 synced
-                  ? { tone: "ok", text: `#${job.job_number} taken off the to-do list.` }
-                  : { tone: "wait", text: `#${job.job_number} comes off the to-do list when you're back online.` }
+                  ? { tone: "ok", text: `#${job.job_number} taken off Unscheduled.` }
+                  : { tone: "wait", text: `#${job.job_number} comes off Unscheduled when you're back online.` }
               );
             } catch (e) {
               setTodoJobs((cur) => (cur && !cur.some((j) => j.id === job.id) ? [...cur, job] : cur));
@@ -1441,9 +1441,9 @@ export default function ScheduleScreen() {
             </View>
           ) : (
             <>
-              <TouchableOpacity style={styles.todoBtn} onPress={() => setTodoOpen(true)} accessibilityRole="button" accessibilityLabel="Open the to-do list">
+              <TouchableOpacity style={styles.todoBtn} onPress={() => setTodoOpen(true)} accessibilityRole="button" accessibilityLabel="Open Unscheduled jobs">
                 <Ionicons name="list" size={16} color="#4338ca" />
-                <Text style={styles.todoBtnText}>To-do ({todoJobs?.length ?? "…"})</Text>
+                <Text style={styles.todoBtnText}>Unscheduled ({todoJobs?.length ?? "…"})</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.todoBtn} onPress={() => setExistingOpen(true)} accessibilityRole="button" accessibilityLabel="Schedule an existing job">
                 <Ionicons name="calendar-outline" size={16} color="#4338ca" />
@@ -1618,7 +1618,7 @@ export default function ScheduleScreen() {
                 {canTodo && menuItem?.booking && bookings !== null ? (
                   <Action
                     icon="return-down-back-outline"
-                    label="Back to to-do list"
+                    label="Back to Unscheduled"
                     onPress={() => { const item = menuItem; setMenuItem(null); if (item) backToTodo(item); }}
                   />
                 ) : null}

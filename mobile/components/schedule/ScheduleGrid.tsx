@@ -742,7 +742,7 @@ function GapPill({
       style={[styles.gapPill, full && styles.gapPillFull]}
       accessibilityRole={full ? "text" : "button"}
       accessibilityLabel={full ? `${who} is fully booked on ${shortDayLabel(dateKey)}` : `${who} has ${formatHours(hours)} free on ${shortDayLabel(dateKey)}`}
-      accessibilityHint={full ? undefined : "Shows the to-do jobs that fit"}
+      accessibilityHint={full ? undefined : "Shows the unscheduled jobs that fit"}
     >
       <Text style={[styles.gapText, full && styles.gapTextFull]}>{full ? "Full" : `${formatHours(hours)} free`}</Text>
     </Pressable>
