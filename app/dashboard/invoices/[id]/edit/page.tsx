@@ -19,6 +19,7 @@ import { ProgressClaimFields, emptyClaimDraft, claimColumns, claimDraftFromInvoi
 import { PaymentTermsField } from "@/components/invoice/payment-terms-field";
 import { melbourneDay } from "@/lib/invoice-terms";
 import { CONTACT_NAME_MAX, invoiceContactColumns, isMissingInvoiceContactColumn, withoutContactColumns } from "@/lib/invoice-contact";
+import { userMessage } from "@/lib/user-message";
 
 // `source` rides along unchanged so lines built by "Apply hourly rate" stay
 // marked as hours lines when this screen re-saves them (0098). Without it a
@@ -170,7 +171,7 @@ export default function EditInvoicePage() {
     if (hoursAfter < hoursBefore) {
       const { error: unbillError } = await supabase.rpc("apply_invoice_hours", { p_invoice_id: id, p_lines: [] });
       if (unbillError) {
-        toast.error(`Line items saved, but the removed hours are still marked as billed on this invoice (${unbillError.message}). Open the invoice and re-apply the hourly rate.`);
+        toast.error(`Line items saved, but the removed hours are still marked as billed on this invoice (${userMessage(unbillError, "the server didn't say why")}). Open the invoice and re-apply the hourly rate.`);
         setLoading(false);
         return;
       }
@@ -200,7 +201,7 @@ export default function EditInvoicePage() {
     if (headerError) {
       // The lines are correct; only the header failed. Say which, because
       // "saved" here would leave totals that disagree with the lines below them.
-      toast.error(`Line items saved, but the invoice totals did not update: ${headerError.message}`);
+      toast.error(`Line items saved, but the invoice totals did not update: ${userMessage(headerError, "the server didn't say why")}`);
       setLoading(false);
       return;
     }
@@ -328,7 +329,7 @@ export default function EditInvoicePage() {
                   <Input type="number" step="0.01" value={item.unit_price} onChange={e => setItem(index, "unit_price", e.target.value)} placeholder="Price" className="text-sm" />
                 </div>
                 <div className="col-span-1 flex justify-end pt-2">
-                  <button type="button" onClick={() => removeItem(index)} className="text-slate-400 hover:text-red-500 transition-colors">
+                  <button aria-label="Remove this line" type="button" onClick={() => removeItem(index)} className="text-slate-400 hover:text-red-500 transition-colors">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>

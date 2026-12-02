@@ -1,6 +1,7 @@
 import { getViewer } from "@/lib/auth/viewer";
 import { redirect } from "next/navigation";
 import { AppSidebar } from "@/components/app-sidebar";
+import { CommandPalette } from "@/components/command-palette";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   // Shared with the page below via React cache() — one auth + profile lookup.
@@ -14,7 +15,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // full roster.
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50">
+    <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-background">
       <AppSidebar
         userEmail={user.email}
         userName={profile?.full_name ?? undefined}
@@ -26,6 +27,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
           otherwise -- see the detailed comment in app-sidebar.tsx on why a
           floor is needed even in a regular Safari tab). Desktop has no top
           bar so no offset needed there. */}
+      {/* Ctrl+K / ⌘K search and the g j / g s / n shortcuts. */}
+      <CommandPalette role={profile?.role ?? undefined} />
       <main className="flex-1 overflow-y-auto pt-[calc(max(env(safe-area-inset-top),44px)+3.5rem)] md:pt-0">
         {children}
       </main>

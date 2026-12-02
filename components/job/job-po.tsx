@@ -20,6 +20,7 @@ import { SupplierPicker, OTHER_SUPPLIER } from "@/components/job/supplier-picker
 import { recentSupplierIds } from "@/lib/supplier-picker";
 import { poInvoiceState, type PoInvoiceRef } from "@/lib/po-invoice";
 import { creditTotals, loadOrderCredits, type VendorOrderCredit } from "@/lib/vendor-order-credits";
+import { userMessage } from "@/lib/user-message";
 
 interface CostCenter {
   id: string;
@@ -563,7 +564,7 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
       .delete({ count: "exact" })
       .eq("id", poId);
     if (error || count === 0) {
-      toast.error(error?.message ?? "Could not remove this purchase order.");
+      toast.error(userMessage(error, "Could not remove this purchase order."));
       return;
     }
     const updated = pos.filter(p => p.id !== poId);
@@ -740,7 +741,7 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
 
   async function deleteVendorOrder(id: string) {
     const { error, count } = await supabase.from("vendor_orders").delete({ count: "exact" }).eq("id", id);
-    if (error || count === 0) { toast.error(error?.message ?? "Could not remove this vendor order."); return; }
+    if (error || count === 0) { toast.error(userMessage(error, "Could not remove this vendor order.")); return; }
     const updated = vendorOrders.filter(v => v.id !== id);
     setVendorOrders(updated);
     onVendorOrdersUpdate(updated);
@@ -814,7 +815,8 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
             <select
               value={vo.status}
               onChange={e => updateVendorOrderStatus(vo.id, e.target.value as VendorOrder["status"])}
-              className={`rounded px-1.5 py-0.5 text-[11px] font-medium border-0 ${VENDOR_ORDER_STATUS_COLORS[vo.status]}`}
+              aria-label="Supplier order status"
+              className={`rounded px-1.5 py-1 text-sm font-medium border-0 ${VENDOR_ORDER_STATUS_COLORS[vo.status]}`}
             >
               {(Object.keys(VENDOR_ORDER_STATUS_LABELS) as VendorOrder["status"][]).map(s => (
                 <option key={s} value={s}>{VENDOR_ORDER_STATUS_LABELS[s]}</option>
@@ -822,7 +824,7 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
             </select>
             {/* Wrong material ordered / supplied → part of a mistake (0119). The PO tab is office/admin only. */}
             <LinkToMistakeButton jobId={jobId} source="vendor_order" sourceId={vo.id} className="text-slate-300 hover:text-amber-600" />
-            <button onClick={() => deleteVendorOrder(vo.id)} className="text-slate-300 hover:text-red-400 transition-colors">
+            <button aria-label="Remove this supplier order" onClick={() => deleteVendorOrder(vo.id)} className="text-slate-300 hover:text-red-400 transition-colors">
               <Trash2 className="w-3 h-3" />
             </button>
           </div>
@@ -948,7 +950,7 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
                 className="flex-1"
                 onBlur={geocodeAddress}
               />
-              <Button type="button" variant="outline" size="icon" onClick={geocodeAddress} disabled={geocoding || !newPO.site_address.trim()}>
+              <Button aria-label="Find this address on the map" type="button" variant="outline" size="icon" onClick={geocodeAddress} disabled={geocoding || !newPO.site_address.trim()}>
                 {geocoding ? <Loader2 className="w-4 h-4 animate-spin" /> : <MapPin className="w-4 h-4" />}
               </Button>
             </div>
@@ -1268,7 +1270,7 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
                             A PO number is given when you save. The price comes later, from the supplier&apos;s invoice.
                           </p>
                           <div className="flex justify-end gap-2">
-                            <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setVoFormOpenFor(null); setVoForm(BLANK_VO_FORM); }}>
+                            <Button aria-label="Close the supplier order form" type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setVoFormOpenFor(null); setVoForm(BLANK_VO_FORM); }}>
                               <X className="w-3 h-3" />
                             </Button>
                             <Button type="button" size="sm" className="h-7 text-xs" onClick={() => saveVendorOrder(cc.id)} disabled={voSaving}>

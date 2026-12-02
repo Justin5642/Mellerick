@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Trash2, ExternalLink } from "lucide-react";
 import { formatDate } from "@/lib/date";
+import { userMessage } from "@/lib/user-message";
 
 // The real dated expense/service history for a vehicle -- as distinct
 // from the equipment.* cost profile (migration 0016), which only holds
@@ -122,7 +123,7 @@ export function EquipmentExpenses({ equipmentId, expenses: initialExpenses, onUp
     // refusal is reachable.
     const { error: rowError } = await supabase.from("equipment_expenses").delete().eq("id", expense.id);
     if (rowError) {
-      toast.error(`Could not remove the expense: ${rowError.message}`);
+      toast.error(`Could not remove the expense: ${userMessage(rowError, "the server didn't say why")}`);
       return;
     }
 
@@ -301,7 +302,7 @@ export function EquipmentExpenses({ equipmentId, expenses: initialExpenses, onUp
                     </p>
                     {expense.description && <p className="text-sm text-slate-600 mt-1">{expense.description}</p>}
                   </div>
-                  <button onClick={() => deleteExpense(expense)} className="text-slate-300 hover:text-red-400 transition-colors p-1 shrink-0">
+                  <button aria-label="Remove this expense" onClick={() => deleteExpense(expense)} className="text-slate-300 hover:text-red-400 transition-colors p-1 shrink-0">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>

@@ -275,7 +275,7 @@ export function EquipmentCostDialog({ equipmentId, equipmentName, open, onOpenCh
                         )}
                         {u.notes && <p className="text-xs text-slate-400 mt-0.5">{u.notes}</p>}
                       </div>
-                      <button onClick={() => deleteUsage(u.id)} className="text-slate-300 hover:text-red-500">
+                      <button aria-label="Delete this usage entry" onClick={() => deleteUsage(u.id)} className="text-slate-300 hover:text-red-500">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>

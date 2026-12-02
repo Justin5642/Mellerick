@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowLeft, Camera, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { WATER_AUTHORITIES, DEVICE_TYPES, PROTECTION_TYPES } from "@/lib/backflow";
+import { userMessage } from "@/lib/user-message";
 
 const NO_SITE_VALUE = "__no_site__";
 
@@ -114,7 +115,7 @@ export default function NewBackflowDevicePage() {
         toast.success(`Read ${found.join(", ")} off the plate. Double-check before saving.`);
       }
     } catch (err: any) {
-      toast.error(err?.message ?? "Failed to read data plate");
+      toast.error(userMessage(err, "Failed to read data plate"));
     } finally {
       setScanning(false);
     }
@@ -162,7 +163,7 @@ export default function NewBackflowDevicePage() {
     };
     const { data, error } = await supabase.from("backflow_devices").insert(payload).select("id").single();
     if (error) {
-      toast.error(error.message);
+      toast.error(userMessage(error));
       setLoading(false);
       return;
     }

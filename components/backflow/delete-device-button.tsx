@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Trash2 } from "lucide-react";
+import { userMessage } from "@/lib/user-message";
+import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 export function DeleteDeviceButton({ deviceId, customerName }: { deviceId: string; customerName: string }) {
   const [loading, setLoading] = useState(false);
@@ -13,13 +15,13 @@ export function DeleteDeviceButton({ deviceId, customerName }: { deviceId: strin
   const supabase = createClient();
 
   async function handleDelete() {
-    if (!confirm(`Delete this backflow device for ${customerName}? Its test history is kept, but it will no longer appear in the active devices list.`)) {
+    if (!(await confirmDialog(confirmFromText(`Delete this backflow device for ${customerName}? Its test history is kept, but it will no longer appear in the active devices list.`, { destructive: true })))) {
       return;
     }
     setLoading(true);
     const { error } = await supabase.from("backflow_devices").update({ is_active: false }).eq("id", deviceId);
     if (error) {
-      toast.error(error.message);
+      toast.error(userMessage(error));
       setLoading(false);
       return;
     }

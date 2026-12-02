@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileText, Loader2, Search, Undo2 } from "lucide-react";
 import { formatDate } from "@/lib/date";
+import { userMessage } from "@/lib/user-message";
 
 // The job's "Supplier bills" tab (office/admin): marry supplier bills to THIS
 // job without leaving it (Justin, 2 Dec 2026). Data from
@@ -69,7 +70,7 @@ export function JobSupplierBills({ jobId }: { jobId: string }) {
         setData(body as Data);
         setError(null);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Could not load the supplier bills.");
+        setError(userMessage(e, "Could not load the supplier bills."));
       }
     },
     [jobId],
@@ -88,7 +89,7 @@ export function JobSupplierBills({ jobId }: { jobId: string }) {
       toast.success(done);
       await load(searched);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "That didn't work.");
+      toast.error(userMessage(e, "That didn't work."));
     }
     setBusy(null);
   }

@@ -18,6 +18,7 @@ import {
   type HireType,
   type HireUnit,
 } from "@/lib/hire-pricing";
+import { userMessage } from "@/lib/user-message";
 
 // Fleet → Hire setup for one machine (Day Works / Hire, Stage 1). How the
 // machine is hired out and at what rate, ex GST. A machine can have more than
@@ -135,7 +136,7 @@ export function EquipmentHireDialog({ equipmentId, equipmentName, options, costC
       onSaved((data ?? []) as HireOptionRow[]);
       onOpenChange(false);
     } catch (err) {
-      toast.error((err as { message?: string }).message ?? "Couldn't save the hire setup.");
+      toast.error(userMessage(err, "Couldn't save the hire setup."));
     } finally {
       setSaving(false);
     }

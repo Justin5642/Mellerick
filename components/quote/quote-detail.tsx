@@ -24,6 +24,7 @@ import { ArrowLeft, Send, CheckCircle2, XCircle, Pencil, Briefcase, FileDown } f
 import Link from "next/link";
 import { formatDate } from "@/lib/date";
 import { quoteStatusColors } from "@/lib/badge-colors";
+import { userMessage } from "@/lib/user-message";
 
 interface Props {
   quote: any;
@@ -47,7 +48,7 @@ export function QuoteDetail({ quote, billingAddress = null }: Props) {
     setUpdating(true);
     const { error } = await supabase.from("quotes").update({ status: newStatus }).eq("id", quote.id);
     if (error) {
-      toast.error(error.message);
+      toast.error(userMessage(error));
     } else {
       setStatus(newStatus);
       toast.success(`Quote marked as ${newStatus}`);
@@ -75,7 +76,7 @@ export function QuoteDetail({ quote, billingAddress = null }: Props) {
       setSendOpen(false);
       router.refresh();
     } catch (err: any) {
-      toast.error(err.message ?? "Failed to send quote");
+      toast.error(userMessage(err, "Failed to send quote"));
     }
     setSending(false);
   }
@@ -98,7 +99,7 @@ export function QuoteDetail({ quote, billingAddress = null }: Props) {
       .single();
 
     if (error || !job) {
-      toast.error(error?.message ?? "Failed to create job");
+      toast.error(userMessage(error, "Failed to create job"));
       setConverting(false);
       return;
     }
@@ -118,7 +119,7 @@ export function QuoteDetail({ quote, billingAddress = null }: Props) {
       // Without its line items the new job carries no scope and no money, and
       // "Job created from quote" is then a claim about work nobody can bill.
       if (itemsError) {
-        toast.error(`Job created, but the quote's line items did not copy across: ${itemsError.message}`);
+        toast.error(`Job created, but the quote's line items did not copy across: ${userMessage(itemsError, "the server didn't say why")}`);
       }
     }
 

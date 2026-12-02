@@ -216,7 +216,7 @@ export function CustomerPicker({ value, onChange, placeholder, error, disabled, 
                     </p>
                   )}
                 </div>
-                <button
+                <button aria-label={c.is_favorite ? "Remove from favourites" : "Add to favourites"} aria-pressed={!!c.is_favorite}
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={(e) => toggleFavorite(e, c)}

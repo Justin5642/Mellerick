@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { userMessage } from "@/lib/user-message";
 
 const categories = ["Labour", "Materials", "Call Out", "Inspection", "Drainage", "Hot Water", "Gas", "Backflow", "Stormwater", "Other"];
 
@@ -35,7 +36,7 @@ export default function NewPricingItemPage() {
       unit_price: parseFloat(form.unit_price),
     });
     if (error) {
-      toast.error(error.message);
+      toast.error(userMessage(error));
       setLoading(false);
     } else {
       toast.success("Pricing item added");

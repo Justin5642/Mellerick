@@ -371,7 +371,7 @@ export function StaffCostDialog({ staffId, staffName, open, onOpenChange, initia
                         )}
                         {l.notes && <p className="text-xs text-slate-400 mt-0.5">{l.notes}</p>}
                       </div>
-                      <button onClick={() => deleteLeave(l.id)} className="text-slate-300 hover:text-red-500">
+                      <button aria-label="Delete this leave entry" onClick={() => deleteLeave(l.id)} className="text-slate-300 hover:text-red-500">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>

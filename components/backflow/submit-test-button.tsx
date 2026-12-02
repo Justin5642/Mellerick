@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Send, RotateCw } from "lucide-react";
+import { userMessage } from "@/lib/user-message";
+import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 // Send / Resend a backflow test report to the water authority (UX audit, Dec
 // 2026). "Test saved, but submission failed — retry from the device page" used
@@ -16,7 +18,7 @@ export function SubmitTestButton({ testId, submitted }: { testId: string; submit
   const [busy, setBusy] = useState(false);
 
   async function send() {
-    if (submitted && !window.confirm("Re-send this report to the water authority? They will get it a second time.")) return;
+    if (submitted && !(await confirmDialog(confirmFromText("Re-send this report to the water authority? They will get it a second time.", { destructive: true })))) return;
     setBusy(true);
     try {
       const res = await fetch(`/api/backflow/tests/${testId}/submit`, {
@@ -29,7 +31,7 @@ export function SubmitTestButton({ testId, submitted }: { testId: string; submit
       toast.success(data.sentTo ? `Report emailed to ${data.sentTo}` : "Report sent");
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "The report couldn't be sent. Try again.");
+      toast.error(userMessage(err, "The report couldn't be sent. Try again."));
     } finally {
       setBusy(false);
     }

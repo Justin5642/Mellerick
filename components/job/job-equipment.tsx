@@ -12,6 +12,7 @@ import { Truck, Plus, Trash2 } from "lucide-react";
 import { formatDate } from "@/lib/date";
 import { EQUIPMENT_CATEGORY_LABELS, type EquipmentCostInputs } from "@/lib/equipment-cost";
 import { costPerHourOf } from "@/lib/fleet-costs";
+import { userMessage } from "@/lib/user-message";
 
 interface EquipmentOption extends EquipmentCostInputs {
   id: string;
@@ -134,7 +135,7 @@ export function JobEquipment({ jobId, usage: initialUsage, equipmentOptions, onU
       .eq("id", entry.id);
 
     if (error || count === 0) {
-      toast.error(error?.message ?? "Could not remove this usage entry.");
+      toast.error(userMessage(error, "Could not remove this usage entry."));
       return;
     }
     const updated = usage.filter((u) => u.id !== entry.id);
@@ -183,7 +184,7 @@ export function JobEquipment({ jobId, usage: initialUsage, equipmentOptions, onU
                   </p>
                   {entry.notes && <p className="text-sm text-slate-600 mt-1">{entry.notes}</p>}
                 </div>
-                <button onClick={() => deleteUsage(entry)} className="text-slate-300 hover:text-red-400 transition-colors p-1 shrink-0">
+                <button aria-label="Remove this usage entry" onClick={() => deleteUsage(entry)} className="text-slate-300 hover:text-red-400 transition-colors p-1 shrink-0">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>

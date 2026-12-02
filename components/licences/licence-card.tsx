@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { LicenceStatusChip } from "./licence-status-chip";
 import { licenceTitle, typeAllowsPhoto, type StaffLicence } from "@/lib/staff-licences";
+import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 // One licence: title, status chip, number, classes, checked mark, and the
 // actions the viewer may take (their own, or any for an admin).
@@ -40,7 +41,7 @@ export function LicenceCard({ licence, todayKey, staffName, canVerify, verifiedB
   }
 
   async function remove() {
-    if (!window.confirm(`Delete ${licenceTitle(licence)}${staffName ? ` for ${staffName}` : ""}? Its photo is deleted too.`)) return;
+    if (!(await confirmDialog(confirmFromText(`Delete ${licenceTitle(licence)}${staffName ? ` for ${staffName}` : ""}? Its photo is deleted too.`, { destructive: true })))) return;
     setBusy(true);
     const res = await fetch(`/api/licences/${licence.id}`, { method: "DELETE" }).catch(() => null);
     const data = await res?.json().catch(() => null);

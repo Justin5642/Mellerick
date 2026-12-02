@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { FormSkeleton } from "@/components/ui/loading-skeletons";
+import { userMessage } from "@/lib/user-message";
 
 export default function EditInventoryPage() {
   const params = useParams();
@@ -74,7 +75,7 @@ export default function EditInventoryPage() {
       is_active: form.is_active,
     }).eq("id", id);
     if (error) {
-      toast.error(error.message);
+      toast.error(userMessage(error));
       setLoading(false);
     } else {
       toast.success("Inventory item updated");

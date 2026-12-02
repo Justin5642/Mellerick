@@ -24,6 +24,7 @@ import {
   type JobTemplate,
 } from "@/lib/job-templates";
 import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
+import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 // Settings → Job templates (Justin, 1 Dec 2026: "Job template for Luxton
 // jobs"). A builder's repeat job shape — customer, type, priority, title
@@ -133,7 +134,7 @@ export default function JobTemplatesPage() {
   }
 
   async function remove(t: JobTemplate) {
-    if (!window.confirm(`Delete the template "${t.name}"? Jobs made from it are not changed.`)) return;
+    if (!(await confirmDialog(confirmFromText(`Delete the template "${t.name}"? Jobs made from it are not changed.`, { destructive: true })))) return;
     const res = await fetch(`/api/job-templates/${t.id}`, { method: "DELETE" }).catch(() => null);
     const data = await res?.json().catch(() => null);
     if (!res?.ok) return toast.error(data?.error ?? "Couldn't delete the template.");

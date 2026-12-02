@@ -14,6 +14,7 @@ import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { FormSkeleton } from "@/components/ui/loading-skeletons";
 import { replaceLineItems, moneyTotals } from "@/lib/replace-line-items";
+import { userMessage } from "@/lib/user-message";
 
 interface LineItem { id?: string; name: string; description: string; quantity: string; unit_price: string; }
 
@@ -122,7 +123,7 @@ export default function EditQuotePage() {
     }).eq("id", id);
 
     if (headerError) {
-      toast.error(`Line items saved, but the quote totals did not update: ${headerError.message}`);
+      toast.error(`Line items saved, but the quote totals did not update: ${userMessage(headerError, "the server didn't say why")}`);
       setLoading(false);
       return;
     }
@@ -191,7 +192,7 @@ export default function EditQuotePage() {
                   <Input type="number" step="0.01" value={item.unit_price} onChange={e => setItem(index, "unit_price", e.target.value)} placeholder="Price" className="text-sm" />
                 </div>
                 <div className="col-span-1 flex justify-end pt-2">
-                  <button type="button" onClick={() => removeItem(index)} className="text-slate-400 hover:text-red-500 transition-colors">
+                  <button aria-label="Remove this line" type="button" onClick={() => removeItem(index)} className="text-slate-400 hover:text-red-500 transition-colors">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>

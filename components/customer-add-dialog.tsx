@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2 } from "lucide-react";
+import { userMessage } from "@/lib/user-message";
 
 export interface CreatedCustomer {
   id: string;
@@ -73,7 +74,7 @@ export function AddCustomerDialog({ open, onOpenChange, initialName, onCreated }
       .single();
     setSaving(false);
     if (error || !data) {
-      toast.error(error?.message ?? "Failed to add customer");
+      toast.error(userMessage(error, "Failed to add customer"));
       return;
     }
     toast.success("Customer added");

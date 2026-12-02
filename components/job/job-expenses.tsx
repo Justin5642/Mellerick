@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Trash2, CheckCircle2, ExternalLink, Loader2 } from "lucide-react";
 import { formatDate } from "@/lib/date";
 import { duplicateCostMatches, duplicateCostWarning, type RecordedPoInvoice } from "@/lib/duplicate-cost";
+import { userMessage } from "@/lib/user-message";
 
 interface Expense {
   id: string;
@@ -136,7 +137,7 @@ export function JobExpenses({ jobId, jobNumber, expenses: initialExpenses, onUpd
     // so a refusal here is reachable.
     const { error: rowError } = await supabase.from("job_expenses").delete().eq("id", expense.id);
     if (rowError) {
-      toast.error(`Could not remove the expense: ${rowError.message}`);
+      toast.error(`Could not remove the expense: ${userMessage(rowError, "the server didn't say why")}`);
       return;
     }
 
@@ -242,7 +243,7 @@ export function JobExpenses({ jobId, jobNumber, expenses: initialExpenses, onUpd
               </div>
               <div className="flex items-center shrink-0">
                 {canLinkMistakes && <LinkToMistakeButton jobId={jobId} source="job_expense" sourceId={expense.id} />}
-                <button onClick={() => deleteExpense(expense)} className="text-slate-300 hover:text-red-400 transition-colors p-1 shrink-0">
+                <button aria-label="Remove this expense" onClick={() => deleteExpense(expense)} className="text-slate-300 hover:text-red-400 transition-colors p-1 shrink-0">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>

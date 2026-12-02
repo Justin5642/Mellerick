@@ -25,6 +25,7 @@ import {
   isFolderNotSwitchedOn,
   type DocumentFolderGroup,
 } from "@/lib/document-folders";
+import { userMessage } from "@/lib/user-message";
 
 const SIGNED_URL_TTL_S = 3600;
 // Uploads run a few at a time rather than strictly one after another.
@@ -215,7 +216,7 @@ export function JobPhotos({ jobId, photos, onUpdate, currentUserId, readOnly = f
       .eq("id", photo.id);
 
     if (rowError) {
-      toast.error(`Could not delete photo: ${rowError.message}`);
+      toast.error(`Could not delete photo: ${userMessage(rowError, "the server didn't say why")}`);
       return;
     }
     if (count === 0) {
@@ -500,7 +501,7 @@ function PhotoCard({ photo, onOpen, onDownload, onDelete, onMove, moving, url, t
         </span>
       </div>
       {onDelete && (
-        <button
+        <button aria-label="Delete photo"
           className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600"
           onClick={(e) => { e.stopPropagation(); onDelete(); }}
         >
@@ -528,7 +529,7 @@ function PhotoCard({ photo, onOpen, onDownload, onDelete, onMove, moving, url, t
             disabled={moving}
             onClick={(e) => e.stopPropagation()}
             onChange={(e) => onMove(e.target.value as DocumentFolderGroup)}
-            className="h-6 max-w-[60%] rounded bg-white/90 px-1 text-[11px] text-slate-700"
+            className="h-8 max-w-[60%] rounded bg-white/90 px-1 text-sm text-slate-700"
           >
             {DOCUMENT_FOLDER_GROUPS.map((g) => (
               <option key={g} value={g}>{documentFolderLabel(g)}</option>

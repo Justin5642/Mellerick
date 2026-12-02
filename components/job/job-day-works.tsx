@@ -21,6 +21,8 @@ import { TruckLoadsCard, loadSummary, type TruckLoadsLoaded } from "./job-truck-
 import { KmLookupButton } from "./km-lookup-button";
 import { floatTripEnds } from "@/lib/distance-trip";
 import { meterNote, prefillMeters, type MeterReadings } from "@/lib/komtrax-meter";
+import { userMessage } from "@/lib/user-message";
+import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 // The job's Day Works / Hire tab (Stage 1, Nov 2026). Hire and cartage are
 // their own lines under the job — never part of the quoted value or a progress
@@ -223,14 +225,14 @@ export function JobDayWorks({ jobId, readOnly = false }: Props) {
       const e = err as { code?: string; message?: string };
       if (e.code === "23505") toast.error("This machine already has a Day Works line for that day on this job. Edit that one instead.");
       else if (e.code === "42501") toast.error("You can only add Day Works on jobs you're on.");
-      else toast.error(e.message || "Couldn't save the entry. Try again.");
+      else toast.error(userMessage(e, "Couldn't save the entry. Try again."));
     } finally {
       setSaving(false);
     }
   }
 
   async function removeDraft(e: DayWorksEntry) {
-    if (!window.confirm(`Delete the ${e.equipment} entry for ${fmtDate(e.work_date)}?`)) return;
+    if (!(await confirmDialog(confirmFromText(`Delete the ${e.equipment} entry for ${fmtDate(e.work_date)}?`, { destructive: true })))) return;
     const { error, count } = await supabase.from("hire_entries").delete({ count: "exact" }).eq("id", e.id).eq("status", "draft");
     if (error || count === 0) return toast.error("Couldn't delete it — only unsigned entries can be deleted.");
     toast.success("Entry deleted");
@@ -653,7 +655,7 @@ function SignOff({ jobId, entry, onDone, onCancel }: { jobId: string; entry: Day
       toast.success("Signed off and locked");
       await onDone();
     } catch (err) {
-      toast.error((err as { message?: string }).message || "Couldn't save the sign-off. Try again.");
+      toast.error(userMessage(err, "Couldn't save the sign-off. Try again."));
     } finally {
       setSaving(false);
     }

@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { ArrowLeft, Plus, Trash2, Zap, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { ListPageSkeleton } from "@/components/ui/loading-skeletons";
+import { userMessage } from "@/lib/user-message";
 
 interface VariationType {
   id: string;
@@ -54,7 +55,7 @@ export default function VariationTypesPage() {
     });
     setSaving(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(userMessage(error));
       return;
     }
     toast.success("Variation type added");
@@ -73,7 +74,7 @@ export default function VariationTypesPage() {
     failure: string
   ): Promise<boolean> {
     if (result.error || result.count === 0) {
-      toast.error(result.error?.message ?? failure);
+      toast.error(userMessage(result.error, failure));
       return false;
     }
     return true;
@@ -160,7 +161,7 @@ export default function VariationTypesPage() {
               <button onClick={() => toggleActive(t)} className="text-xs text-slate-400 hover:text-slate-600 underline">
                 {t.is_active ? "Deactivate" : "Activate"}
               </button>
-              <button onClick={() => remove(t.id)} className="text-slate-300 hover:text-red-400 transition-colors">
+              <button aria-label="Remove this variation type" onClick={() => remove(t.id)} className="text-slate-300 hover:text-red-400 transition-colors">
                 <Trash2 className="w-4 h-4" />
               </button>
             </CardContent>

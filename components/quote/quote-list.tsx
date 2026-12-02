@@ -9,6 +9,7 @@ import { FileText } from "lucide-react";
 import { formatDate } from "@/lib/date";
 import { quoteStatusColors } from "@/lib/badge-colors";
 import { QUOTE_LIST_COLUMNS, QUOTE_PAGE_SIZE, type QuoteListRow } from "@/lib/quote-list";
+import { userMessage } from "@/lib/user-message";
 
 // Same paging as InvoiceList: the first page arrives server-rendered, later
 // pages are read here under the viewer's own session (RLS decides exactly as
@@ -33,7 +34,7 @@ export function QuoteList({ initialQuotes, total }: { initialQuotes: QuoteListRo
       .range(from, from + QUOTE_PAGE_SIZE - 1);
     setLoadingMore(false);
     if (moreError) {
-      setError(moreError.message);
+      setError(userMessage(moreError));
       return;
     }
     setQuotes([...quotes, ...((data ?? []) as QuoteListRow[])]);

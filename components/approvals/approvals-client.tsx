@@ -14,6 +14,7 @@ import { UnbilledVariations, type UnbilledVariation } from "./unbilled-variation
 import { formatDate } from "@/lib/date";
 import { variationQtyText } from "@/lib/variation-qty";
 import type { HoursGroup } from "@/lib/approved-hours";
+import { userMessage } from "@/lib/user-message";
 
 const OVERTIME_LABELS: Record<string, string> = {
   unexpected_issue: "Unexpected issue",
@@ -75,7 +76,7 @@ export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, pendingVa
       data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.error ?? `The server refused the approval (HTTP ${res.status}).`);
     } catch (err: any) {
-      toast.error(err.message ?? "The job could not be approved.");
+      toast.error(userMessage(err, "The job could not be approved."));
       setSaving(null);
       return;
     }
@@ -116,7 +117,7 @@ export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, pendingVa
         toast.success("Job approved — invoice created and pushed to Xero");
       } catch (err: any) {
         toast.success(invoiceCreated ? "Job approved — invoice created (draft, not yet in Xero)" : "Job approved");
-        toast.error(`Xero push failed: ${err.message ?? "unknown error"} — push manually from the invoice page`, { action: openInvoice });
+        toast.error(`Xero push failed: ${userMessage(err, "unknown error")} — push manually from the invoice page`, { action: openInvoice });
       }
     } else if (invoiceId && alreadyPushed) {
       toast.success("Job approved — invoice already synced to Xero");
@@ -154,7 +155,7 @@ export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, pendingVa
     // changed. If it did not, the job stays approved-pending and the note the
     // admin just wrote is gone.
     if (rejectErr || rejectCount === 0) {
-      toast.error(rejectErr?.message ?? "The job could not be sent back — it may have changed since this page loaded.");
+      toast.error(userMessage(rejectErr, "The job could not be sent back — it may have changed since this page loaded."));
       setSaving(null);
       return;
     }

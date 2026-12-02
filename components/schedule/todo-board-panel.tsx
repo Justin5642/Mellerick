@@ -398,7 +398,7 @@ export function TodoBoardPanel({
           />
           <span className="text-xs text-slate-600">h</span>
           {gapHours !== null && (
-            <button type="button" className="ml-auto text-[11px] text-blue-600 hover:underline" onClick={() => onGapInput("")}>
+            <button type="button" className="ml-auto min-h-8 px-1 text-sm text-blue-600 hover:underline" onClick={() => onGapInput("")}>
               Clear
             </button>
           )}

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { PayField, Preview, PreviewRow } from "@/lib/xero-payroll-import";
+import { userMessage } from "@/lib/user-message";
 
 const FIELD_LABEL: Record<PayField, string> = {
   hourly_rate: "Hourly rate",
@@ -143,7 +144,7 @@ export function XeroImportClient() {
       for (const f of data.failures ?? []) toast.error(`${f.staffName}: ${f.error}`, { duration: 12000 });
       await load(since, pairs);
     } catch (e: any) {
-      toast.error(e.message ?? "The import failed.");
+      toast.error(userMessage(e, "The import failed."));
     }
     setApplying(false);
   }

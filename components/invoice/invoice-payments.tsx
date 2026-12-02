@@ -18,6 +18,7 @@ import {
   paymentRecordedMessage,
   paymentStatusLabel,
 } from "@/lib/invoice-payments";
+import { userMessage } from "@/lib/user-message";
 
 export interface InvoicePayment {
   id: string;
@@ -84,7 +85,7 @@ export function InvoicePayments({
       setReference("");
       router.refresh();
     } catch (e: any) {
-      toast.error(e.message ?? "The payment could not be saved. Please try again.");
+      toast.error(userMessage(e, "The payment could not be saved. Please try again."));
     }
     setSaving(false);
   }

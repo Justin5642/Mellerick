@@ -27,7 +27,7 @@ export function CustomerFavoriteButton({ customerId, initialFavorite }: { custom
   }
 
   return (
-    <button
+    <button aria-label={isFavorite ? "Remove from favourites" : "Add to favourites"} aria-pressed={isFavorite}
       type="button"
       onClick={toggle}
       className="shrink-0 p-1 -m-1 rounded hover:bg-slate-100"

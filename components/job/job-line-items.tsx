@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Plus, Trash2, List, RefreshCw } from "lucide-react";
+import { userMessage } from "@/lib/user-message";
 
 interface Props {
   jobId: string;
@@ -80,7 +81,7 @@ export function JobLineItems({ jobId, lineItems, pricingItems, onUpdate }: Props
       quantity: parseFloat(form.quantity) || 1,
       unit_price: parseFloat(form.unit_price),
     });
-    if (error) { toast.error(error.message); setSaving(false); return; }
+    if (error) { toast.error(userMessage(error)); setSaving(false); return; }
     const { data } = await supabase.from("job_items").select("*").eq("job_id", jobId).order("created_at");
     onUpdate(data ?? []);
     setForm({ pricing_item_id: "", name: "", description: "", quantity: "1", unit_price: "" });
@@ -96,7 +97,7 @@ export function JobLineItems({ jobId, lineItems, pricingItems, onUpdate }: Props
     const { error, count } = await supabase.from("job_items").delete({ count: "exact" }).eq("id", id);
 
     if (error || count === 0) {
-      toast.error(error?.message ?? "Could not remove this item.");
+      toast.error(userMessage(error, "Could not remove this item."));
       return;
     }
     onUpdate(lineItems.filter((i) => i.id !== id));
@@ -194,7 +195,7 @@ export function JobLineItems({ jobId, lineItems, pricingItems, onUpdate }: Props
                     <td className="px-4 py-3 text-right text-slate-700">${Number(item.unit_price).toFixed(2)}</td>
                     <td className="px-4 py-3 text-right font-medium text-slate-900">${Number(item.total).toFixed(2)}</td>
                     <td className="px-2 py-3">
-                      <button onClick={() => handleDelete(item.id)} className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-red-500 p-1">
+                      <button aria-label="Remove this line item" onClick={() => handleDelete(item.id)} className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-red-500 p-1">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </td>

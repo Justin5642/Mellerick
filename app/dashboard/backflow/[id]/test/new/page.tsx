@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowLeft, Plus, Trash2, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { TEST_TYPES, FAILURE_REASONS } from "@/lib/backflow";
+import { userMessage } from "@/lib/user-message";
 
 interface DeviceGroup {
   group_label: string;
@@ -236,7 +237,7 @@ export default function NewBackflowTestPage() {
       .single();
 
     if (error || !test) {
-      toast.error(error?.message ?? "Failed to save test");
+      toast.error(userMessage(error, "Failed to save test"));
       setSaving(false);
       return;
     }
@@ -249,7 +250,7 @@ export default function NewBackflowTestPage() {
       if (!res.ok) throw new Error(data.error);
       toast.success(`Report emailed to ${data.sentTo}`);
     } catch (err: any) {
-      toast.error(`Test saved, but not sent to the water authority: ${err.message ?? "unknown error"} — press "Send to water authority" on the device page.`);
+      toast.error(`Test saved, but not sent to the water authority: ${userMessage(err, "unknown error")} — press "Send to water authority" on the device page.`);
     }
 
     router.push(`/dashboard/backflow/${deviceId}`);
@@ -308,7 +309,7 @@ export default function NewBackflowTestPage() {
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-semibold text-slate-700">{g.group_label}</p>
                   {groups.length > 1 && (
-                    <Button type="button" variant="ghost" size="icon-sm" onClick={() => removeGroup(i)} className="text-slate-400 hover:text-red-600">
+                    <Button aria-label="Remove this group" type="button" variant="ghost" size="icon-sm" onClick={() => removeGroup(i)} className="text-slate-400 hover:text-red-600">
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
                   )}

@@ -29,6 +29,7 @@ import { CustomerPicker } from "@/components/customer-picker";
 import { AddSiteDialog } from "@/components/site-add-dialog";
 import { SitePicker } from "@/components/job/site-picker";
 import { openStagesWarning, type CompletionStage } from "@/lib/stage-completion";
+import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 interface Props {
   job: any;
@@ -152,7 +153,7 @@ export function JobOverview({ job, readOnly = false, bookings, bookingsError, le
       const res = await fetch(`/api/jobs/${job.id}/stages`).catch(() => null);
       const body = res?.ok ? ((await res.json().catch(() => null)) as { stages?: CompletionStage[] } | null) : null;
       const warning = openStagesWarning(body?.stages ?? null);
-      if (warning && !window.confirm(warning)) return;
+      if (warning && !(await confirmDialog(confirmFromText(warning, {})))) return;
     }
     setSaving(true);
     // Through the same seam the board used: the write and the Google push are

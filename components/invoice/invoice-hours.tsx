@@ -9,6 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NO_COST_CENTRE, type RateMode, type RateSource } from "@/lib/approved-hours";
 import type { InvoiceHoursView } from "@/lib/invoice-hours";
+import { userMessage } from "@/lib/user-message";
+import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 const SOURCE_LABEL: Record<RateSource, string> = {
   quote: "from the job's quote",
@@ -86,7 +88,7 @@ export function InvoiceHours({
       const data = await res.json().catch(() => null);
       if (res.status === 409 && data?.code === "confirm_outside" && !confirmOutside) {
         setApplying(false);
-        if (window.confirm(`${data.error}\n\nAdd the hours anyway?`)) await apply(true);
+        if ((await confirmDialog(confirmFromText(`${data.error}\n\nAdd the hours anyway?`, {})))) await apply(true);
         return;
       }
       if (!res.ok) throw new Error(data?.error ?? `The server refused it (HTTP ${res.status}).`);
@@ -97,7 +99,7 @@ export function InvoiceHours({
       await load();
       router.refresh();
     } catch (e: any) {
-      toast.error(e.message ?? "The hours could not be applied");
+      toast.error(userMessage(e, "The hours could not be applied"));
     }
     setApplying(false);
   }

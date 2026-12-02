@@ -12,6 +12,7 @@ import { BILLING_ADDRESS_MAX, isMissingBillingAddressColumn, normaliseBillingAdd
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { userMessage } from "@/lib/user-message";
 
 export default function NewCustomerPage() {
   const router = useRouter();
@@ -45,7 +46,7 @@ export default function NewCustomerPage() {
       if (!error && dropped) toast.warning("Customer saved without the billing address — the database isn't ready for addresses yet.");
     }
     if (error) {
-      toast.error(error.message);
+      toast.error(userMessage(error));
       setLoading(false);
     } else {
       toast.success("Customer created successfully");

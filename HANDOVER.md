@@ -3499,6 +3499,45 @@ From the field-app UX audit. No data, money or role logic changed.
 - **"To-do list" is "Unscheduled"** on the phone's office Schedule tab too (labels only; still
   office/admin only — technicians never see it).
 
+**Website UX pass, phase 3b-A — plain errors, in-app confirms, password eye (2 Dec 2026; no migration; web only).**
+- `lib/user-message.ts` `userMessage(err, fallback)` (the web twin of the phone's) at every place
+  that showed raw error text (78); route sentences pass through, technical text never shows.
+- `components/ui/confirm-dialog.tsx` (`confirmDialog()` / `useConfirm()`) replaces all 20
+  `window.confirm` uses, same wording; delete/remove/archive/reject in red. **Don't add new
+  `window.confirm`.**
+- Action text ≥ 14 px where people act (photo folder select, supplier order status, Unscheduled
+  Clear); the schedule board's dense blocks left as they are (fixed-height cells, a design call).
+- aria-labels on 24 icon-only buttons. **Password Show/Hide** (`components/ui/password-input.tsx`)
+  on login and /update-password.
+
+**Website UX pass, phase 3b-B — Geist, dark mode, Ctrl+K, sidebar counts, crew on the clock (2 Dec 2026; no migration; web only).**
+Justin: dark mode follows the device and has a toggle; fix the font. No guard, RLS, money or role change.
+- **Font:** `app/globals.css` had `--font-sans: var(--font-sans)` (a self-reference), so every page
+  rendered in the browser's default serif. It now points at the Geist variable the root layout
+  loads (`--font-geist-sans`), with system sans fallbacks — **every page now renders in Geist**.
+  `--font-mono` still names `--font-geist-mono`, which isn't loaded (falls back to the browser mono).
+- **Dark mode:** `components/theme-provider.tsx` (next-themes, `defaultTheme="system"`, class on
+  `<html>`) in `app/layout.tsx`; **System / Light / Dark** in the sidebar footer
+  (`components/theme-toggle.tsx`, remembered per browser). Pages hard-code light Tailwind colours,
+  so `app/globals.css` ends with a **compatibility layer**: unlayered `.dark` rules mapping
+  bg-white / slate-50/100/200, slate/gray text, slate borders and the coloured 50/100 tints,
+  100–300 borders and 600–900 texts onto the dark tokens (palette values as fallbacks). Anything
+  inside **`[data-keep-light]`** is left light: the sidebar's logo plate and the **schedule board**
+  (its blocks are tinted per status — `lib/schedule-block-tones.ts`), which shows as a white panel
+  in dark mode. New code should use the tokens (`bg-card`, `text-foreground`,
+  `text-muted-foreground`). PDFs are server-rendered and unaffected. **Not checked in a browser.**
+- **Ctrl+K / ⌘K / "/"** (`components/command-palette.tsx`, rules `lib/command-palette.ts`, tested):
+  searches as the caller (RLS) — technicians jobs; office + customers and invoices; admin + staff —
+  ≤ 8 each, debounced, names / numbers / statuses only; plus "Go to" every page the role's menu has
+  and **New job** (office/admin). Shortcuts **g j** Jobs, **g s** Schedule, **n** New job
+  (office/admin); never while typing in a field. A **Search…** button tops the sidebar.
+- **Sidebar counts** (office/admin): Approvals (jobs awaiting approval + variations pending),
+  Invoices (overdue), Backflow (devices overdue or due soon — `lib/backflow.ts`'s rule) — counts only,
+  `GET /api/nav-badges` (`requireOfficeOrAdmin`, as the caller, `Cache-Control: private,
+  max-age=120`), `lib/nav-badges.ts`; a failed read shows no badge. Re-read on page change.
+- **Dashboard → Crew on the clock:** open WORK entries clocked on today — name, #job and title,
+  "On since 7:02 am" (named columns, no hours or money). Older open clocks stay in "Needs a look".
+
 **Reports → Time log (27 Nov 2026; no migration, no stream change; web only).**
 Office: "Time log – have what time log was for what job type (e.g. Brodie –
 Sewer), date, hours on site. Need all details." `app/dashboard/reports/time-log`

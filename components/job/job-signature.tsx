@@ -26,6 +26,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { CheckCircle2, RotateCcw, Save, Mic, AlertTriangle, Loader2 } from "lucide-react";
+import { userMessage } from "@/lib/user-message";
+import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 interface Props {
   jobId: string;
@@ -106,19 +108,19 @@ export function JobSignature({ jobId, currentUserId, existingSignature, voiceRep
   }
 
   /** The plan to save once confirmed, or null. */
-  function confirmedPlan(technician: boolean): OkPlan | null {
+  async function confirmedPlan(technician: boolean): Promise<OkPlan | null> {
     if (stagesLoading) { toast.error("Still checking the job's stages — try again in a moment."); return null; }
     if (!plan.ok) { toast.error(plan.problem); return null; }
     if (perStage) {
       const c = stageCompletionConfirm(plan);
       const who = technician ? "\n\nSigned off in your name, without the customer." : "";
-      return window.confirm(`${c.title}\n\n${c.message}${who}`) ? plan : null;
+      return (await confirmDialog(confirmFromText(`${c.title}\n\n${c.message}${who}`, {}))) ? plan : null;
     }
     if (technician) {
       const warn = stagesError ? `\n\n${STAGES_UNCHECKED_WARNING}` : "";
-      return window.confirm(`Complete this job in your name, without the customer's signature?${warn}`) ? plan : null;
+      return (await confirmDialog(confirmFromText(`Complete this job in your name, without the customer's signature?${warn}`, {}))) ? plan : null;
     }
-    if (stagesError && !window.confirm(STAGES_UNCHECKED_WARNING)) return null;
+    if (stagesError && !(await confirmDialog(confirmFromText(STAGES_UNCHECKED_WARNING, {})))) return null;
     return plan;
   }
 
@@ -216,7 +218,7 @@ export function JobSignature({ jobId, currentUserId, existingSignature, voiceRep
   async function handleSave() {
     if (!hasSignature) { toast.error("Please provide a signature first"); return; }
     if (!padRef.current) return;
-    const p = confirmedPlan(false);
+    const p = await confirmedPlan(false);
     if (!p) return;
     setSaving(true);
 
@@ -239,7 +241,7 @@ export function JobSignature({ jobId, currentUserId, existingSignature, voiceRep
     });
 
     if (photoError) {
-      toast.error(`The signature image was uploaded but not recorded: ${photoError.message}. Please sign again.`);
+      toast.error(`The signature image was uploaded but not recorded: ${userMessage(photoError, "the server didn't say why")}. Please sign again.`);
       setSaving(false);
       return;
     }
@@ -255,7 +257,7 @@ export function JobSignature({ jobId, currentUserId, existingSignature, voiceRep
   // customer is not there"): the technician signs off in their own name, with
   // no signature. Same completion and clock-off as a signature.
   async function handleTechnicianComplete() {
-    const p = confirmedPlan(true);
+    const p = await confirmedPlan(true);
     if (!p) return;
     setSaving(true);
     const { data: me } = await supabase.from("profiles").select("full_name").eq("id", currentUserId).maybeSingle();

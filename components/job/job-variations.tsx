@@ -24,6 +24,8 @@ import {
 } from "@/lib/variation-time";
 import { loadVariationLinks, type VariationLink } from "@/lib/variation-links";
 import { VariationCosts, type LinkableCost } from "@/components/job/variation-costs";
+import { userMessage } from "@/lib/user-message";
+import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 interface VariationType {
   id: string;
@@ -199,7 +201,7 @@ export function JobVariations({
       const path = `${jobId}/variations/${Date.now()}_${attachmentFile.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
       const { error: uploadError } = await supabase.storage.from("job-documents").upload(path, attachmentFile);
       if (uploadError) {
-        toast.error(`Failed to upload attachment: ${uploadError.message}`);
+        toast.error(`Failed to upload attachment: ${userMessage(uploadError, "the server didn't say why")}`);
         setSaving(false);
         return;
       }
@@ -244,7 +246,7 @@ export function JobVariations({
 
     setSaving(false);
     if (error || !data) {
-      toast.error(error?.message ?? "Failed to add variation");
+      toast.error(userMessage(error, "Failed to add variation"));
       return;
     }
     set([data as any, ...variations]);
@@ -291,7 +293,7 @@ export function JobVariations({
       .select("*, variation_types(name), profiles!job_variations_logged_by_fkey(full_name)")
       .single();
     if (error || !data) {
-      toast.error(error?.message ?? "Failed to approve");
+      toast.error(userMessage(error, "Failed to approve"));
       return;
     }
     set(variations.map((x) => (x.id === v.id ? (data as any) : x)));
@@ -305,7 +307,7 @@ export function JobVariations({
     if (
       logged &&
       (logged.hours > 0 || logged.running > 0) &&
-      !window.confirm(`${variationHoursText(logged)} against this variation. Rejecting it moves that time back to the stage (and unlinks its costs). Reject?`)
+      !(await confirmDialog(confirmFromText(`${variationHoursText(logged)} against this variation. Rejecting it moves that time back to the stage (and unlinks its costs). Reject?`, { destructive: true })))
     ) {
       return;
     }
@@ -316,7 +318,7 @@ export function JobVariations({
       .select("*, variation_types(name), profiles!job_variations_logged_by_fkey(full_name)")
       .single();
     if (error || !data) {
-      toast.error(error?.message ?? "Failed to reject");
+      toast.error(userMessage(error, "Failed to reject"));
       return;
     }
     set(variations.map((x) => (x.id === v.id ? (data as any) : x)));
@@ -330,7 +332,7 @@ export function JobVariations({
     // DELETE, so `count` is the only thing that distinguishes the two.
     const { error, count } = await supabase.from("job_variations").delete({ count: "exact" }).eq("id", id);
     if (error || count === 0) {
-      toast.error(error?.message ?? "Could not remove this variation.");
+      toast.error(userMessage(error, "Could not remove this variation."));
       return;
     }
     set(variations.filter((v) => v.id !== id));
@@ -428,7 +430,7 @@ export function JobVariations({
                     </span>
                   )}
                   {canPrice && (
-                    <button onClick={() => remove(v.id)} className="text-slate-300 hover:text-red-400 transition-colors">
+                    <button aria-label="Remove this variation" onClick={() => remove(v.id)} className="text-slate-300 hover:text-red-400 transition-colors">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}

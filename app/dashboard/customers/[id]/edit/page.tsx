@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { FormSkeleton } from "@/components/ui/loading-skeletons";
+import { userMessage } from "@/lib/user-message";
 
 export default function EditCustomerPage() {
   const params = useParams();
@@ -90,7 +91,7 @@ export default function EditCustomerPage() {
       })
       .eq("id", id);
     if (error) {
-      toast.error(error.message);
+      toast.error(userMessage(error));
       setLoading(false);
     } else {
       toast.success("Customer updated");
