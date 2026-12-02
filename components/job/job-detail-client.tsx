@@ -56,6 +56,8 @@ const JobProfitability = dynamic(() => import("./job-profitability").then((m) =>
 const ScheduleJobDialog = dynamic(() => import("./schedule-job-dialog").then((m) => m.ScheduleJobDialog), { ssr: false });
 import { jobStatusColors, jobPriorityColors } from "@/lib/badge-colors";
 import { getCurrentStageNote, getJobStageLabel } from "@/lib/job-stages";
+import { parseSetup } from "@/lib/job-setup-steps";
+import { JobSetupChecklist } from "./job-setup-checklist";
 
 // Kept in sync with the `value`s in the TabsTrigger list below — used to
 // validate a `?tab=` query param (e.g. from the Approvals page's "Price &
@@ -140,6 +142,9 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
   const viewOnly = isJobViewOnly(isOffice, currentAssignedIds, currentUserId);
   const shownTab = viewOnly && !VIEW_ONLY_TABS.includes(activeTab) ? "overview" : activeTab;
   const highlightVariationId = searchParams.get("variation");
+  // `?setup=po,crew,cost_centre` — what New Job couldn't save (lib/job-setup-steps.ts).
+  // Office/admin only; read once.
+  const [setupPlan] = useState(() => (isOffice ? parseSetup((k) => searchParams.get(k)) : { steps: [], crewIds: [], costCentreId: null }));
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
@@ -409,6 +414,15 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
           </div>
         )}
         {!viewOnly && <SentBackBanner job={job} className="mx-6 mt-4" />}
+        {isOffice && setupPlan.steps.length > 0 && (
+          <JobSetupChecklist
+            jobId={job.id}
+            plan={setupPlan}
+            staff={staff}
+            onOpenPoTab={() => setActiveTab("po")}
+            onOpenSchedule={openSchedule}
+          />
+        )}
         <Tabs value={shownTab} onValueChange={(v) => setActiveTab(v ?? "overview")} className="h-full flex flex-col">
           <div className="bg-white border-b px-6 overflow-x-auto">
             <TabsList className="h-auto bg-transparent p-0 gap-0 flex w-max min-w-full">

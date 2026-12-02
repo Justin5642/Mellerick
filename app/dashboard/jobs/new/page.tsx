@@ -20,6 +20,7 @@ import { CustomerPicker } from "@/components/customer-picker";
 import { AddSiteDialog } from "@/components/site-add-dialog";
 import { SitePicker } from "@/components/job/site-picker";
 import { setJobAssignments, type ScheduleWriteClient } from "@/lib/schedule-dispatch";
+import { setupQuery } from "@/lib/job-setup-steps";
 import { cn } from "@/lib/utils";
 import { ScheduleFields } from "@/components/job/schedule-fields";
 import { BuilderPoLines, blankLine, type StageOption } from "@/components/job/builder-po-lines";
@@ -243,8 +244,6 @@ export default function NewJobPage() {
       if (!crew.ok) {
         console.error("New job crew not saved:", crew.error);
         crewFailed = true;
-        const missing = assignees.slice(1).map((id) => staff.find((s) => s.id === id)?.full_name ?? "a technician");
-        toast.error(`Job created, but ${missing.join(" and ")} couldn't be assigned. Add them from Schedule Job on the job.`);
       }
     }
     let poSaved = true;
@@ -266,20 +265,17 @@ export default function NewJobPage() {
       // After the crew and the cost centre, so each technician's booking gets its calendar event.
       fetch(`/api/jobs/${data.id}/sync-calendar`, { method: "POST" }).catch(() => {});
     }
-    if (data?.id && !poSaved) {
-      // The job is real; only its PO is missing. Send them to it.
-      toast.error("Job created, but its PO didn't save. Add it on the job's PO tab.");
-      window.location.href = `/dashboard/jobs/${data.id}?tab=po`;
-      return;
-    }
-    if (data?.id && costCentreFailed) {
-      toast.error("Job created, but its bookings have no cost centre yet. Pick one in Schedule Job.");
-      window.location.href = `/dashboard/jobs/${data.id}?schedule=1`;
-      return;
-    }
-    if (data?.id && crewFailed) {
-      // The job exists with its first technician; open it to add the rest.
-      window.location.href = `/dashboard/jobs/${data.id}`;
+    // Anything that didn't save: land on the job with a "Next steps" card
+    // (lib/job-setup-steps.ts) — Retry for the crew and cost centre, the PO
+    // tab for the PO — instead of a "Job created, but…" toast.
+    const setup = setupQuery({
+      po: !!data?.id && !poSaved,
+      crewIds: crewFailed ? assignees : null,
+      costCentreId: costCentreFailed ? costCentreForBookings : null,
+    });
+    if (data?.id && setup) {
+      toast.warning("Job created — a few things still need doing.");
+      window.location.href = `/dashboard/jobs/${data.id}?${setup}`;
       return;
     }
     toast.success("Job created successfully");
