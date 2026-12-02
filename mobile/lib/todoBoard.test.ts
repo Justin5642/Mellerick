@@ -6,7 +6,7 @@ import { describeDragOut, jobPatchAfterDrop, newBookingClashes, planDragOut, pla
 import { fitsGap, parseGapHours, sortTodoJobs, todoHours } from "./todoList";
 
 describe("todoBoard on the phone", () => {
-  it("books a to-do job with no estimate All day, a short one after the technician's last booking", () => {
+  it("books a unscheduled job with no estimate All day, a short one after the technician's last booking", () => {
     const allDay = planTodoDrop({ jobId: "j", staffId: "dave", dateKey: "2026-11-19", estimateHours: null });
     expect(allDay).toMatchObject({ job_id: "j", staff_id: "dave", cost_center_id: null, all_day: true, daily: false });
     expect(allDay.starts_at).toBe("2026-11-18T20:00:00.000Z"); // 07:00 Melbourne (UTC+11)
@@ -36,7 +36,7 @@ describe("todoBoard on the phone", () => {
     expect(planDragOut(b, [b], "in_progress")).toEqual({ kind: "remove", reason: "in-progress", otherBookings: 0 });
     expect(planDragOut(b, [b], "completed").kind).toBe("refuse");
     expect(describeDragOut({ kind: "list", status: "pending" }, { jobNumber: 123, who: "Dave", when: "Thursday" }).title).toBe(
-      "Take #123 off Dave's Thursday and put it back on the to-do list?",
+      "Take #123 off Dave's Thursday and put it back on Unscheduled?",
     );
     expect(jobPatchAfterDrop("pending")).toEqual({ todo_listed_at: null, todo_listed_by: null, status: "scheduled" });
     expect(jobPatchAfterDrop("on_hold")).toEqual({ todo_listed_at: null, todo_listed_by: null });

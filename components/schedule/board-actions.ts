@@ -59,7 +59,7 @@ export type BookingMenuItem = { action: BookingMenuAction; label: string; disabl
 /**
  * What the menu offers for a booking. A `closed` (completed/cancelled) job's
  * booking offers only "Open job" — the board shows completed jobs greyed
- * beside the open ones (24 Nov 2026), and copy / cut / back to the to-do list
+ * beside the open ones (24 Nov 2026), and copy / cut / back to Unscheduled
  * would all be refused (0096). `unsaved` (a stand-in still waiting for its
  * row, or one derived from the job window on a database without bookings)
  * shows the rest greyed with the reason.
@@ -86,7 +86,7 @@ export function bookingMenuItems(opts: {
     { action: "schedule", label: "Edit this job's schedule…", disabled: opts.closed ? `This job is ${opts.closed}` : undefined },
     { action: "open", label: "Open job" },
   ];
-  if (opts.canTodo) items.push({ action: "todo", label: "Back to to-do list", disabled: blocked });
+  if (opts.canTodo) items.push({ action: "todo", label: "Back to Unscheduled", disabled: blocked });
   if (opts.missed) {
     items.push({
       action: "missed",
@@ -148,7 +148,7 @@ export type BoardMode<T = unknown> =
   | { kind: "cut"; pickup: Pickup }
   /** "Copy": every click pastes a copy there; Esc / Done ends it. */
   | { kind: "copy"; pickup: Pickup; jobNumber: number }
-  /** A to-do job picked to place (tap-to-place). */
+  /** An unscheduled job picked to place (tap-to-place). */
   | { kind: "todo"; job: T }
   /** "Schedule": the next click opens the job's Schedule dialog on that technician and day. */
   | { kind: "schedule"; job: ScheduleJobPick };

@@ -21,7 +21,7 @@ interface Props {
   poAllocatedHours: number;
 }
 
-// Office/admin header control for the to-do list: jobs office has set aside
+// Office/admin header control for Unscheduled: jobs office has set aside
 // to drop into a schedule gap (see the To-do tab on /dashboard/schedule).
 // Listing is manual; leaving is automatic — a database trigger clears
 // todo_listed_at once the job is scheduled, so there is no "scheduled but
@@ -61,17 +61,17 @@ export function JobTodoControl({ jobId, currentUserId, status, todoListedAt, est
       .select("todo_listed_at");
     setSaving(false);
     if (error || count === 0) {
-      toast.error(error?.message ?? "Couldn't add the job to the to-do list");
+      toast.error(error?.message ?? "Couldn't add the job to Unscheduled");
       return;
     }
     // The trigger refuses to list a job that is already scheduled/in progress/
     // closed; the write "succeeds" but the flag comes back null.
     if (!data?.[0]?.todo_listed_at) {
-      toast.error("This job is already scheduled, so it can't go on the to-do list");
+      toast.error("This job is already scheduled, so it can't go on Unscheduled");
       router.refresh();
       return;
     }
-    toast.success("Added to the to-do list");
+    toast.success("Added to Unscheduled");
     setOpen(false);
     router.refresh();
   }
@@ -84,24 +84,24 @@ export function JobTodoControl({ jobId, currentUserId, status, todoListedAt, est
       .eq("id", jobId);
     setSaving(false);
     if (error || count === 0) {
-      toast.error(error?.message ?? "Couldn't remove the job from the to-do list");
+      toast.error(error?.message ?? "Couldn't remove the job from Unscheduled");
       return;
     }
-    toast.success("Removed from the to-do list");
+    toast.success("Removed from Unscheduled");
     router.refresh();
   }
 
   if (todoListedAt) {
     return (
       <span className="inline-flex items-center gap-1 text-xs font-medium pl-2.5 pr-1 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
-        On to-do list{current.hours !== null ? ` · ${formatHours(current.hours)}` : ""}
+        Unscheduled{current.hours !== null ? ` · ${formatHours(current.hours)}` : ""}
         <button
           type="button"
           onClick={removeFromList}
           disabled={saving}
           className="ml-0.5 rounded-full p-0.5 hover:bg-indigo-200 disabled:opacity-50"
-          title="Remove from to-do list"
-          aria-label="Remove from to-do list"
+          title="Remove from Unscheduled"
+          aria-label="Remove from Unscheduled"
         >
           <X className="w-3 h-3" />
         </button>
@@ -115,14 +115,14 @@ export function JobTodoControl({ jobId, currentUserId, status, todoListedAt, est
     <>
       <Button variant="outline" size="sm" className="gap-1.5" onClick={openDialog}>
         <ListPlus className="w-4 h-4" />
-        Add to to-do list
+        Add to Unscheduled
       </Button>
       <Dialog open={open} onOpenChange={(o) => !saving && setOpen(o)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add to to-do list</DialogTitle>
+            <DialogTitle>Add to Unscheduled</DialogTitle>
             <DialogDescription>
-              The job shows on the Schedule page&apos;s To-do list until it&apos;s scheduled, then drops off by itself.
+              The job shows on the Schedule page&apos;s Unscheduled tab until it&apos;s scheduled, then drops off by itself.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">

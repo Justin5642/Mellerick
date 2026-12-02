@@ -20,7 +20,7 @@ const SAT = "2026-11-21";
 const at = (dateKey: string, hhmm: string) => fromBusinessInputValue(`${dateKey}T${hhmm}`);
 const wall = (iso: string | null) => (iso ? toBusinessInputValue(iso).slice(11, 16) : null);
 
-describe("unbookedHours — the gap the to-do list fills", () => {
+describe("unbookedHours — the gap Unscheduled fills", () => {
   it("a standard day less what is booked", () => {
     expect(unbookedHours({ dateKey: THU, todayKey: THU, bookedHours: 3 })).toEqual({ kind: "free", hours: 5 });
     expect(unbookedHours({ dateKey: THU, todayKey: THU, bookedHours: 0 })).toEqual({ kind: "free", hours: STANDARD_DAY_HOURS });
@@ -46,7 +46,7 @@ describe("unbookedHours — the gap the to-do list fills", () => {
   });
 });
 
-describe("planTodoDrop — a to-do job dropped on a day", () => {
+describe("planTodoDrop — a unscheduled job dropped on a day", () => {
   it("no estimate: one all-day booking (7:00–15:30) for that technician, no cost centre", () => {
     const b = planTodoDrop({ jobId: "j1", staffId: "dave", dateKey: THU, estimateHours: null });
     expect(b).toMatchObject({ job_id: "j1", staff_id: "dave", cost_center_id: null, daily: false, all_day: true });
@@ -120,7 +120,7 @@ describe("jobPatchAfterDrop", () => {
   });
 });
 
-describe("planDragOut — a booking dropped on the to-do list", () => {
+describe("planDragOut — a booking dropped on Unscheduled", () => {
   const b1 = { id: "b1", job_id: "j1" };
   const b2 = { id: "b2", job_id: "j1" };
   const other = { id: "x", job_id: "j2" };
@@ -149,7 +149,7 @@ describe("planDragOut — a booking dropped on the to-do list", () => {
 
   it("says what it will do", () => {
     const list = describeDragOut({ kind: "list", status: "pending" }, { jobNumber: 123, who: "Dave", when: "Thursday" });
-    expect(list.title).toBe("Take #123 off Dave's Thursday and put it back on the to-do list?");
+    expect(list.title).toBe("Take #123 off Dave's Thursday and put it back on Unscheduled?");
     expect(list.detail).toMatch(/Pending/);
     const remove = describeDragOut({ kind: "remove", reason: "other-bookings", otherBookings: 2 }, { jobNumber: 123, who: "Dave", when: "Thursday" });
     expect(remove.title).toBe("Take #123 off Dave's Thursday?");
