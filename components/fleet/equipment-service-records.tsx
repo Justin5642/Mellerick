@@ -24,6 +24,7 @@ import {
   type ServiceRecord,
 } from "@/lib/service-due";
 import { userMessage } from "@/lib/user-message";
+import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 const NEW_EXPENSE = "__new__";
 const NO_EXPENSE = "";
@@ -275,7 +276,7 @@ export function EquipmentServiceRecords({
   }
 
   async function remove(r: ServiceRecord) {
-    if (!window.confirm(`Delete the ${formatDate(r.service_date)} service record? Its cost (if any) stays in the Expenses tab.`)) return;
+    if (!(await confirmDialog(confirmFromText(`Delete the ${formatDate(r.service_date)} service record? Its cost (if any) stays in the Expenses tab.`, { destructive: true })))) return;
     const { error, count } = await supabase.from("equipment_service_records").delete({ count: "exact" }).eq("id", r.id);
     if (error || count === 0) {
       toast.error(userMessage(error, "The service record could not be deleted."));

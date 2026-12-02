@@ -27,6 +27,7 @@ import {
 } from "@/lib/mistake-costs";
 import { loadCostSources, loadMistakes, withMoney, type MistakeWithMoney, type SourceInfo, type TrackingMode } from "@/lib/mistakes-data";
 import { LinkCostDialog } from "./link-cost-dialog";
+import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 // The office's mistake review (Justin, 25 Nov 2026 — "crew raise, office
 // costs"): every mistake with what it cost — LINKED lines (costs the CRM
@@ -350,7 +351,7 @@ function HeaderEditor({ m, lookups, costCenters, onChanged }: { m: MistakeWithMo
   }
 
   async function remove() {
-    if (!window.confirm("Delete this mistake and its cost lines? Linked costs stay on the job; only the link goes.")) return;
+    if (!(await confirmDialog(confirmFromText("Delete this mistake and its cost lines? Linked costs stay on the job; only the link goes.", { destructive: true })))) return;
     const { error, count } = await createClient().from("job_mistakes").delete({ count: "exact" }).eq("id", m.id);
     if (error || count === 0) {
       if (error) console.error("mistake delete failed:", error.message);
@@ -467,7 +468,7 @@ function CostLines({ m, lines, sources, info, onChanged }: { m: MistakeWithMoney
   }
 
   async function removeLine(l: MistakeCostLine) {
-    if (!window.confirm(l.source === "manual" ? "Remove this cost line?" : "Unlink this cost? The record itself stays on the job.")) return;
+    if (!(await confirmDialog(confirmFromText(l.source === "manual" ? "Remove this cost line?" : "Unlink this cost? The record itself stays on the job.", { destructive: true })))) return;
     const { error } = await createClient().from("mistake_cost_lines").delete().eq("id", l.id);
     if (error) {
       console.error("mistake cost line delete failed:", error.message);
@@ -672,7 +673,7 @@ function ResponsibilityEditor({ m, staff, current, onChanged }: { m: MistakeWith
 function StatusBar({ m, hasLines, onChanged }: { m: MistakeWithMoney; hasLines: boolean; onChanged: () => void }) {
   const [saving, setSaving] = useState(false);
   async function setStatus(status: string) {
-    if (status === "closed" && !hasLines && !window.confirm("Close this mistake with no cost on it?")) return;
+    if (status === "closed" && !hasLines && !(await confirmDialog(confirmFromText("Close this mistake with no cost on it?", {})))) return;
     setSaving(true);
     const { error } = await createClient().from("job_mistakes").update({ status }).eq("id", m.id);
     setSaving(false);

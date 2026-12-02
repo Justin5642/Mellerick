@@ -22,6 +22,7 @@ import { KmLookupButton } from "./km-lookup-button";
 import { floatTripEnds } from "@/lib/distance-trip";
 import { meterNote, prefillMeters, type MeterReadings } from "@/lib/komtrax-meter";
 import { userMessage } from "@/lib/user-message";
+import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 // The job's Day Works / Hire tab (Stage 1, Nov 2026). Hire and cartage are
 // their own lines under the job — never part of the quoted value or a progress
@@ -231,7 +232,7 @@ export function JobDayWorks({ jobId, readOnly = false }: Props) {
   }
 
   async function removeDraft(e: DayWorksEntry) {
-    if (!window.confirm(`Delete the ${e.equipment} entry for ${fmtDate(e.work_date)}?`)) return;
+    if (!(await confirmDialog(confirmFromText(`Delete the ${e.equipment} entry for ${fmtDate(e.work_date)}?`, { destructive: true })))) return;
     const { error, count } = await supabase.from("hire_entries").delete({ count: "exact" }).eq("id", e.id).eq("status", "draft");
     if (error || count === 0) return toast.error("Couldn't delete it — only unsigned entries can be deleted.");
     toast.success("Entry deleted");

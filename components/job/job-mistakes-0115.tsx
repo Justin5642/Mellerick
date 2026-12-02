@@ -22,6 +22,7 @@ import {
   type JobMistake,
   type MistakeForm,
 } from "@/lib/job-mistakes";
+import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 // Mistake costs on the job (Justin, 23 Nov 2026). On the Purchase Orders tab,
 // which office AND admin see (the Costing tab is admin only) and technicians
@@ -132,7 +133,7 @@ export function JobMistakes0115({ jobId, costCenters, staff }: Props) {
   }
 
   async function remove(m: JobMistake) {
-    if (!window.confirm(`Delete this mistake (${money(m.amount_ex_gst)})? It comes off the job's costs.`)) return;
+    if (!(await confirmDialog(confirmFromText(`Delete this mistake (${money(m.amount_ex_gst)})? It comes off the job's costs.`, { destructive: true })))) return;
     setDeletingId(m.id);
     const { error, count } = await createClient().from("job_mistakes").delete({ count: "exact" }).eq("id", m.id);
     setDeletingId(null);

@@ -25,6 +25,7 @@ import {
 import { loadVariationLinks, type VariationLink } from "@/lib/variation-links";
 import { VariationCosts, type LinkableCost } from "@/components/job/variation-costs";
 import { userMessage } from "@/lib/user-message";
+import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 interface VariationType {
   id: string;
@@ -306,7 +307,7 @@ export function JobVariations({
     if (
       logged &&
       (logged.hours > 0 || logged.running > 0) &&
-      !window.confirm(`${variationHoursText(logged)} against this variation. Rejecting it moves that time back to the stage (and unlinks its costs). Reject?`)
+      !(await confirmDialog(confirmFromText(`${variationHoursText(logged)} against this variation. Rejecting it moves that time back to the stage (and unlinks its costs). Reject?`, { destructive: true })))
     ) {
       return;
     }

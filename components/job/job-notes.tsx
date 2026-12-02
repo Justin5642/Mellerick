@@ -12,6 +12,7 @@ import { formatDate, formatTime } from "@/lib/date";
 import { JOB_STAGES, getJobStageLabel, getCurrentStageNote } from "@/lib/job-stages";
 import { useBrowserDictation } from "@/lib/use-browser-dictation";
 import { userMessage } from "@/lib/user-message";
+import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 interface Props {
   jobId: string;
@@ -149,7 +150,7 @@ export function JobNotes({ jobId, notes, onUpdate, currentUserId, stageNotes, on
   }
 
   async function deleteStageNote(note: any) {
-    if (!window.confirm(`Delete this stage note?\n\n"${String(note.content).slice(0, 120)}"`)) return;
+    if (!(await confirmDialog(confirmFromText(`Delete this stage note?\n\n"${String(note.content).slice(0, 120)}"`, { destructive: true })))) return;
     setStageBusy(true);
     const { data, error } = await supabase.from("job_stage_notes").delete().eq("id", note.id).select("id");
     setStageBusy(false);
