@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Two more job folders, for documents AND photos: Plans and Repairs.
 --
--- STATUS: DRAFT — not applied. Paste this file into the Supabase SQL editor,
+-- STATUS: applied 2026-12-02 (gate test passed). Was: Paste this file into the Supabase SQL editor,
 -- then supabase/tests/0126_repairs_plans_folders_test.sql, and trust only its
 -- final "0126 PASSED" row. Then change this line to applied, add the ledger row
 --   insert into supabase_migrations.schema_migrations (version,name)

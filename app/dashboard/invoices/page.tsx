@@ -10,19 +10,29 @@ import { INVOICE_LIST_COLUMNS, INVOICE_PAGE_SIZE, type InvoiceListRow } from "@/
 import { OwedToUs } from "@/components/invoice/owed-to-us";
 import { OWED_STATUSES, summarizeOwed, type OwedInvoice } from "@/lib/invoice-payments";
 import { dateKeyInBusinessTZ } from "@/lib/date";
+import { InvoiceSearchBar } from "@/components/invoice/invoice-search-bar";
+import { applyInvoiceFilter, isFiltered, parseStatusFilter, resolveInvoiceSearch } from "@/lib/invoice-search";
 
-export default async function InvoicesPage() {
+export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
+  const params = await searchParams;
+  const q = (params.q ?? "").trim().slice(0, 200);
+  const status = parseStatusFilter(params.status);
   const supabase = await createClient();
-  const [{ data: invoices, count: invoiceCount }, { data: readyJobs }, { data: unbilledVariations }, owedRes] = await Promise.all([
+  // Builders and job numbers in the box are looked up first (as the viewer),
+  // then the list is read with the resulting filter.
+  const search = await resolveInvoiceSearch(supabase, q, status);
+  if (search.error) console.error("invoices page: search lookup failed");
+  const filtered = isFiltered(search.filter);
+  const [{ data: invoices, count: invoiceCount, error: listError }, allCount, { data: readyJobs }, { data: unbilledVariations }, owedRes] = await Promise.all([
     // First page only, with the total for the header. Every invoice with every
     // column used to load here; the rest now come 50 at a time via Load more
     // (components/invoice/invoice-list.tsx, same columns and order).
-    supabase
-      .from("invoices")
-      .select(INVOICE_LIST_COLUMNS, { count: "exact" })
+    applyInvoiceFilter(supabase.from("invoices").select(INVOICE_LIST_COLUMNS, { count: "exact" }), search.filter)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(0, INVOICE_PAGE_SIZE - 1),
+    // The header's total when a search is narrowing the list.
+    filtered ? supabase.from("invoices").select("id", { count: "exact", head: true }) : null,
     supabase.from("jobs").select("id, job_number, title, customer_id, customers(name)").eq("ready_to_invoice", true).order("updated_at", { ascending: false }),
     // Catches the case ready_to_invoice can't: a job that already got its
     // first invoice, then had a variation approved later. Nothing else
@@ -40,6 +50,7 @@ export default async function InvoicesPage() {
       .select("id, invoice_number, title, total, amount_paid, due_date, status, customers(name)")
       .in("status", OWED_STATUSES),
   ]);
+  if (listError) console.error("invoices page: list unavailable", listError);
   if (owedRes.error) console.error("invoices page: owed summary unavailable", owedRes.error);
   const owed = owedRes.error ? null : summarizeOwed((owedRes.data ?? []) as unknown as OwedInvoice[], dateKeyInBusinessTZ(new Date()));
 
@@ -58,7 +69,8 @@ export default async function InvoicesPage() {
     existing.variationsCount += 1;
     queue.set(job.id, existing);
   }
-  const totalInvoices = invoiceCount ?? invoices?.length ?? 0;
+  const matchCount = invoiceCount ?? invoices?.length ?? 0;
+  const totalInvoices = filtered ? (allCount?.count ?? matchCount) : matchCount;
   const invoiceQueue = Array.from(queue.values()).sort((a, b) => (b.needsFirstInvoice ? 1 : 0) - (a.needsFirstInvoice ? 1 : 0));
 
   return (
@@ -66,17 +78,22 @@ export default async function InvoicesPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Invoices</h1>
-          <p className="text-slate-500 text-sm mt-1">{totalInvoices} total invoices</p>
+          <p className="text-slate-500 text-sm mt-1">
+            {filtered ? `${matchCount} of ${totalInvoices} invoices` : `${totalInvoices} total invoices`}
+          </p>
         </div>
         <Link href="/dashboard/invoices/new">
           <Button className="gap-2"><Plus className="w-4 h-4" />New Invoice</Button>
         </Link>
       </div>
 
+      <InvoiceSearchBar initialQuery={q} status={status} />
+
       {/* Ready to Invoice queue — every job that either never got an
           invoice, or has an approved variation still sitting unbilled,
           lands here so nothing gets missed. */}
-      {invoiceQueue.length > 0 && (
+      {/* Hidden while searching, so the results sit right under the box. */}
+      {!filtered && invoiceQueue.length > 0 && (
         <Card className="border-amber-200 bg-amber-50/50">
           <div className="flex items-center gap-2 px-6 py-4 border-b border-amber-100">
             <AlertCircle className="w-4 h-4 text-amber-600" />
@@ -112,9 +129,15 @@ export default async function InvoicesPage() {
         </Card>
       )}
 
-      {owed && <OwedToUs summary={owed} />}
+      {!filtered && owed && <OwedToUs summary={owed} />}
 
-      <InvoiceList initialInvoices={(invoices ?? []) as InvoiceListRow[]} total={totalInvoices} />
+      {listError && <p className="text-sm text-red-500">Couldn&apos;t load invoices. Refresh to try again.</p>}
+      <InvoiceList
+        key={`${q}|${status}`}
+        initialInvoices={(invoices ?? []) as InvoiceListRow[]}
+        total={matchCount}
+        filter={search.filter}
+      />
     </div>
   );
 }

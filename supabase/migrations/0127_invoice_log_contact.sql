@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Invoices: a contact / supervisor, a site for manual invoices, and a log.
 --
--- STATUS: DRAFT — not yet applied. Paste this file into the Supabase SQL
+-- STATUS: applied 2026-12-02 (gate test passed). Was: Paste this file into the Supabase SQL
 -- editor, then supabase/tests/0127_invoice_log_contact_test.sql, and trust
 -- only its final "0127 PASSED" row. Then change this line to applied, add the
 -- ledger row ('0127','invoice_log_contact') and regenerate types. No PowerSync

@@ -6,7 +6,7 @@
 export const INVOICE_PAGE_SIZE = 50;
 
 // Only what a row renders.
-export const INVOICE_LIST_COLUMNS = "id, invoice_number, title, due_date, total, status, customers(name)";
+export const INVOICE_LIST_COLUMNS = "id, invoice_number, title, due_date, total, status, customer_po, customers(name, company)";
 
 export type InvoiceListRow = {
   id: string;
@@ -15,5 +15,6 @@ export type InvoiceListRow = {
   due_date: string | null;
   total: number | string | null;
   status: string;
-  customers: { name: string | null } | null;
+  customer_po?: string | null;
+  customers: { name: string | null; company?: string | null } | null;
 };
