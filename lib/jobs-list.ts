@@ -33,3 +33,43 @@ export function latestStageByJob(
   return into;
 }
 
+// ---------------------------------------------------------------------------
+// The Jobs list search filter (UX audit Phase 4, Dec 2026).
+//
+// It used to OR `status.ilike.%q%` and `priority.ilike.%q%` into every search.
+// Those short columns have no index a contains-search can use, and one
+// unindexable term in an OR makes the whole OR a full scan of jobs — twice per
+// search (the page and its exact count): ~44 ms each on 20k jobs. Matching the
+// word against the KNOWN statuses / priorities instead finds the same jobs and
+// leaves title / description (trigram indexes, 0132), job number, customer and
+// site ids — all indexed — so the database answers in well under 1 ms.
+// ---------------------------------------------------------------------------
+
+export const JOB_STATUSES = ["pending", "scheduled", "in_progress", "on_hold", "completed", "cancelled"] as const;
+export const JOB_PRIORITIES = ["low", "normal", "high", "urgent"] as const;
+
+/** Known values whose key or label ("in_progress" / "in progress") contains the word. */
+export function matchingValues(values: readonly string[], q: string): string[] {
+  const word = q.trim().toLowerCase();
+  if (!word) return [];
+  return values.filter((v) => v.includes(word) || v.replace(/_/g, " ").includes(word));
+}
+
+/**
+ * The PostgREST `or=(…)` filter for a Jobs list search: title / description
+ * contain the word, the job number is it, the customer or site matched it (ids
+ * resolved first), or the status / priority is one whose name contains it.
+ */
+export function jobSearchFilter(q: string, customerIds: readonly string[], siteIds: readonly string[]): string {
+  const ors = [`title.ilike.%${q}%`, `description.ilike.%${q}%`];
+  const num = q.replace(/^#/, "");
+  if (/^\d+$/.test(num)) ors.push(`job_number.eq.${num}`);
+  const statuses = matchingValues(JOB_STATUSES, q);
+  if (statuses.length) ors.push(`status.in.(${statuses.join(",")})`);
+  const priorities = matchingValues(JOB_PRIORITIES, q);
+  if (priorities.length) ors.push(`priority.in.(${priorities.join(",")})`);
+  if (customerIds.length) ors.push(`customer_id.in.(${customerIds.join(",")})`);
+  if (siteIds.length) ors.push(`site_id.in.(${siteIds.join(",")})`);
+  return ors.join(",");
+}
+

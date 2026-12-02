@@ -1,4 +1,4 @@
-// Rework bookings (0131, draft; Justin, 2 Dec 2026): a booking can be "rework for a
+// Rework bookings (0131; Justin, 2 Dec 2026): a booking can be "rework for a
 // mistake". The booking keeps its cost centre (e.g. Below Ground); the database
 // links the work clocked on it to the mistake (mistake_cost_lines, booking_id
 // set), so it counts as the mistake's cost inside that cost centre and against

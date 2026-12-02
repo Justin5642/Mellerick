@@ -6,7 +6,6 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { JobSupplierBills } from "@/components/job/job-supplier-bills";
 import { isJobViewOnly, VIEW_ONLY_TABS } from "@/lib/job-view-only";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,9 +13,6 @@ import { ArrowLeft, Briefcase, FileText, Image, List, MessageSquare, PenLine, Cl
 import Link from "next/link";
 import { JobOverview } from "./job-overview";
 import { SentBackBanner } from "./sent-back-banner";
-import { DeleteJobDialog } from "./delete-job-dialog";
-import { CopyJobDialog } from "./copy-job-dialog";
-import { SaveTemplateDialog } from "./save-template-dialog";
 import { JobHoursScoreboard } from "./job-hours-scoreboard";
 import { JobTodoControl } from "./job-todo-control";
 import { linkableCosts } from "./variation-costs";
@@ -51,6 +47,12 @@ const JobExpenses = dynamic(() => import("./job-expenses").then((m) => m.JobExpe
 const JobEquipment = dynamic(() => import("./job-equipment").then((m) => m.JobEquipment), { loading: TabLoading });
 const JobDayWorks = dynamic(() => import("./job-day-works").then((m) => m.JobDayWorks), { loading: TabLoading });
 const JobProfitability = dynamic(() => import("./job-profitability").then((m) => m.JobProfitability), { loading: TabLoading });
+const JobSupplierBills = dynamic(() => import("./job-supplier-bills").then((m) => m.JobSupplierBills), { loading: TabLoading });
+// Dialogs opened from the header (Phase 4, Dec 2026): fetched and mounted the
+// first time they are opened, like the Schedule dialog below.
+const DeleteJobDialog = dynamic(() => import("./delete-job-dialog").then((m) => m.DeleteJobDialog), { ssr: false });
+const CopyJobDialog = dynamic(() => import("./copy-job-dialog").then((m) => m.CopyJobDialog), { ssr: false });
+const SaveTemplateDialog = dynamic(() => import("./save-template-dialog").then((m) => m.SaveTemplateDialog), { ssr: false });
 // The schedule wizard is mounted on first open (it re-seeds itself on every
 // open anyway), so its code is only fetched when someone clicks Schedule Job.
 const ScheduleJobDialog = dynamic(() => import("./schedule-job-dialog").then((m) => m.ScheduleJobDialog), { ssr: false });
@@ -151,6 +153,14 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
+  // Each header dialog is mounted the first time it opens (its code is a
+  // separate chunk) and stays mounted so it can animate closed.
+  const [dialogsMounted, setDialogsMounted] = useState({ delete: false, copy: false, template: false });
+  useEffect(() => {
+    if (deleteOpen || copyOpen || templateOpen) {
+      setDialogsMounted((m) => ({ delete: m.delete || deleteOpen, copy: m.copy || copyOpen, template: m.template || templateOpen }));
+    }
+  }, [deleteOpen, copyOpen, templateOpen]);
   // `?schedule=1` (the Schedule page's To-do list "Schedule" action) opens the
   // schedule wizard straight away. Office/admin only — the same people that
   // list reaches; a technician following the link just gets the job page.
@@ -632,20 +642,22 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
         </Tabs>
       </div>
 
-      {isOffice && (
+      {isOffice && dialogsMounted.copy && (
         <CopyJobDialog jobId={job.id} jobNumber={job.job_number} jobTitle={job.title} open={copyOpen} onOpenChange={setCopyOpen} />
       )}
-      {isOffice && (
+      {isOffice && dialogsMounted.template && (
         <SaveTemplateDialog jobId={job.id} jobTitle={job.title} open={templateOpen} onOpenChange={setTemplateOpen} />
       )}
 
-      <DeleteJobDialog
-        jobId={job.id}
-        jobNumber={job.job_number}
-        jobTitle={job.title}
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-      />
+      {dialogsMounted.delete && (
+        <DeleteJobDialog
+          jobId={job.id}
+          jobNumber={job.job_number}
+          jobTitle={job.title}
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+        />
+      )}
 
       {scheduleMounted && (
         <ScheduleJobDialog

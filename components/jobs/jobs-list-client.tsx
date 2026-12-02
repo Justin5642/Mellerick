@@ -12,7 +12,7 @@ import { formatScheduleDates } from "@/lib/schedule-form";
 import { ListPageSkeleton } from "@/components/ui/loading-skeletons";
 import { jobStatusColors, jobPriorityColors } from "@/lib/badge-colors";
 import { getJobStageLabel } from "@/lib/job-stages";
-import { BASE_COLUMNS, LIST_COLUMNS, PAGE_SIZE, latestStageByJob, type StageInfo } from "@/lib/jobs-list";
+import { BASE_COLUMNS, LIST_COLUMNS, PAGE_SIZE, jobSearchFilter, latestStageByJob, type StageInfo } from "@/lib/jobs-list";
 import { userMessage } from "@/lib/user-message";
 
 // Strip characters that would break a PostgREST or() filter string.
@@ -66,12 +66,8 @@ export function JobsListClient({
           supabase.from("customers").select("id").ilike("name", `%${q}%`).limit(200),
           supabase.from("sites").select("id").or(`name.ilike.%${q}%,address_line1.ilike.%${q}%,suburb.ilike.%${q}%`).limit(200),
         ]);
-        const ors = [`title.ilike.%${q}%`, `description.ilike.%${q}%`, `status.ilike.%${q}%`, `priority.ilike.%${q}%`];
-        const num = q.replace(/^#/, "");
-        if (/^\d+$/.test(num)) ors.push(`job_number.eq.${num}`);
-        if (customers?.length) ors.push(`customer_id.in.(${customers.map((c) => c.id).join(",")})`);
-        if (sites?.length) ors.push(`site_id.in.(${sites.map((s) => s.id).join(",")})`);
-        filter = ors.join(",");
+        // Indexed terms only — see jobSearchFilter (lib/jobs-list.ts).
+        filter = jobSearchFilter(q, (customers ?? []).map((c) => c.id), (sites ?? []).map((s) => s.id));
       }
       const run = (columns: string) => {
         let builder = supabase.from("jobs").select(columns, { count: "exact" });

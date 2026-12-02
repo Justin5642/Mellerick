@@ -2,7 +2,7 @@
 -- Rework bookings: schedule someone to fix a mistake, and their time is the
 -- mistake's cost.
 --
--- STATUS: DRAFT — not applied. Paste this file into the Supabase SQL editor,
+-- STATUS: applied 2026-12-02 (gate test passed). Was: Paste this file into the Supabase SQL editor,
 -- then supabase/tests/0131_booking_rework_test.sql, and trust only its final
 -- "0131 PASSED" row. Then change this line to applied, add the ledger row
 -- ('0131','booking_rework') and regenerate types. No PowerSync redeploy:

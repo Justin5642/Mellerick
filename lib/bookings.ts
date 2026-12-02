@@ -52,7 +52,7 @@ export interface JobBooking {
   missed_reason?: string | null;
   missed_note?: string | null;
   /**
-   * Rework (0131, draft): this booking is to fix that mistake (job_mistakes), and the
+   * Rework (0131): this booking is to fix that mistake (job_mistakes), and the
    * work clocked on it is linked to the mistake. Absent on a database without
    * the column (readers retry without it — isMissingReworkColumn).
    */
@@ -75,7 +75,7 @@ export const BOOKING_COLUMNS = "id, job_id, staff_id, cost_center_id, starts_at,
  */
 export const BOOKING_NOTE_COLUMN = "note";
 
-/** The rework column (0131, draft), selected beside BOOKING_COLUMNS by the office readers. */
+/** The rework column (0131), selected beside BOOKING_COLUMNS by the office readers. */
 export const BOOKING_REWORK_COLUMN = "mistake_id";
 
 /** What PostgREST answers when job_bookings.mistake_id does not exist yet (0131 not applied). */
@@ -262,7 +262,7 @@ export interface BookingDraft {
   /** The scheduling note for this row's booking(s) (0109). Empty = none. */
   note?: string | null;
   /**
-   * Rework (0131, draft): the mistake this row's booking(s) fix. null = none;
+   * Rework (0131): the mistake this row's booking(s) fix. null = none;
    * undefined = the dialog doesn't know (no 0131) — never written.
    */
   mistakeId?: string | null;
@@ -274,7 +274,7 @@ export type BookingInsert = BookingWindowColumns & {
   cost_center_id: string | null;
   /** Only present when there is one — a write without a note never names the column. */
   note?: string | null;
-  /** Only present when there is one (0131, draft). */
+  /** Only present when there is one (0131). */
   mistake_id?: string | null;
 };
 export type BookingUpdate = {
