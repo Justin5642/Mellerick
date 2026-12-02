@@ -6,7 +6,7 @@ import { goBackOrHome } from "../../lib/backTarget";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../../lib/supabase";
 import { getJob } from "../../lib/data/reads/jobs";
-import { colors, statusColors } from "../../lib/theme";
+import { colors, statusColors, MIN_TOUCH } from "../../lib/theme";
 import { ScreenError } from "../../design/components/ScreenError";
 import { useIsOfficeOrAdmin } from "../../design/guards/useRole";
 import { RoleGate } from "../../design/guards/RoleGate";
@@ -48,6 +48,9 @@ import { bookingsNeedingReassignment, leaveDateLabel, leaveDayLabel, NEEDS_REASS
 import { shiftDateKey } from "../../lib/date";
 import { bookingWindow, mergePendingBookings } from "../../lib/bookings";
 import { useDataLayer } from "../../lib/data/DataProvider";
+import { TechNavBar, TechNavMenu, TodayActions, EXTRAS_KEYS, type TodayAction } from "../../components/job/tech-job-nav";
+import { ClockedOnBanner } from "../../components/ClockedOnBanner";
+import { listMyOpenWorkEntries } from "../../lib/data/reads/clock";
 
 const TABS = [
   { key: "overview", label: "Overview" },
@@ -114,6 +117,9 @@ export default function JobDetailScreen() {
     if (tabParam) setTab(initialTab(tabParam));
   }, [tabParam, editParam]);
   const [editing, setEditing] = useState(false);
+  // Technician navigation (UX audit, Dec 2026): Today / Extras ▾ / All ▾.
+  const [techMenu, setTechMenu] = useState<"extras" | "all" | null>(null);
+  const [clockedOnHere, setClockedOnHere] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   // `?schedule=1&tech=&day=` — the Schedule tab's "Schedule an existing job"
   // (20 Nov 2026): open the Schedule Job sheet once the job has loaded, with a
@@ -255,6 +261,24 @@ export default function JobDetailScreen() {
       void loadJob();
     }, [loadJob])
   );
+
+  // Is this technician clocked on to THIS job? Drives the Today home's
+  // Clock on / Clock off button. Local first, money-free; re-read on every
+  // outbox change and tab switch.
+  useEffect(() => {
+    if (!userId) return;
+    let live = true;
+    const read = () =>
+      listMyOpenWorkEntries(userId)
+        .then((rows) => live && setClockedOnHere(rows.some((r) => r.jobId === id)))
+        .catch(() => {});
+    read();
+    const off = layer?.outbox.onChange(read);
+    return () => {
+      live = false;
+      off?.();
+    };
+  }, [userId, id, layer, tab]);
 
   // Office/admin quick-edit of a job's own fields (offline-durable, preserve-on-
   // update). Applies the change optimistically; completion is still owned by the
@@ -422,9 +446,18 @@ export default function JobDetailScreen() {
   const activeTab: TabKey = visibleTabs.some((t) => t.key === tab) ? tab : "overview";
 
   const sc = statusColors[job.status] ?? statusColors.pending;
+  // Technicians on the job get Today / Extras / All instead of eleven tabs;
+  // office and admin keep the strip. View-only keeps its short strip too.
+  const techMode = !isOfficeOrAdmin && !viewOnly;
+  const extrasSections = visibleTabs.filter((t) => EXTRAS_KEYS.has(t.key));
+  const onTodayAction = (a: TodayAction) => {
+    const target: Record<TodayAction, TabKey> = { clock: "time", photo: "photos", note: "notes", finish: "signature" };
+    setTab(target[a]);
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
+      <ClockedOnBanner />
       <View style={styles.header}>
         <Text style={styles.title} numberOfLines={1}>
           #{job.job_number} — {job.title}
@@ -518,15 +551,35 @@ export default function JobDetailScreen() {
       </Text>
       )}
 
-      <View style={styles.tabBarWrap}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabBar}>
-          {visibleTabs.map((t) => (
-            <TouchableOpacity key={t.key} style={[styles.tab, activeTab === t.key && styles.tabActive]} onPress={() => setTab(t.key)}>
-              <Text style={[styles.tabText, activeTab === t.key && styles.tabTextActive]}>{t.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
+      {techMode ? (
+        <>
+          <TechNavBar active={activeTab} sections={visibleTabs} onToday={() => setTab("overview")} onOpenMenu={setTechMenu} />
+          <TechNavMenu
+            open={techMenu !== null}
+            title={techMenu === "extras" ? "Extras" : "All sections"}
+            sections={techMenu === "extras" ? extrasSections : visibleTabs.map((t) => (t.key === "overview" ? { ...t, label: "Today" } : t))}
+            active={activeTab}
+            onPick={(k) => setTab(k)}
+            onClose={() => setTechMenu(null)}
+          />
+        </>
+      ) : (
+        <View style={styles.tabBarWrap}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabBar} accessibilityRole="tablist">
+            {visibleTabs.map((t) => (
+              <TouchableOpacity
+                key={t.key}
+                style={[styles.tab, activeTab === t.key && styles.tabActive]}
+                onPress={() => setTab(t.key)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: activeTab === t.key }}
+              >
+                <Text style={[styles.tabText, activeTab === t.key && styles.tabTextActive]} maxFontSizeMultiplier={1.3}>{t.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      )}
 
       {/* automaticallyAdjustKeyboardInsets: iOS scrolls the field being typed in
           above the keyboard — it used to sit behind it (Justin, 21 Oct 2026,
@@ -536,6 +589,9 @@ export default function JobDetailScreen() {
           <View style={styles.viewOnlyBanner}>
             <Text style={styles.viewOnlyText}>View only — you're not assigned to this job.</Text>
           </View>
+        )}
+        {techMode && activeTab === "overview" && (
+          <TodayActions clockedOn={clockedOnHere} onAction={onTodayAction} canFinish={visibleTabs.some((t) => t.key === "signature")} />
         )}
         {/* Sent back by the office (0122): the crew and office, never view-only. */}
         {!viewOnly && <SentBackBanner job={job} />}
@@ -773,22 +829,22 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   title: { fontSize: 17, fontWeight: "700", color: colors.slate900, flex: 1 },
-  billingBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1, borderColor: colors.blue100, backgroundColor: colors.blue100 },
-  billingText: { fontSize: 12, fontWeight: "700", color: colors.blue600 },
-  scheduleBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.blue600 },
+  billingBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, minHeight: MIN_TOUCH, borderRadius: 999, borderWidth: 1, borderColor: colors.blue100, backgroundColor: colors.blue100 },
+  billingText: { fontSize: 14, fontWeight: "700", color: colors.blue600 },
+  scheduleBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, minHeight: MIN_TOUCH, borderRadius: 999, backgroundColor: colors.blue600 },
   scheduleBtnClosed: { backgroundColor: colors.slate400 },
-  scheduleText: { fontSize: 12, fontWeight: "700", color: "#fff" },
+  scheduleText: { fontSize: 14, fontWeight: "700", color: "#fff" },
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
-  badgeEditable: { flexDirection: "row", alignItems: "center", gap: 3 },
+  badgeEditable: { flexDirection: "row", alignItems: "center", gap: 3, minHeight: MIN_TOUCH, paddingHorizontal: 12 },
   badgeText: { fontSize: 11, fontWeight: "600", textTransform: "capitalize" },
   sheetTitle: { fontSize: 16, fontWeight: "800", color: colors.slate900, marginBottom: 8 },
   sheetLabel: { fontSize: 12, fontWeight: "700", color: colors.slate500, textTransform: "uppercase", marginTop: 12, marginBottom: 8 },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: KEYBOARD_SHEET_INPUT_FONT_SIZE, backgroundColor: colors.bg, color: colors.slate900 },
   inputMultiline: { minHeight: 72, textAlignVertical: "top" },
   chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg },
+  chip: { paddingHorizontal: 14, minHeight: MIN_TOUCH, justifyContent: "center", borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg },
   chipActive: { backgroundColor: colors.blue600, borderColor: colors.blue600 },
-  chipText: { fontSize: 13, fontWeight: "600", color: colors.slate700, textTransform: "capitalize" },
+  chipText: { fontSize: 14, fontWeight: "600", color: colors.slate700, textTransform: "capitalize" },
   chipTextActive: { color: "#fff" },
   editHint: { fontSize: 11, color: colors.slate400, marginTop: 14 },
   copyJobBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 16, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.blue100, backgroundColor: colors.bg },
@@ -806,9 +862,9 @@ const styles = StyleSheet.create({
   myBooking: { color: colors.blue600, fontWeight: "700" },
   tabBarWrap: { borderBottomWidth: 1, borderBottomColor: colors.border, marginTop: 12 },
   tabBar: { paddingHorizontal: 12, gap: 4 },
-  tab: { paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: "transparent" },
+  tab: { paddingHorizontal: 14, minHeight: MIN_TOUCH, justifyContent: "center", borderBottomWidth: 2, borderBottomColor: "transparent" },
   tabActive: { borderBottomColor: colors.blue600 },
-  tabText: { fontSize: 13, fontWeight: "600", color: colors.slate500 },
+  tabText: { fontSize: 15, fontWeight: "600", color: colors.slate500 },
   tabTextActive: { color: colors.blue600 },
   content: { flex: 1 },
 });

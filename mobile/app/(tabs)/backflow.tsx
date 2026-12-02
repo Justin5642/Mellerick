@@ -7,6 +7,7 @@ import { colors } from "../../lib/theme";
 import { listBackflowDevices, type BackflowRow } from "../../lib/data/reads/backflow";
 import { ScreenError } from "../../design/components/ScreenError";
 import { BackflowDeviceRow } from "../../components/backflow/device-row";
+import { ClockedOnBanner } from "../../components/ClockedOnBanner";
 
 export default function BackflowScreen() {
   const router = useRouter();
@@ -72,6 +73,7 @@ export default function BackflowScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <ClockedOnBanner />
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <Image source={require("../../assets/logo.png")} style={styles.headerLogo} resizeMode="contain" />

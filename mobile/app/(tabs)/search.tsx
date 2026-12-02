@@ -16,6 +16,7 @@ import { MIN_SEARCH_LENGTH, searchJobs } from "../../lib/data/reads/jobs";
 import { ScreenError } from "../../design/components/ScreenError";
 import { openNavigation } from "../../lib/open-external-url";
 import { colors, statusColors } from "../../lib/theme";
+import { ClockedOnBanner } from "../../components/ClockedOnBanner";
 
 interface Job {
   id: string;
@@ -153,6 +154,7 @@ export default function SearchJobsScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <ClockedOnBanner />
       <View style={styles.header}>
         <Image source={require("../../assets/logo.png")} style={styles.headerLogo} resizeMode="contain" />
         <Text style={styles.headerTitle}>Search Jobs</Text>

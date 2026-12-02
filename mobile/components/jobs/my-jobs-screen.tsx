@@ -31,6 +31,7 @@ import { isSentBack } from "../../lib/sentBack";
 import { listMyJobsActivity, type MyJobsActivity } from "../../lib/data/reads/myJobsActivity";
 import { actionedMarkers } from "../../lib/myJobsActionedMarkers";
 import { jobsStillOnMyJobs, type ActionedBooking } from "../../lib/myJobsActioned";
+import { ClockedOnBanner } from "../ClockedOnBanner";
 
 interface Job {
   id: string;
@@ -268,6 +269,7 @@ export function MyJobsScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <ClockedOnBanner />
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <Image source={require("../../assets/logo.png")} style={styles.headerLogo} resizeMode="contain" />
