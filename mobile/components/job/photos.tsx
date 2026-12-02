@@ -20,7 +20,7 @@ import { Ionicons } from "@expo/vector-icons";
 import ViewShot from "react-native-view-shot";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ModalCloseButton } from "../ModalClose";
-import { colors, photoTagColors } from "../../lib/theme";
+import { colors, photoTagColors, MAIN_ACTION_HEIGHT } from "../../lib/theme";
 import { describeReadFailure } from "../../design/components/ScreenError";
 import { usePhotoLibrary } from "../../lib/data/hooks/usePhotoLibrary";
 import { netInfoConnectivity } from "../../lib/data/net/connectivity";
@@ -503,10 +503,10 @@ export function JobPhotosTab({
       )}
 
       {!readOnly && <View style={styles.actionRow}>
-        <TouchableOpacity style={styles.actionButton} onPress={handleCameraCapture} disabled={uploading || locating}>
+        <TouchableOpacity style={styles.actionButton} accessibilityRole="button" accessibilityLabel="Take a photo" onPress={handleCameraCapture} disabled={uploading || locating}>
           <Text style={styles.actionButtonText}>{locating ? "Locating..." : "📷 Timestamp Camera"}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.actionButton} onPress={handleGalleryPick} disabled={uploading || locating}>
+        <TouchableOpacity style={styles.actionButton} accessibilityRole="button" accessibilityLabel="Add a photo from the gallery" onPress={handleGalleryPick} disabled={uploading || locating}>
           <Text style={styles.actionButtonText}>{uploading ? "Uploading..." : "🖼️ Gallery"}</Text>
         </TouchableOpacity>
       </View>}
@@ -783,8 +783,8 @@ const styles = StyleSheet.create({
   typeChipText: { fontSize: 12, fontWeight: "600", color: colors.slate700, textTransform: "capitalize" },
   typeChipTextActive: { color: "#fff" },
   actionRow: { flexDirection: "row", gap: 8 },
-  actionButton: { flex: 1, backgroundColor: colors.blue100, borderRadius: 10, paddingVertical: 12, alignItems: "center" },
-  actionButtonText: { color: colors.blue600, fontWeight: "600", fontSize: 13 },
+  actionButton: { flex: 1, backgroundColor: colors.blue100, borderRadius: 12, minHeight: MAIN_ACTION_HEIGHT, alignItems: "center", justifyContent: "center" },
+  actionButtonText: { color: colors.blue600, fontWeight: "700", fontSize: 16 },
   photoCell: { flex: 1 / 3, aspectRatio: 1, borderRadius: 8, overflow: "hidden", backgroundColor: colors.slate100, position: "relative" },
   photoImage: { width: "100%", height: "100%" },
   photoLoading: { backgroundColor: colors.slate100 },

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Signature, { SignatureViewRef } from "react-native-signature-canvas";
-import { colors } from "../../lib/theme";
+import { colors, MAIN_ACTION_HEIGHT } from "../../lib/theme";
 import { VoiceReportRecorder } from "./voice-report";
 import { useSignoff } from "../../lib/data/hooks/useSignoff";
 import { readCachedProfile } from "../../lib/profileCache";
@@ -420,8 +420,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   hint: { fontSize: 11, color: colors.slate400, marginTop: 6 },
-  saveButton: { backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 14, alignItems: "center", marginTop: 20 },
-  saveButtonText: { color: "#fff", fontWeight: "600", fontSize: 15 },
+  saveButton: { backgroundColor: colors.blue600, borderRadius: 12, minHeight: MAIN_ACTION_HEIGHT, justifyContent: "center", alignItems: "center", marginTop: 20 },
+  saveButtonText: { color: "#fff", fontWeight: "700", fontSize: 17 },
   modeRow: { flexDirection: "row", gap: 8 },
   modeBtn: { flex: 1, paddingVertical: 12, paddingHorizontal: 6, borderRadius: 10, alignItems: "center", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
   modeBtnActive: { backgroundColor: colors.blue600, borderColor: colors.blue600 },

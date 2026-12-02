@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, FlatList, Modal, Platform, Al
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../../lib/supabase";
-import { colors } from "../../lib/theme";
+import { colors, MAIN_ACTION_HEIGHT } from "../../lib/theme";
 import { useTimeClock } from "../../lib/data/hooks/useTimeClock";
 import { offerSitePinAfterClockOn } from "../../lib/sitePinOffer";
 import { currentFix } from "../../lib/clockFix";
@@ -878,7 +878,7 @@ export function JobTimeTab({
       <View style={styles.clockRow}>
         {!myOpenEntry ? (
           <>
-            <TouchableOpacity testID="clock-in" style={styles.clockInButton} onPress={() => void clockIn()} disabled={loading}>
+            <TouchableOpacity testID="clock-in" accessibilityRole="button" accessibilityLabel="Clock on" style={styles.clockInButton} onPress={() => void clockIn()} disabled={loading}>
               <Text style={styles.clockInText}>{loading ? "..." : "Clock In"}</Text>
             </TouchableOpacity>
             {variationColumn && (
@@ -889,7 +889,7 @@ export function JobTimeTab({
           </>
         ) : (
           <>
-            <TouchableOpacity testID="clock-out" style={styles.clockOutButton} onPress={clockOut} disabled={loading}>
+            <TouchableOpacity testID="clock-out" accessibilityRole="button" accessibilityLabel="Clock off" style={styles.clockOutButton} onPress={clockOut} disabled={loading}>
               <Text style={styles.clockOutText}>{loading ? "..." : "Clock Out"}</Text>
             </TouchableOpacity>
             <Text style={styles.sinceText}>Since {formatTime(myOpenEntry.clock_in)}</Text>
@@ -1011,10 +1011,10 @@ export function JobTimeTab({
 const styles = StyleSheet.create({
   container: { padding: 16 },
   clockRow: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 16 },
-  clockInButton: { backgroundColor: colors.blue600, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 12 },
-  clockInText: { color: "#fff", fontWeight: "600", fontSize: 14 },
-  clockOutButton: { backgroundColor: colors.red100, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 12, borderWidth: 1, borderColor: colors.red600 },
-  clockOutText: { color: colors.red600, fontWeight: "600", fontSize: 14 },
+  clockInButton: { backgroundColor: colors.blue600, borderRadius: 12, paddingHorizontal: 24, minHeight: MAIN_ACTION_HEIGHT, minWidth: 140, alignItems: "center", justifyContent: "center" },
+  clockInText: { color: "#fff", fontWeight: "700", fontSize: 17 },
+  clockOutButton: { backgroundColor: colors.red100, borderRadius: 12, paddingHorizontal: 24, minHeight: MAIN_ACTION_HEIGHT, minWidth: 140, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.red600 },
+  clockOutText: { color: colors.red600, fontWeight: "700", fontSize: 17 },
   sinceText: { color: colors.green600, fontWeight: "600", fontSize: 13 },
   logHeader: { flexDirection: "row", justifyContent: "space-between", marginBottom: 8 },
   logTitle: { fontSize: 13, fontWeight: "700", color: colors.slate700 },
