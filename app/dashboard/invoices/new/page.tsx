@@ -257,7 +257,7 @@ function NewInvoiceForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.job_id]);
 
-  // The job's supervisor / site contact (0130, draft) becomes the invoice's Contact /
+  // The job's supervisor / site contact (0130) becomes the invoice's Contact /
   // supervisor, until the office types their own. Silent before 0130.
   const contactTouched = useRef(false);
   useEffect(() => {

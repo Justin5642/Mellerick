@@ -94,7 +94,7 @@ export function JobOverview({ job, readOnly = false, bookings, bookingsError, le
     site_contact_name: job.site_contact_name ?? "",
     site_contact_phone: job.site_contact_phone ?? "",
   });
-  // Supervisor / site contact (0130, draft): only shown and saved once the job row
+  // Supervisor / site contact (0130): only shown and saved once the job row
   // has the columns.
   const hasSiteContact = job != null && "site_contact_name" in job;
   // The schedule is NOT edited here any more. It is the job's bookings — each
