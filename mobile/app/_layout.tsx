@@ -28,6 +28,7 @@ import { DataProvider } from "../lib/data/DataProvider";
 import { PowerSyncProvider } from "../lib/data/PowerSyncProvider";
 import { SyncStatusPill } from "../design/components/SyncStatusPill";
 import { ScreenError } from "../design/components/ScreenError";
+import { HelpHeaderButton } from "../components/HelpHeaderButton";
 import { ScreenBackButton } from "../components/ScreenBackButton";
 import { colors } from "../lib/theme";
 import { ToastHost } from "../components/Toast";
@@ -186,9 +187,11 @@ function RootNavigation() {
       </Stack.Protected>
 
       {/* Shared across roles (reached from tech tabs and office Jobs/Dashboard). */}
-      <Stack.Screen name="job/[id]" options={{ headerShown: true, title: "Job Details" }} />
+      <Stack.Screen name="job/[id]" options={{ headerShown: true, title: "Job Details", headerRight: () => <HelpHeaderButton /> }} />
       {/* The driver's run sheet (their cartage bookings today) — technicians and office alike. */}
-      <Stack.Screen name="run/today" options={{ headerShown: true, title: "Today's run" }} />
+      <Stack.Screen name="run/today" options={{ headerShown: true, title: "Today's run", headerRight: () => <HelpHeaderButton /> }} />
+      {/* Help: how-to topics (offline) and "Ask" (online) — every role. */}
+      <Stack.Screen name="help" options={{ headerShown: true, title: "Help" }} />
       {/* Backflow detail / register / log-test are reached from the technician
           Backflow tab AND the office backflow list. They used to fall through to
           `headerShown: false` above and draw their own "Back" row inside a

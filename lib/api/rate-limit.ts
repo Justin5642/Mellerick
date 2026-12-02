@@ -38,6 +38,9 @@ export const LICENCE_READ_LIMIT: RateLimit = { bucket: "licence-read", max: 20, 
 // looks up a handful a day.
 export const DISTANCE_LIMIT: RateLimit = { bucket: "distance", max: 30, windowSeconds: 600 };
 
+// Each help question is one paid Claude read. Someone stuck asks a few in a row.
+export const FIELD_HELP_LIMIT: RateLimit = { bucket: "field-help", max: 30, windowSeconds: 600 };
+
 let reportedUnavailable = false;
 
 /** true = allowed. Never throws. */

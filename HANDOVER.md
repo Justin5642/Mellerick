@@ -1287,6 +1287,25 @@ list. No stream change; nothing written.
   clipboard text above) and the print page, toasts at the bottom on desktop
   and 390 px. Phone not checked on a device.
 
+**Help in the phone app: how-to topics offline, "Ask" online (2 Dec 2026; no migration, no stream change; NEXT PHONE BUILD + web deploy).**
+Justin: "a help function to show the boys how to do anything they ask in the Mellerick Field app".
+- **Where:** a **Help** button at the top of My Jobs (beside Sign out) and at the top-right of the job
+  screen and Today's run → `mobile/app/help.tsx` (registered for every role in `app/_layout.tsx`;
+  `components/HelpHeaderButton.tsx`).
+- **Topics (offline):** type what you need ("clock off", "builder sign") and the how-to topics filter as
+  you type; tap one for its numbered steps and a tip. The guide is `lib/field-help.ts` (topics, search,
+  `helpGuideText`), mirrored byte for byte from the first export at `mobile/lib/fieldHelp.ts`
+  (`tests/unit/field-help.test.ts`, which also fails on any money word — technicians read it). Written
+  from the app's real screens and labels: **when a field screen changes, update its topic** (web file
+  first, then copy).
+- **Ask (online):** `POST /api/help/ask {question}` (`requireRole` admin/office/technician, 3–300
+  characters, rate limit `field-help` 30 per 10 min, fixed sentences) → Claude (Haiku, low effort,
+  `lib/ai/field-help.ts`) answers in short steps from the guide only — told not to invent buttons, to send
+  office work and anything not covered to the office, never to mention money. Only the question is sent
+  (no job, customer or money data). The answer comes with the matching topic ids; on a failure the phone
+  shows the matching topics on their own. Phone call `mobile/lib/helpAsk.ts`.
+- Not checked on a device.
+
 **Phone office Schedule tab: names no longer spill over the row above; free hours in every box (2 Dec 2026; no migration; phone only, next build).**
 Justin: "the names of the technicians overlapping the technician above, and I'm
 unable to see the amount of hours free in each box." In Day view a name cell

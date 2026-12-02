@@ -9,6 +9,7 @@ import {
   RefreshControl,
   ActivityIndicator,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import { supabase } from "../../lib/supabase";
@@ -278,9 +279,20 @@ export function MyJobsScreen() {
             <Text style={styles.headerSubtitle}>{profile?.full_name ?? ""}</Text>
           </View>
         </View>
-        <TouchableOpacity onPress={signOut}>
-          <Text style={styles.signOut}>Sign out</Text>
-        </TouchableOpacity>
+        <View style={styles.headerRight}>
+          <TouchableOpacity
+            onPress={() => router.push("/help")}
+            style={styles.helpBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Help — how do I…"
+          >
+            <Ionicons name="help-circle-outline" size={20} color={colors.blue600} />
+            <Text style={styles.helpText}>Help</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={signOut}>
+            <Text style={styles.signOut}>Sign out</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <FlatList
@@ -343,6 +355,9 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 22, fontWeight: "700", color: colors.slate900 },
   headerSubtitle: { fontSize: 13, color: colors.slate500, marginTop: 2 },
   signOut: { fontSize: 13, color: colors.red600, fontWeight: "600" },
+  headerRight: { flexDirection: "row", alignItems: "center", gap: 16 },
+  helpBtn: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: MIN_TOUCH, paddingHorizontal: 4 },
+  helpText: { fontSize: 15, color: colors.blue600, fontWeight: "700" },
   listContent: { paddingHorizontal: 16, paddingBottom: 24 },
   sectionHeader: {
     fontSize: 13,
