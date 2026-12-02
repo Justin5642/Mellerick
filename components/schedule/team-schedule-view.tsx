@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { Fragment, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   DndContext,
@@ -47,8 +48,13 @@ import {
 import { todoHours } from "@/lib/todo-list";
 import { isListCompleted, listSection, listStages, listStagesLabel, listStatusLabel, type ListStage } from "@/lib/schedule-list";
 import { BoardJobLink } from "./board-job-link";
-import { BookingCostCentreDialog, type CostCentreRequest, type PickedCostCentre } from "./booking-cost-centre-dialog";
-import { ScheduleExistingJobDialog } from "./schedule-existing-job-dialog";
+import type { CostCentreRequest, PickedCostCentre } from "./booking-cost-centre-dialog";
+// Dialogs the board opens on demand (Phase 4, Dec 2026): their code is its own
+// chunk, fetched after the board has drawn rather than in its first load.
+const BookingCostCentreDialog = dynamic(() => import("./booking-cost-centre-dialog").then((m) => m.BookingCostCentreDialog), { ssr: false });
+const ScheduleExistingJobDialog = dynamic(() => import("./schedule-existing-job-dialog").then((m) => m.ScheduleExistingJobDialog), { ssr: false });
+const BoardScheduleDialog = dynamic(() => import("./board-schedule-dialog").then((m) => m.BoardScheduleDialog), { ssr: false });
+const BookingMissedDialog = dynamic(() => import("./booking-missed-dialog").then((m) => m.BookingMissedDialog), { ssr: false });
 import type { SchedulePrefill } from "@/lib/schedule-existing-job";
 // Press and hold (or right-click) a booking for its menu — Copy, Cut, Open —
 // and the "pick, then click a technician's day" modes (23 Nov 2026).
@@ -67,10 +73,9 @@ import {
   type ScheduleJobPick,
 } from "./board-actions";
 import { BoardPointerSensor, BookingMenu, useHoldGesture } from "./booking-hold-menu";
-import { BoardScheduleDialog } from "./board-schedule-dialog";
 import { AddedByTechnicianTag } from "./added-by-technician-tag";
 import { BookingAttendanceTag } from "./booking-attendance-tag";
-import { BookingMissedDialog, type MissedTarget } from "./booking-missed-dialog";
+import type { MissedTarget } from "./booking-missed-dialog";
 import { NotAttendedSummary, type NotAttendedRow } from "./not-attended-summary";
 import { shortSiteAddress } from "@/lib/not-attended-list";
 import { DONE_FOR_DAY, doneDetailText, isDoneAnyDay, isDoneOn, type DoneDay } from "@/lib/booking-done-for-day";
