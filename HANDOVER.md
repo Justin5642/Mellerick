@@ -541,7 +541,7 @@ website and the phone; technicians pick the folder when taking a photo.
   constraint); signature and docket photos are filed like any other photo
   (under Other) — the job report and docket rules don't look at folders.
 
-**Repairs and Plans folders, camera reports from the phone (1 Dec 2026; migration `0126` DRAFT — not applied; no PowerSync redeploy; NEXT PHONE BUILD).**
+**Repairs and Plans folders, camera reports from the phone (1 Dec 2026; migration `0126` applied 2026-12-02, gate test passed; no PowerSync redeploy; NEXT PHONE BUILD).**
 Justin: "We need our technicians to be able to upload camera reports … off their
 phones into documents [as in Simpro] … the office to be able to download them …
 to send to customers", "a Repairs folder so we can have before and after photos
@@ -556,7 +556,7 @@ accessible from within the app".
   folder + the Before/After tag (web and phone pickers unchanged — both lists
   come from the shared file). `tests/unit/document-folders.test.ts` now pins the
   list to 0126's two checks.
-- **Migration `0126_repairs_plans_folders.sql` (DRAFT):** drops each folder
+- **Migration `0126_repairs_plans_folders.sql` (applied 2026-12-02):** drops each folder
   check on `job_documents` / `job_photos` BY DEFINITION (pg_constraint), re-adds
   `job_documents_folder_check` / `job_photos_folder_check` with the nine keys,
   asserts one check per table naming every key and the column grants.
@@ -1990,13 +1990,13 @@ due date (`components/invoice/payment-terms-field.tsx`, rules in
 (today on New, `created_at` on Edit, Melbourne days); only `due_date` is
 stored. The phone's New Invoice has "14 days" / "30 days" chips.
 
-**Invoices: contact / supervisor, a sent log, manual invoices (1 Dec 2026; migration `0127` DRAFT — not applied; no PowerSync redeploy; web only).**
+**Invoices: contact / supervisor, a sent log, manual invoices (1 Dec 2026; migration `0127` applied 2026-12-02, gate test passed; no PowerSync redeploy; web only).**
 Justin: "Contact/Supervisor name field added", "Log tab under the job (in the
 invoice section) so we know if an invoice has been sent (like Simpro)", and "a
 manual invoice from Invoices … instead of it having to track through a
 technician". Office/admin only throughout; nothing new on the phone (the office
 uses the website).
-- **Migration `0127_invoice_log_contact.sql` (DRAFT):** `invoices.contact_name`
+- **Migration `0127_invoice_log_contact.sql` (applied 2026-12-02):** `invoices.contact_name`
   (≤ 200) and `invoices.site_id` (→ sites, on delete set null — the site of an
   invoice with no job). **`invoice_events`** (id, `invoice_id` cascade, `kind`
   check-listed: created / edited / emailed / marked_sent / xero_pushed /
@@ -3329,7 +3329,7 @@ built on the server). Each section links to where it is invoiced.
   filter and the customer filter narrow them; a variation's or a Day Works
   line's amount is today's figure, not what an eventual invoice says.
 
-**Reports → Turnover & profit; job templates (1 Dec 2026; migration `0128` DRAFT — not applied; no PowerSync change; web only).**
+**Reports → Turnover & profit; job templates (1 Dec 2026; migration `0128` applied 2026-12-02, gate test passed; no PowerSync change; web only).**
 Justin: "Reports — turnover, annual turnover, plumbing — last 12 months (same as
 Simpro). Profit/loss would be better. Iggy uses this." and "Job template for
 Luxton jobs."
@@ -3382,7 +3382,7 @@ Luxton jobs."
     (`{isActive}` alone flips the flag), `POST /api/jobs/[id]/save-as-template`.
     Rules `lib/job-templates.ts` (`parseTemplateBody`, `renderTitle`,
     `linesFromJobPos`, `templateWriteError`); tests `tests/unit/job-templates.test.ts`.
-  - **Migration `0128_job_templates.sql` (DRAFT):** `job_templates` (name unique
+  - **Migration `0128_job_templates.sql` (applied 2026-12-02):** `job_templates` (name unique
     case-blind, checked job type/priority, lengths, `created_by` forced by
     trigger) and `job_template_lines` (`allocated_amount` — **money**, so ONE FOR
     ALL policy on `is_office_or_admin()` on both, dropped by enumeration first;
@@ -4752,14 +4752,14 @@ a shippable release.
 | **Technicians start work themselves: record 0118** | Justin | `0118` applied 2026-11-25 (gate test passed). Ledger row if not yet run: `insert into supabase_migrations.schema_migrations (version,name) values ('0118','self_start_bookings') on conflict do nothing;` Deploy the web, then the phone build. No PowerSync redeploy. |
 | **Sent back + Didn't make it: ship the phone build** | Justin | `0121` and `0122` applied, ledger rows recorded and PowerSync streams redeployed (2026-11-27). Only the phone build is left (with 0120's). |
 | **Supplier credit notes: record 0125** | Justin | `0125` applied 2026-11-28 (gate test passed). Ledger row if not yet run: `insert into supabase_migrations.schema_migrations (version,name) values ('0125','vendor_order_credits') on conflict do nothing;` No PowerSync redeploy. |
-| **Repairs/Plans folders: apply 0126** | Justin | `0126` is a DRAFT. Paste `supabase/migrations/0126_repairs_plans_folders.sql` → paste `supabase/tests/0126_repairs_plans_folders_test.sql` → trust only `0126 PASSED` → ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0126','repairs_plans_folders') on conflict do nothing;` No Supabase Storage setting to change (uploads are PDF/photo up to 50 MB, the default limit; videos go by Drive/Dropbox link). Deploy the web, then the next phone build (technicians' camera-report uploads). No PowerSync redeploy. |
+| **Repairs/Plans folders, camera reports** | Justin | `0126` applied 2026-12-02 and recorded in the ledger. Only the next phone build is left (technicians' camera-report uploads). |
 | **Supplier invoices from Gmail: reconnect Google** | Justin | `0124` applied 2026-11-27 (gate test passed). Ledger row if not yet run: `insert into supabase_migrations.schema_migrations (version,name) values ('0124','gmail_supplier_invoices') on conflict do nothing;` Then Settings → the **Google (Calendar and Gmail)** card (it was titled "Google Calendar") → **Reconnect** (adds Gmail read; make sure the Gmail API is enabled and the scope is on the OAuth consent screen in Google Cloud), create the **Supplier invoices** label + a filter in the accounts mailbox, then Supplier POs → Check now. No PowerSync redeploy. |
 | **Time against variations: ship the phone build** | Justin | `0120` applied, ledger row recorded and PowerSync streams redeployed (2026-11-27). Only the phone build is left. Office: tick "Charged by the hour" on hourly variations. |
 | **Cost of mistakes: record 0119** | Justin | `0119` applied 2026-11-25 (gate test passed). Ledger row if not yet run: `insert into supabase_migrations.schema_migrations (version,name) values ('0119','mistake_tracking') on conflict do nothing;` Deploy the web, then the phone build. No PowerSync redeploy. Check Settings → Mistake categories. |
 | **Record the 24–25 Nov migrations; redeploy PowerSync** | Justin | The catch-up (0067 + 0070 + 0117, which did 0064–0066's job) and 0114, 0116, 0115 are applied and confirmed by a read-only check (nothing from 0060–0116 missing). Ledger rows: `insert into supabase_migrations.schema_migrations (version,name) values ('0064','restrict_site_writes_to_office_admin'),('0065','office_only_job_documents'),('0066','backflow_certificate_storage_policies'),('0067','job_todo_list'),('0070','page_load_indexes'),('0114','customer_address_doc_folders'),('0115','job_mistakes'),('0116','job_folders'),('0117','catch_up_sites_and_office_only_documents') on conflict do nothing;` Then **redeploy the PowerSync streams** (`tech_job_photos` lists `folder`; docs/powersync-deploy.md), then the phone build. Run `scripts/audit-job-documents.mjs` to mark priced Simpro attachments office-only. Add billing addresses to customers. |
 | **Clock-out backstop: check admin emails** | Justin | Nothing to switch on. The 7 am email goes to every active admin's `profiles.email`, so make sure those are right (and `EMAIL_FROM` is Resend-verified, as for supplier POs). The push's tap-through to the Time tab reaches phones with the next build. |
-| **Invoice log and contact: apply 0127** | Justin | `0127` is a DRAFT. Paste `supabase/migrations/0127_invoice_log_contact.sql`, then `supabase/tests/0127_invoice_log_contact_test.sql`, and trust only `0127 PASSED`. Then the ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0127','invoice_log_contact') on conflict do nothing;` and mark 0127's STATUS line applied. No PowerSync redeploy. |
-| **Job templates: apply 0128** | Justin | `0128` is a DRAFT. Paste `supabase/migrations/0128_job_templates.sql`, then `supabase/tests/0128_job_templates_test.sql`; trust only `0128 PASSED`. Then mark the STATUS line applied and add the ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0128','job_templates') on conflict do nothing;` No PowerSync redeploy. Then Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
+| **Invoice log and contact** | — | `0127` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
+| **Job templates** | Justin | `0128` applied 2026-12-02 and recorded in the ledger. Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |
 
 ### QA fixture — do not delete

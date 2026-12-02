@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Job templates (Justin, 1 Dec 2026: "Job template for Luxton jobs").
 --
--- STATUS: DRAFT — not applied. Apply (SQL editor), then run
+-- STATUS: applied 2026-12-02 (gate test passed). Was: Apply (SQL editor), then run
 -- supabase/tests/0128_job_templates_test.sql and trust only "0128 PASSED".
 --
 -- A builder's lots repeat the same shape: same customer, job type, priority,
