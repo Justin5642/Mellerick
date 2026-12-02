@@ -5,6 +5,8 @@ import { useDataLayer } from "./data/DataProvider";
 import { runSignOut } from "./signOutFlow";
 import { clockQueueStore } from "./backgroundClock";
 import { clearClockActions, countClockActions } from "./backgroundClockQueue";
+import { userMessage } from "./userMessage";
+import { toast } from "../components/Toast";
 
 function confirmSignOut(message: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -42,7 +44,7 @@ export function useSignOut(): () => Promise<void> {
     } catch (e) {
       // Nothing above is expected to throw; if it does, say so rather than
       // leave a dead button.
-      Alert.alert("Sign out failed", e instanceof Error ? e.message : String(e));
+      toast.error(`Sign out failed: ${userMessage(e)}`);
     }
   }, [userId, layer, signOut]);
 }

@@ -21,6 +21,8 @@ import {
   MAX_ATTACHMENT_TOTAL_BYTES,
   type PhoneAttachment,
 } from "../../lib/invoiceSend";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // Attachments on the phone's Send Invoice screen, mirroring the web drop zone
 // (components/invoice/invoice-attachments-field.tsx) with what the app binary
@@ -103,7 +105,7 @@ export function InvoiceAttachmentsField({
       for (const asset of result.assets) files.push(await photoToAttachment(asset, value.length + files.length + 1));
       addAll(files);
     } catch (e) {
-      Alert.alert("Couldn't add photo", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't add photo: ${userMessage(e, "Please try again.")}`);
     } finally {
       setBusy(false);
     }
@@ -129,7 +131,7 @@ export function InvoiceAttachmentsField({
     try {
       files = await pickDocuments({ multiple: true });
     } catch (e) {
-      Alert.alert("Couldn't open your files", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't open your files: ${userMessage(e, "Please try again.")}`);
       return;
     }
     if (!files) return;
@@ -155,7 +157,7 @@ export function InvoiceAttachmentsField({
       addAll(ready);
       if (refused.length) Alert.alert("Not attached", refused.join("\n"));
     } catch (e) {
-      Alert.alert("Couldn't add the file", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't add the file: ${userMessage(e, "Please try again.")}`);
     } finally {
       setBusy(false);
     }
@@ -175,7 +177,7 @@ export function InvoiceAttachmentsField({
       setDocs(((data as JobDoc[] | null) ?? []).filter((d) => isAttachableName(d.file_name)));
     } catch (e) {
       setDocsOpen(false);
-      Alert.alert("Couldn't load the job's documents", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't load the job's documents: ${userMessage(e, "Please try again.")}`);
     }
   }
 
@@ -196,7 +198,7 @@ export function InvoiceAttachmentsField({
       const content = await downloadAsBase64(data.signedUrl);
       addAll([{ id: Crypto.randomUUID(), filename: cleanAttachmentName(doc.file_name), content, bytes: base64Bytes(content) }]);
     } catch (e) {
-      Alert.alert("Couldn't attach the document", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't attach the document: ${userMessage(e, "Please try again.")}`);
     } finally {
       setBusy(false);
     }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator, TextInput, Switch } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../../lib/supabase";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { ScreenError } from "../../design/components/ScreenError";
 import { openExternalUrl } from "../../lib/open-external-url";
 import { useIsOfficeOrAdmin } from "../../design/guards/useRole";
@@ -20,6 +20,8 @@ import {
 import { pickPhoto } from "../../lib/pickPhoto";
 import { documentPickerAvailable, isPickedImage, isPickedPdf, pickedBaseName } from "../../lib/documentPicker";
 import { loadSitePlans, pickJobDocument, prepareDocument, uploadJobDocumentFile, type SitePlan } from "../../lib/jobDocumentUpload";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 interface Document {
   id: string;
@@ -138,7 +140,7 @@ export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; c
       }
       void openExternalUrl(data.signedUrl, "this document");
     } catch (e) {
-      Alert.alert("Couldn't open document", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't open document: ${userMessage(e, "Please try again.")}`);
     } finally {
       setOpeningId(null);
     }
@@ -189,10 +191,10 @@ export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; c
       setUpload(null);
       await loadDocuments();
       if (folder && res.folder === null) {
-        Alert.alert("Uploaded", `Saved under Other — the ${documentFolderLabel(upload.folder)} folder isn't switched on yet.`);
+        toast.info(`Uploaded under Other — the ${documentFolderLabel(upload.folder)} folder isn't switched on yet.`);
       }
     } catch (e) {
-      Alert.alert("Not uploaded", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Not uploaded: ${userMessage(e, "Try again.")}`);
     } finally {
       setUploading(false);
       setProgress(null);
@@ -205,7 +207,7 @@ export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; c
       const { officeOnly } = await setJobDocumentOfficeOnly(jobId, doc.id, !doc.office_only);
       setDocuments((prev) => prev.map((d) => (d.id === doc.id ? { ...d, office_only: officeOnly } : d)));
     } catch (e) {
-      Alert.alert("Not changed", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Not changed: ${userMessage(e, "Try again.")}`);
     } finally {
       setBusyId(null);
     }
@@ -219,7 +221,7 @@ export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; c
       const { folder } = await setJobDocumentFolder(jobId, doc.id, group === "other" ? null : group);
       setDocuments((prev) => prev.map((d) => (d.id === doc.id ? { ...d, folder } : d)));
     } catch (e) {
-      Alert.alert("Not moved", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Not moved: ${userMessage(e, "Try again.")}`);
     } finally {
       setBusyId(null);
     }
@@ -245,9 +247,9 @@ export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; c
           try {
             const res = await deleteJobDocument(jobId, doc.id);
             setDocuments((prev) => prev.filter((d) => d.id !== doc.id));
-            if (res.warning) Alert.alert("Deleted", res.warning);
+            if (res.warning) toast.info(`Deleted. ${res.warning}`);
           } catch (e) {
-            Alert.alert("Not deleted", e instanceof Error ? e.message : "Try again.");
+            toast.error(`Not deleted: ${userMessage(e, "Try again.")}`);
           } finally {
             setBusyId(null);
           }
@@ -279,16 +281,16 @@ export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; c
       <Text style={styles.hint}>Plans, camera inspection reports, specs, permits &amp; certificates for this job.</Text>
       {mayUpload && (
         <View style={styles.uploadRow}>
-          <TouchableOpacity style={styles.uploadBtn} onPress={() => void startUpload("camera")}>
+          <TouchableOpacity accessibilityRole="button" style={styles.uploadBtn} onPress={() => void startUpload("camera")}>
             <Ionicons name="camera-outline" size={16} color={colors.blue600} />
             <Text style={styles.uploadText}>Take photo</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.uploadBtn} onPress={() => void startUpload("library")}>
+          <TouchableOpacity accessibilityRole="button" style={styles.uploadBtn} onPress={() => void startUpload("library")}>
             <Ionicons name="image-outline" size={16} color={colors.blue600} />
             <Text style={styles.uploadText}>Add photo</Text>
           </TouchableOpacity>
           {documentPickerAvailable() && (
-            <TouchableOpacity style={styles.uploadBtn} onPress={() => void startFileUpload()}>
+            <TouchableOpacity accessibilityRole="button" style={styles.uploadBtn} onPress={() => void startFileUpload()}>
               <Ionicons name="document-attach-outline" size={16} color={colors.blue600} />
               <Text style={styles.uploadText}>Choose file (PDF, photo)</Text>
             </TouchableOpacity>
@@ -400,10 +402,10 @@ export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; c
           title="Add document"
           footer={
             <View style={styles.sheetButtons}>
-              <TouchableOpacity style={[styles.sheetBtn, styles.sheetCancel]} onPress={() => setUpload(null)} disabled={uploading}>
+              <TouchableOpacity accessibilityRole="button" style={[styles.sheetBtn, styles.sheetCancel]} onPress={() => setUpload(null)} disabled={uploading}>
                 <Text style={styles.sheetCancelText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.sheetBtn, styles.sheetSave]} onPress={() => void saveUpload()} disabled={uploading}>
+              <TouchableOpacity accessibilityRole="button" style={[styles.sheetBtn, styles.sheetSave]} onPress={() => void saveUpload()} disabled={uploading}>
                 {uploading ? (
                   progress != null && progress > 0 ? (
                     <Text style={styles.sheetSaveText}>{Math.round(progress * 100)}%</Text>
@@ -434,7 +436,7 @@ export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; c
               <Text style={[styles.label, { marginTop: 14 }]}>Folder</Text>
               <View style={styles.chips}>
                 {DOCUMENT_FOLDER_GROUPS.map((f) => (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     key={f}
                     style={[styles.chip, upload.folder === f && styles.chipOn]}
                     onPress={() => setUpload({ ...upload, folder: f })}
@@ -463,7 +465,7 @@ export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; c
           onRequestClose={() => setMoveDoc(null)}
           title={`Move ${moveDoc.file_name}`}
           footer={
-            <TouchableOpacity style={[styles.sheetBtn, styles.sheetCancel]} onPress={() => setMoveDoc(null)}>
+            <TouchableOpacity accessibilityRole="button" style={[styles.sheetBtn, styles.sheetCancel]} onPress={() => setMoveDoc(null)}>
               <Text style={styles.sheetCancelText}>Cancel</Text>
             </TouchableOpacity>
           }
@@ -511,14 +513,14 @@ const styles = StyleSheet.create({
   fileName: { fontSize: 14, fontWeight: "600", color: colors.slate900 },
   fileMeta: { fontSize: 11, color: colors.slate500, marginTop: 2 },
   uploadRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
-  uploadBtn: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: colors.blue100, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.card },
+  uploadBtn: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: colors.blue100, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.card, minHeight: MIN_TOUCH, justifyContent: "center" },
   pickedNote: { fontSize: 12, color: colors.slate500, marginTop: 6 },
   uploadText: { fontSize: 13, fontWeight: "600", color: colors.blue600 },
   label: { fontSize: 13, fontWeight: "600", color: colors.slate700, marginBottom: 4 },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: KEYBOARD_SHEET_INPUT_FONT_SIZE, color: colors.slate900, backgroundColor: colors.card },
   switchRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14 },
   sheetButtons: { flexDirection: "row", gap: 10 },
-  sheetBtn: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 8, paddingVertical: 12 },
+  sheetBtn: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 8, paddingVertical: 12, minHeight: MIN_TOUCH },
   sheetCancel: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   sheetCancelText: { color: colors.slate700, fontWeight: "600", fontSize: 14 },
   sheetSave: { backgroundColor: colors.blue600 },
@@ -528,9 +530,9 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 13, fontWeight: "700", color: colors.slate700 },
   sectionCount: { fontSize: 11, fontWeight: "600", color: colors.slate500, backgroundColor: colors.bg, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 1, overflow: "hidden" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.card },
+  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.card, minHeight: MIN_TOUCH, justifyContent: "center" },
   chipOn: { borderColor: colors.blue600, backgroundColor: colors.blue100 },
-  chipText: { fontSize: 13, color: colors.slate700 },
+  chipText: { fontSize: 14, color: colors.slate700 },
   chipTextOn: { color: colors.blue600, fontWeight: "700" },
   moveRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
   moveText: { flex: 1, fontSize: 15, color: colors.slate900 },

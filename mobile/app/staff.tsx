@@ -28,6 +28,8 @@ import {
   type StaffRole,
 } from "../lib/staffAdmin";
 import { KeyboardSheet, KEYBOARD_SHEET_INPUT_FONT_SIZE } from "../components/KeyboardSheet";
+import { userMessage } from "../lib/userMessage";
+import { toast } from "../components/Toast";
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 
@@ -113,7 +115,7 @@ export default function StaffScreen() {
       setStaff(await listStaff());
       setLoadError(null);
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : String(e));
+      setLoadError(userMessage(e));
       if (__DEV__) console.warn("[staff] load failed:", e);
     }
   }, []);
@@ -172,7 +174,7 @@ export default function StaffScreen() {
       setLeaveDraft(null);
       setLeave(await listLeave(staffId));
     } catch (e) {
-      Alert.alert("Couldn't add leave", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't add leave: ${userMessage(e, "Please try again.")}`);
     } finally {
       setLeaveSaving(false);
     }
@@ -203,7 +205,7 @@ export default function StaffScreen() {
         try {
           await updateStaffLogin({ id: draft.id, full_name: draft.full_name, email: draft.email, phone: draft.phone, role: draft.role });
         } catch (e) {
-          Alert.alert("Couldn't change the login", e instanceof Error ? e.message : "Please try again.");
+          toast.error(`Couldn't change the login: ${userMessage(e, "Please try again.")}`);
           return;
         }
       }
@@ -248,7 +250,7 @@ export default function StaffScreen() {
     if (error) {
       Alert.alert("Couldn't send reset email", error.message);
     } else {
-      Alert.alert("Sent", `Password reset email sent to ${email}.`);
+      toast.success(`Password reset email sent to ${email}.`);
     }
   }
 
@@ -258,9 +260,9 @@ export default function StaffScreen() {
     setInviteResending(true);
     try {
       await resendInvite({ email: draft.original.email, full_name: draft.original.full_name, role: draft.role });
-      Alert.alert("Sent", `Invite re-sent to ${draft.original.email}.`);
+      toast.success(`Invite re-sent to ${draft.original.email}.`);
     } catch (e) {
-      Alert.alert("Couldn't resend the invite", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't resend the invite: ${userMessage(e, "Please try again.")}`);
     } finally {
       setInviteResending(false);
     }
@@ -276,7 +278,7 @@ export default function StaffScreen() {
       setDraft((d) => d && { ...d, auto_clock: next });
       setStaff((s) => s.map((m) => (m.id === draft.id ? { ...m, auto_clock: next } : m)));
     } catch (e) {
-      Alert.alert("Couldn't change auto clock", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't change auto clock: ${userMessage(e, "Please try again.")}`);
     } finally {
       setAutoClockSaving(false);
     }
@@ -296,7 +298,7 @@ export default function StaffScreen() {
       setInvite(null);
       await load();
     } catch (e) {
-      Alert.alert("Couldn't send the invite", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't send the invite: ${userMessage(e, "Please try again.")}`);
     } finally {
       setInviting(false);
     }

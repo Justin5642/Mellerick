@@ -17,6 +17,8 @@ import { ApiError, deleteInvoice, loadInvoicePayments, pushInvoiceToXero, type I
 import { DocumentPdfButton } from "../../components/finance/document-pdf-button";
 import { InvoicePayments } from "../../components/finance/invoice-payments";
 import { InvoiceHours } from "../../components/finance/invoice-hours";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../../components/Toast";
 
 // The office's invoice screen. Office/admin only: the route is registered for
 // the office group alone (app/_layout.tsx) and the screen sits in a RoleGate;
@@ -80,7 +82,7 @@ function InvoiceScreen() {
       setOfficeError(null);
       setOffice(await loadInvoicePayments(id));
     } catch (e) {
-      setOfficeError(e instanceof Error ? e.message : "The payments could not be loaded.");
+      setOfficeError(userMessage(e, "The payments could not be loaded."));
     }
   }, [id]);
 
@@ -123,7 +125,7 @@ function InvoiceScreen() {
           { text: "Push anyway", onPress: () => void push(true) },
         ]);
       } else {
-        Alert.alert("Xero", e instanceof Error ? e.message : pushFailedMessage(pushed));
+        toast.error(`Xero: ${userMessage(e, pushFailedMessage(pushed))}`);
       }
     } finally {
       setPushing(false);
@@ -157,7 +159,7 @@ function InvoiceScreen() {
             router.back();
             if (inXero) Alert.alert("Invoice deleted", "It is still in Xero — void or delete it there too.");
           } catch (e) {
-            Alert.alert("Not deleted", e instanceof Error ? e.message : "The invoice could not be deleted. Please try again.");
+            toast.error(`Not deleted: ${userMessage(e, "The invoice could not be deleted. Please try again.")}`);
             setDeleting(false);
           }
         },

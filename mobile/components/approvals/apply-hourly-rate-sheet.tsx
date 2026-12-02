@@ -17,6 +17,8 @@ import {
   type RateForm,
   type RateSource,
 } from "../../lib/approvalHours";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // "Apply hourly rate" on the phone (web components/invoice/invoice-hours.tsx):
 // the job's clocked hours priced onto its invoice, one line per cost centre ×
@@ -46,7 +48,7 @@ export function ApplyHourlyRateSheet({
       setView(v);
       setForm(initialRateForm(v));
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : "Could not load the job's hours.");
+      setLoadError(userMessage(e, "Could not load the job's hours."));
     }
   }, [invoiceId]);
 
@@ -79,7 +81,7 @@ export function ApplyHourlyRateSheet({
         ]);
         return;
       }
-      Alert.alert("Couldn't apply the rate", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't apply the rate: ${userMessage(e, "Please try again.")}`);
     } finally {
       setApplying(false);
     }

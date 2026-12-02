@@ -21,6 +21,8 @@ import {
 } from "../../lib/todaysRun";
 import { SignLoadsScreen, TruckLoadSheet, truckLoadStyles as styles } from "../job/truck-load-forms";
 import { LOAD_STATUS_STYLE } from "../job/truck-loads";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // "Today's run" — the truck driver's run sheet (19 Nov 2026). Every job the
 // signed-in user is carting for today (their own cartage bookings, decided by
@@ -55,7 +57,7 @@ export function TodaysRunScreen() {
       setStatus(res.ready ? { kind: "ok", run: res } : { kind: "not-ready" });
     } catch (e) {
       if (isRunOffline(e)) setStatus({ kind: "offline" });
-      else setStatus({ kind: "error", message: e instanceof Error ? e.message : "Couldn't load today's run." });
+      else setStatus({ kind: "error", message: userMessage(e, "Couldn't load today's run.") });
     }
   }, []);
 
@@ -243,7 +245,7 @@ export function TodaysRunScreen() {
           onSigned={() => {
             setSigning(null);
             void load();
-            Alert.alert("Signed off", "These loads are now locked.");
+            toast.success("Signed off. These loads are now locked.");
           }}
         />
       )}

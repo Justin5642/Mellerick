@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, Alert, Modal, ScrollView, Switch } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, Modal, ScrollView, Switch } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "../../lib/theme";
 import { MoneyText } from "../../design/components/MoneyText";
@@ -10,6 +10,8 @@ import { formatWorkDate, invoiceDayWorks, quantityText, type DayWorksEntry, type
 import { loadSummary, setTruckLoadCost, type TruckLoad, type TruckLoadsOfficePricing, type TruckLoadsState } from "../../lib/truckLoads";
 import { invoiceChoice, invoiceProblem, lastMonth, lastWeek, type InvoicePeriod } from "../../lib/dayWorksInvoice";
 import { truckLoadStyles as styles } from "./truck-load-forms";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // The office's Day Works actions on the phone (19 Nov 2026) — what the web
 // tab already lets office/admin do: void a signed line or load (with a
@@ -33,7 +35,7 @@ export function VoidReasonSheet({ title, detail, onVoid, onClose }: { title: str
       await onVoid(reason.trim() || null);
       onClose();
     } catch (e) {
-      Alert.alert("Not voided", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Not voided: ${userMessage(e, "Try again.")}`);
     } finally {
       setSaving(false);
     }
@@ -113,7 +115,7 @@ export function LoadOfficePanel({ jobId, load: l, pricing, onSaved }: { jobId: s
     try {
       onSaved(await setTruckLoadCost(jobId, l.id, cost, margin));
     } catch (e) {
-      Alert.alert("Docket cost not saved", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Docket cost not saved: ${userMessage(e, "Try again.")}`);
     } finally {
       setSaving(false);
     }
@@ -226,7 +228,7 @@ export function InvoiceDayWorksSheet({
       });
       onInvoiced(res.invoiceNumber == null ? "" : String(res.invoiceNumber));
     } catch (e) {
-      Alert.alert("No invoice made", e instanceof Error ? e.message : "Try again.");
+      toast.error(`No invoice made: ${userMessage(e, "Try again.")}`);
     } finally {
       setBusy(false);
     }

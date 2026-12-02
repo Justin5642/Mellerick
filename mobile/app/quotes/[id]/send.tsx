@@ -23,6 +23,8 @@ import { getQuote, type QuoteDetail } from "../../../lib/data/reads/finance";
 import { markWritesSettled } from "../../../lib/data/reads/source";
 import { KEYBOARD_SHEET_INPUT_FONT_SIZE } from "../../../components/KeyboardSheet";
 import { sendQuote } from "../../../lib/invoiceOffice";
+import { userMessage } from "../../../lib/userMessage";
+import { toast } from "../../../components/Toast";
 
 // Send Quote on the phone — the web's Send dialog (send to, a personal note)
 // over the same POST /api/quotes/[id]/send, which emails the quote PDF and
@@ -84,9 +86,10 @@ function SendQuote() {
     try {
       const r = await sendQuote(quote.id, to, message);
       markWritesSettled();
-      Alert.alert("Sent", `Quote emailed to ${r.sentTo}`, [{ text: "OK", onPress: () => router.back() }]);
+      toast.success(`Quote emailed to ${r.sentTo}`);
+      router.back();
     } catch (e) {
-      Alert.alert("Not sent", e instanceof Error ? e.message : "Failed to send quote");
+      toast.error(`Not sent: ${userMessage(e, "Failed to send quote")}`);
     } finally {
       setSending(false);
     }

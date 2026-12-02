@@ -30,6 +30,8 @@ import {
   type ServiceForm,
   type ServiceHistory as History,
 } from "../../lib/fleetOffice";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // Fleet → Service history on the phone (office/admin): the web's
 // components/fleet/equipment-service-records.tsx. Online only — service
@@ -57,7 +59,7 @@ export function ServiceHistory({ equipmentId, today, onCostLogged, liveHours = n
       setLoadError(null);
       setHistory(await loadServiceHistory(equipmentId));
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : "Couldn't load the service history.");
+      setLoadError(userMessage(e, "Couldn't load the service history."));
     }
   }, [equipmentId]);
   useEffect(() => { void load(); }, [load]);
@@ -117,7 +119,7 @@ export function ServiceHistory({ equipmentId, today, onCostLogged, liveHours = n
       setForm((f) => f && applyServiceInvoiceRead(f, read, today, NEW_EXPENSE).form);
       setReadNote(readNoteFor(read));
     } catch (e) {
-      setReadNote({ tone: "warn", text: e instanceof Error ? e.message : "The invoice could not be read. Fill the details in by hand." });
+      setReadNote({ tone: "warn", text: userMessage(e, "The invoice could not be read. Fill the details in by hand.") });
     } finally {
       setReading(false);
     }
@@ -128,7 +130,7 @@ export function ServiceHistory({ equipmentId, today, onCostLogged, liveHours = n
     const problem = serviceFormProblem(form);
     if (problem) { Alert.alert("Check the service", problem); return; }
     if (invoice && form.expense === NEW_EXPENSE && base64Bytes(invoice.base64) > MAX_UPLOAD_BYTES) {
-      Alert.alert("Invoice too large", "Remove it, or take a photo of it instead.");
+      toast.error("Invoice too large. Remove it, or take a photo of it instead.");
       return;
     }
     setSaving(true);
@@ -141,7 +143,7 @@ export function ServiceHistory({ equipmentId, today, onCostLogged, liveHours = n
       await load();
       if (res.expense) onCostLogged();
     } catch (e) {
-      Alert.alert("Couldn't save the service", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't save the service: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSaving(false);
     }
@@ -158,7 +160,7 @@ export function ServiceHistory({ equipmentId, today, onCostLogged, liveHours = n
             await deleteServiceRecord(equipmentId, r.id);
             await load();
           } catch (e) {
-            Alert.alert("Couldn't delete", e instanceof Error ? e.message : "Please try again.");
+            toast.error(`Couldn't delete: ${userMessage(e, "Please try again.")}`);
           }
         },
       },
@@ -169,9 +171,9 @@ export function ServiceHistory({ equipmentId, today, onCostLogged, liveHours = n
     try {
       const url = await getEquipmentReceiptSignedUrl(path);
       if (url) void openExternalUrl(url, "the invoice");
-      else Alert.alert("Invoice unavailable", "It may still be uploading, or you're offline.");
+      else toast.error("Invoice unavailable. It may still be uploading, or you're offline.");
     } catch (e) {
-      Alert.alert("Invoice unavailable", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Invoice unavailable: ${userMessage(e, "Please try again.")}`);
     }
   }
 

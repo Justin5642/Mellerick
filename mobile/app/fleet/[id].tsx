@@ -22,6 +22,8 @@ import { EquipmentYearCost } from "../../components/fleet/EquipmentYearCost";
 import { HireSetupSheet } from "../../components/fleet/HireSetupSheet";
 import { MAX_UPLOAD_BYTES, base64Bytes, komtraxLiveHours, loadKomtrax, uploadEquipmentDocument, type KomtraxForMachine } from "../../lib/fleetOffice";
 import { KomtraxCard } from "../../components/fleet/KomtraxCard";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../../components/Toast";
 
 const CATEGORIES: EquipmentExpenseCategory[] = ["service", "repair", "fuel", "tyres", "registration", "insurance", "other"];
 
@@ -77,7 +79,7 @@ export default function EquipmentDetailScreen() {
         // Never takes the screen down: shown under its own heading.
         loadKomtrax(id)
           .then((k) => { setKomtrax(k); setKomtraxError(null); })
-          .catch((e: unknown) => setKomtraxError(e instanceof Error ? e.message : "Couldn't load."));
+          .catch((e: unknown) => setKomtraxError(userMessage(e, "Couldn't load.")));
       }
     } catch (err) {
       setError(err);
@@ -95,9 +97,9 @@ export default function EquipmentDetailScreen() {
     try {
       const url = await getEquipmentDocumentSignedUrl(doc.storage_path);
       if (url) void openExternalUrl(url, "this document");
-      else Alert.alert("Couldn't open document", "It may still be uploading, or you're offline.");
+      else toast.error("Couldn't open the document — it may still be uploading, or you're offline.");
     } catch (e) {
-      Alert.alert("Couldn't open document", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't open document: ${userMessage(e, "Please try again.")}`);
     } finally {
       setOpeningDocId(null);
     }
@@ -120,7 +122,7 @@ export default function EquipmentDetailScreen() {
       await uploadEquipmentDocument(id, base64, `document-${today}-${Date.now() % 100000}.jpg`);
       setDocuments(await listEquipmentDocuments(id));
     } catch (e) {
-      Alert.alert("Couldn't upload the document", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't upload the document: ${userMessage(e, "Please try again.")}`);
     } finally {
       setUploadingDoc(false);
     }
@@ -136,7 +138,7 @@ export default function EquipmentDetailScreen() {
       await uploadEquipmentDocument(id, res.upload.base64, uploadFileName("", res.upload.originalName, res.upload.kind));
       setDocuments(await listEquipmentDocuments(id));
     } catch (e) {
-      Alert.alert("Couldn't upload the document", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't upload the document: ${userMessage(e, "Please try again.")}`);
     } finally {
       setUploadingDoc(false);
     }
@@ -153,7 +155,7 @@ export default function EquipmentDetailScreen() {
       setUsageDraft(null);
       await load();
     } catch (e) {
-      Alert.alert("Couldn't save", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't save: ${userMessage(e, "Please try again.")}`);
     } finally {
       setUsageSaving(false);
     }
@@ -200,7 +202,7 @@ export default function EquipmentDetailScreen() {
       setDraft(null);
       await load();
     } catch (e) {
-      Alert.alert("Couldn't save", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't save: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSaving(false);
     }
@@ -219,9 +221,9 @@ export default function EquipmentDetailScreen() {
     try {
       const url = await getEquipmentReceiptSignedUrl(ex.receipt_storage_path);
       if (url) void openExternalUrl(url, "the receipt");
-      else Alert.alert("Receipt unavailable", "It may still be uploading, or you're offline.");
+      else toast.error("Receipt unavailable — it may still be uploading, or you're offline.");
     } catch (e) {
-      Alert.alert("Receipt unavailable", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Receipt unavailable: ${userMessage(e, "Please try again.")}`);
     }
   }
 

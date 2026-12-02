@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { KeyboardSheet, KEYBOARD_SHEET_INPUT_FONT_SIZE } from "../KeyboardSheet";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { isScheduleSearchable } from "../../lib/scheduleExistingJob";
 import { searchSchedulableJobs, type SchedulableJob } from "../../lib/data/reads/scheduleSearch";
 
@@ -66,7 +66,7 @@ export function ScheduleExistingSheet({
       onRequestClose={onClose}
       title={<Text style={styles.title}>Schedule an existing job</Text>}
       footer={
-        <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+        <TouchableOpacity accessibilityRole="button" style={styles.closeBtn} onPress={onClose}>
           <Text style={styles.closeText}>Close</Text>
         </TouchableOpacity>
       }
@@ -116,6 +116,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
   rowTitle: { fontSize: 14, fontWeight: "600", color: colors.slate900 },
   rowMeta: { fontSize: 12, color: colors.slate500, marginTop: 2 },
-  closeBtn: { paddingVertical: 12, borderRadius: 10, alignItems: "center", borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg },
+  closeBtn: { paddingVertical: 12, borderRadius: 10, alignItems: "center", borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, minHeight: MIN_TOUCH, justifyContent: "center" },
   closeText: { color: colors.slate700, fontWeight: "600", fontSize: 14 },
 });

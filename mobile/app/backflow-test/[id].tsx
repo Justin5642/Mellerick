@@ -23,6 +23,8 @@ import { TEST_TYPES, FAILURE_REASONS } from "../../lib/backflow";
 import { useBackflow } from "../../lib/data/hooks/useBackflow";
 import { describeReadFailure } from "../../design/components/ScreenError";
 import { SheetCancelButton } from "../../components/ModalClose";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../../components/Toast";
 
 interface DeviceGroup {
   group_label: string;
@@ -344,7 +346,7 @@ export default function NewBackflowTestScreen() {
       // nothing.
       router.back();
     } catch (e) {
-      Alert.alert("Couldn't save the test", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't save the test: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSaving(false);
     }

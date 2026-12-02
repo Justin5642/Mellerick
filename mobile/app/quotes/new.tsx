@@ -11,6 +11,8 @@ import { getCustomer } from "../../lib/data/reads/customers";
 import { localDateKey } from "../../lib/date";
 import { LineItemsEditor, newItem, type EditableItem } from "../../components/finance/line-items-editor";
 import type { CustomerListRow } from "../../lib/data/reads/customers";
+import { userMessage, QUEUED_MESSAGE } from "../../lib/userMessage";
+import { toast } from "../../components/Toast";
 
 export default function NewQuoteScreen() {
   const router = useRouter();
@@ -57,7 +59,7 @@ export default function NewQuoteScreen() {
         items: lineItems,
       });
       if (!synced) {
-        Alert.alert("Saved offline", "The draft quote is queued and will sync when you're back online.");
+        toast.success(QUEUED_MESSAGE);
         router.back();
       } else if ((await writeOutcome(result)) === "failed") {
         // Online but the server rejected the write — don't navigate to a detail
@@ -68,7 +70,7 @@ export default function NewQuoteScreen() {
         router.replace(`/quotes/${result}`);
       }
     } catch (e) {
-      Alert.alert("Couldn't create quote", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't create quote: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSaving(false);
     }

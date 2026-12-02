@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator } from "react-native";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { dayRatedTools, defaultPlantLine, hourlyPlant, loadPlant, logPlant, logToolDay, removeToolDay, type PlantState } from "../../lib/plantUsage";
 
 // Truck & plant on the Time tab (Stage 7, 31 Oct 2026): the driver logs a
@@ -19,11 +19,11 @@ function Stepper({ label, value, step, onChange }: { label: string; value: numbe
     <View style={styles.stepper}>
       <Text style={styles.stepLabel}>{label}</Text>
       <View style={styles.stepRow}>
-        <TouchableOpacity style={styles.stepBtn} onPress={() => onChange(Math.max(0, Math.round((value - step) * 10) / 10))} accessibilityLabel={`Less ${label}`}>
+        <TouchableOpacity accessibilityRole="button" style={styles.stepBtn} onPress={() => onChange(Math.max(0, Math.round((value - step) * 10) / 10))} accessibilityLabel={`Less ${label}`}>
           <Text style={styles.stepBtnText}>−</Text>
         </TouchableOpacity>
         <Text style={styles.stepValue}>{value}</Text>
-        <TouchableOpacity style={styles.stepBtn} onPress={() => onChange(Math.round((value + step) * 10) / 10)} accessibilityLabel={`More ${label}`}>
+        <TouchableOpacity accessibilityRole="button" style={styles.stepBtn} onPress={() => onChange(Math.round((value + step) * 10) / 10)} accessibilityLabel={`More ${label}`}>
           <Text style={styles.stepBtnText}>+</Text>
         </TouchableOpacity>
       </View>
@@ -141,7 +141,7 @@ export function JobPlantUsage({ jobId }: { jobId: string }) {
       )}
 
       {state && !open && (
-        <TouchableOpacity style={styles.addButton} onPress={() => setOpen(true)} accessibilityLabel="Log truck or plant">
+        <TouchableOpacity accessibilityRole="button" style={styles.addButton} onPress={() => setOpen(true)} accessibilityLabel="Log truck or plant">
           <Text style={styles.addButtonText}>+ Log truck / plant</Text>
         </TouchableOpacity>
       )}
@@ -151,7 +151,7 @@ export function JobPlantUsage({ jobId }: { jobId: string }) {
           <Text style={styles.label}>Truck or machine</Text>
           <View style={styles.chipRow}>
             {hourlyPlant(state.equipment).map((e) => (
-              <TouchableOpacity key={e.id} style={[styles.chip, equipmentId === e.id && styles.chipActive]} onPress={() => pick(e.id)}>
+              <TouchableOpacity accessibilityRole="button" key={e.id} style={[styles.chip, equipmentId === e.id && styles.chipActive]} onPress={() => pick(e.id)}>
                 <Text style={[styles.chipText, equipmentId === e.id && styles.chipTextActive]}>{e.name}</Text>
               </TouchableOpacity>
             ))}
@@ -161,7 +161,7 @@ export function JobPlantUsage({ jobId }: { jobId: string }) {
           <Text style={styles.label}>Cost centre</Text>
           <View style={styles.chipRow}>
             {state.lines.map((l) => (
-              <TouchableOpacity key={l.id} style={[styles.chip, lineId === l.id && styles.chipActive]} onPress={() => setLineId(l.id)}>
+              <TouchableOpacity accessibilityRole="button" key={l.id} style={[styles.chip, lineId === l.id && styles.chipActive]} onPress={() => setLineId(l.id)}>
                 <Text style={[styles.chipText, lineId === l.id && styles.chipTextActive]}>{l.name}</Text>
               </TouchableOpacity>
             ))}
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   addButtonText: { fontSize: 16, fontWeight: "700", color: colors.slate700 },
   label: { fontSize: 13, fontWeight: "700", color: colors.slate700 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 999, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border },
+  chip: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 999, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, minHeight: MIN_TOUCH, justifyContent: "center" },
   chipActive: { backgroundColor: colors.blue600, borderColor: colors.blue600 },
   chipText: { fontSize: 14, fontWeight: "600", color: colors.slate700 },
   chipTextActive: { color: "#fff" },

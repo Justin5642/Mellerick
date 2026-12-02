@@ -23,6 +23,8 @@ import { WATER_AUTHORITIES, DEVICE_TYPES, PROTECTION_TYPES } from "../../lib/bac
 import { useBackflow } from "../../lib/data/hooks/useBackflow";
 import { useWriteOutcome } from "../../lib/data/hooks/useWriteOutcome";
 import { SheetCancelButton } from "../../components/ModalClose";
+import { userMessage, QUEUED_MESSAGE } from "../../lib/userMessage";
+import { toast } from "../../components/Toast";
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 const NO_SITE_VALUE = "__no_site__";
@@ -249,7 +251,7 @@ export default function NewBackflowDeviceScreen() {
         createdBy: userData.user?.id ?? null,
       });
       if (!synced) {
-        Alert.alert("Saved offline", "The device is queued and will sync when you're back online.");
+        toast.success(QUEUED_MESSAGE);
         router.back();
       } else if ((await writeOutcome(id)) === "failed") {
         // Online but the server rejected the insert — don't navigate to a device
@@ -260,7 +262,7 @@ export default function NewBackflowDeviceScreen() {
         router.replace(`/backflow/${id}`);
       }
     } catch (e) {
-      Alert.alert("Error", e instanceof Error ? e.message : "Failed to register device");
+      toast.error(userMessage(e, "Failed to register device"));
     } finally {
       setSaving(false);
     }

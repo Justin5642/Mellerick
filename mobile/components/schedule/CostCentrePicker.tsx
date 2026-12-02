@@ -5,11 +5,13 @@
 // the job as a $0 PO line on the server (online only) and picks it. Office/
 // admin screens only. Names only — never an amount.
 import { useState } from "react";
-import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../lib/theme";
 import { ADD_COST_CENTRE_OFFLINE, addableCostCentres, lineLabel, PICK_COST_CENTRE, type BookingLineOption, type CompanyCostCentreOption } from "../../lib/bookingCostCentre";
 import { addCostCentreToJob, type AddedLine } from "../../lib/bookingCostCentreOptions";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 interface Props {
   jobId: string;
@@ -31,7 +33,7 @@ export function CostCentrePicker({ jobId, value, lines, company, online, onChang
   async function add(centre: CompanyCostCentreOption) {
     if (adding) return;
     if (!online) {
-      Alert.alert("Can't add it now", `${ADD_COST_CENTRE_OFFLINE} Pick one of the job's cost centres, or try again with signal.`);
+      toast.error(`${ADD_COST_CENTRE_OFFLINE} Pick one of the job's cost centres, or try again with signal.`);
       return;
     }
     setAdding(centre.id);
@@ -40,7 +42,7 @@ export function CostCentrePicker({ jobId, value, lines, company, online, onChang
       onLineAdded(line);
       onChange(line.id);
     } catch (e) {
-      Alert.alert("Couldn't add the cost centre", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't add the cost centre: ${userMessage(e, "Please try again.")}`);
     } finally {
       setAdding(null);
     }

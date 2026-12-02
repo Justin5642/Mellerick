@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { View, Text, StyleSheet, Modal, TouchableOpacity } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { bookingNotesToShow, type BookingNoteToShow } from "../../lib/bookingNotes";
 import type { JobBooking } from "../../lib/data/reads/bookings";
 
@@ -103,7 +103,7 @@ export function ScheduleNoteBanner({
                 <Text style={styles.dialogContent}>{n.note}</Text>
               </View>
             ))}
-            <TouchableOpacity style={styles.okBtn} onPress={dismiss} accessibilityLabel="Dismiss scheduling note">
+            <TouchableOpacity accessibilityRole="button" style={styles.okBtn} onPress={dismiss} accessibilityLabel="Dismiss scheduling note">
               <Text style={styles.okText}>Got it</Text>
             </TouchableOpacity>
           </View>
@@ -136,6 +136,6 @@ const styles = StyleSheet.create({
   dialog: { backgroundColor: colors.card, borderRadius: 14, padding: 18, gap: 10 },
   dialogTitle: { fontSize: 13, fontWeight: "800", color: colors.blue600, textTransform: "uppercase" },
   dialogContent: { fontSize: 16, color: colors.slate900, lineHeight: 22 },
-  okBtn: { marginTop: 6, backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 12, alignItems: "center" },
+  okBtn: { marginTop: 6, backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 12, alignItems: "center", minHeight: MIN_TOUCH, justifyContent: "center" },
   okText: { color: "#fff", fontWeight: "700", fontSize: 15 },
 });

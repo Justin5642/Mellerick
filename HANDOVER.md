@@ -3461,6 +3461,26 @@ disables what the server already refuses.
   project's Auth "Minimum password length" must be set to 8 in the Supabase dashboard (§7). The
   real lockout time is NOT shown: `/api/auth/login` answers unknown email / wrong password /
   locked the same way on purpose, and a countdown would reveal which emails are staff.
+**Phone UX pass, phase 1 — field basics (2 Dec 2026; no migration, no stream change; phone only, NEXT BUILD).**
+From the field-app UX audit. No data, money or role logic changed.
+- **Touch targets:** `Button` size `sm` is 44 pt (was 36), `md` 48, `lg` 56. `lib/theme.ts` has
+  `MIN_TOUCH` (44), `MAIN_ACTION_HEIGHT` (56), `MIN_ACTION_TEXT` (14). Clock on/off, Take photo /
+  Gallery and Complete job are 56 pt; job header chips, tabs, filter chips, sheet Close/Cancel are
+  44 pt; action text ≥ 14 px (status pills and hints may stay smaller).
+- **Errors:** `lib/userMessage.ts` `userMessage(e, fallback)` turns anything thrown into a sentence
+  (no signal / not allowed / already saved / the route's own plain sentence / the fallback) —
+  never raw database or JS text. `QUEUED_MESSAGE` for writes still in the outbox. Used at every
+  former `e instanceof Error ? e.message` site. `components/Toast.tsx` (`toast.success/error/info`,
+  `<ToastHost />` in the root layout, read out to screen readers) replaces one-button alerts;
+  `Alert` is kept for decisions and for a server rejecting a queued write.
+- **Technician job screen** (`components/job/tech-job-nav.tsx`): **Today / Extras ▾ / All ▾**
+  instead of the 11-tab strip. Today = four big buttons (Clock on/off, Photo, Note, Finish → the
+  Time / Photos / Notes / Signature sections) above the Overview; Extras = Day Works, Orders,
+  Variations, Mistakes. Office/admin and view-only keep their strips.
+- **Clocked-on banner** (`components/ClockedOnBanner.tsx`): "Clocked on at 7:02 am — Job 1234"
+  with **Clock off** (the Time tab's outbox write) on My Jobs, Search, Backflow and the job screen,
+  technicians only; re-read on outbox changes, app focus and every 30 s. A clock-on still queued
+  offline isn't shown until it syncs.
 
 **Reports → Time log (27 Nov 2026; no migration, no stream change; web only).**
 Office: "Time log – have what time log was for what job type (e.g. Brodie –

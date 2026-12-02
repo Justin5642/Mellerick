@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, Alert, Image, ScrollView } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { BUSINESS_TIME_ZONE, dateKeyInBusinessTZ, formatBusinessTime } from "../../lib/date";
 
 import { cryptoIdGen } from "../../lib/data/ids";
@@ -19,6 +19,7 @@ import {
   myMistakeSummary,
   type RaiseMistakeForm,
 } from "../../lib/mistakeRaise";
+import { userMessage } from "../../lib/userMessage";
 
 const formatTime = formatBusinessTime;
 /** "Tue 25 Nov" — a date key or an instant, in Melbourne. */
@@ -49,7 +50,7 @@ export function JobMistakesTab({ jobId }: { jobId: string }) {
   const reload = useCallback(() => {
     loadMistakes(jobId)
       .then((state) => setStatus({ kind: "ok", state }))
-      .catch((e) => setStatus(isMistakesOffline(e) ? { kind: "offline" } : { kind: "error", message: e instanceof Error ? e.message : "Couldn't load." }));
+      .catch((e) => setStatus(isMistakesOffline(e) ? { kind: "offline" } : { kind: "error", message: userMessage(e, "Couldn't load.") }));
   }, [jobId]);
   useEffect(reload, [reload]);
 
@@ -100,7 +101,7 @@ export function JobMistakesTab({ jobId }: { jobId: string }) {
       setOpen(false);
       Alert.alert("Mistake logged", failed ? `${failed} photo${failed === 1 ? "" : "s"} didn't upload — the mistake is saved.` : "Thanks — the office will cost it.");
     } catch (e) {
-      setFormError(isMistakesOffline(e) ? MISTAKES_OFFLINE : e instanceof Error ? e.message : "Couldn't log the mistake. Try again.");
+      setFormError(isMistakesOffline(e) ? MISTAKES_OFFLINE : userMessage(e, "Couldn't log the mistake. Try again."));
     } finally {
       setSaving(false);
     }
@@ -262,9 +263,9 @@ const styles = StyleSheet.create({
   primaryText: { color: colors.white, fontWeight: "600" },
   secondary: { borderColor: colors.border, borderWidth: 1, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14, alignItems: "center" },
   secondaryText: { color: colors.slate700, fontWeight: "500" },
-  chip: { borderColor: colors.border, borderWidth: 1, borderRadius: 16, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: colors.white },
+  chip: { borderColor: colors.border, borderWidth: 1, borderRadius: 16, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: colors.white, minHeight: MIN_TOUCH, justifyContent: "center" },
   chipOn: { backgroundColor: colors.blue600, borderColor: colors.blue600 },
-  chipText: { color: colors.slate700, fontSize: 13 },
+  chipText: { color: colors.slate700, fontSize: 14 },
   thumb: { width: 64, height: 64, borderRadius: 6 },
   entry: { borderColor: colors.border, borderWidth: 1, borderRadius: 8, padding: 8 },
   entryOn: { borderColor: colors.blue600, backgroundColor: colors.blue100 },

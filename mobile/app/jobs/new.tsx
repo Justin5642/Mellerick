@@ -14,6 +14,8 @@ import { CustomerFormSheet } from "../../components/customer/customer-form";
 import { SitePickerSheet } from "../../components/job/site-picker";
 import { PICK_COST_CENTRE, type CompanyCostCentreOption } from "../../lib/bookingCostCentre";
 import { loadCompanyCostCentres } from "../../lib/bookingCostCentreOptions";
+import { userMessage, QUEUED_MESSAGE } from "../../lib/userMessage";
+import { toast } from "../../components/Toast";
 
 const JOB_TYPES = ["service", "installation", "maintenance", "emergency", "quote"] as const;
 const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
@@ -177,7 +179,7 @@ export default function NewJobScreen() {
       });
       const outcome = synced ? await writeOutcome(id) : "pending";
       if (!synced) {
-        Alert.alert("Saved offline", "The new job is queued and will sync when you're back online.");
+        toast.success(QUEUED_MESSAGE);
         router.back();
       } else if (outcome === "failed") {
         // Online but the server rejected the insert — don't navigate to a job
@@ -187,13 +189,13 @@ export default function NewJobScreen() {
       } else if (outcome === "pending") {
         // Online, but still waiting on a new site or customer from this
         // screen that the server hasn't accepted yet: the job follows it.
-        Alert.alert("Saved on this phone", "The job will sync right after the new site or customer it uses.");
+        toast.success(`${QUEUED_MESSAGE} The job goes right after the new site or customer it uses.`);
         router.back();
       } else {
         router.replace(`/job/${id}`);
       }
     } catch (e) {
-      Alert.alert("Couldn't create job", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't create job: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSaving(false);
     }

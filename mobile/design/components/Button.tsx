@@ -18,9 +18,9 @@ const labelColor: Record<ButtonVariant, string> = {
   destructive: "text-white",
 };
 const sizing: Record<ButtonSize, string> = {
-  sm: "h-9 px-3", // 36pt
-  md: "h-11 px-4", // 44pt — min touch target
-  lg: "h-12 px-5",
+  sm: "h-11 px-3", // 44pt — the minimum touch target (UX audit, Dec 2026; was 36)
+  md: "h-12 px-4", // 48pt
+  lg: "h-14 px-5", // 56pt — main on-site actions
 };
 
 export interface ButtonProps {

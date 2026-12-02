@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Modal, View, Text, TextInput, TouchableOpacity, SectionList, StyleSheet, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { groupSuppliers, type SupplierGroupKey } from "../../lib/supplierPicker";
 import type { Supplier } from "../../lib/supplierOrders";
 
@@ -52,7 +52,7 @@ export function SupplierPickerSheet({ visible, suppliers, recentIds, onPick, onO
       <SafeAreaView style={styles.screen} edges={Platform.OS === "ios" ? ["bottom"] : ["top", "bottom"]}>
         <View style={styles.header}>
           <Text style={styles.title}>Choose a supplier</Text>
-          <TouchableOpacity onPress={onClose} accessibilityLabel="Close supplier list" style={styles.closeBtn}>
+          <TouchableOpacity accessibilityRole="button" onPress={onClose} accessibilityLabel="Close supplier list" style={styles.closeBtn}>
             <Text style={styles.closeText}>Cancel</Text>
           </TouchableOpacity>
         </View>
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   title: { fontSize: 17, fontWeight: "700", color: colors.slate900 },
-  closeBtn: { paddingVertical: 6, paddingLeft: 12 },
+  closeBtn: { paddingVertical: 6, paddingLeft: 12, minHeight: MIN_TOUCH, justifyContent: "center" },
   closeText: { fontSize: 16, color: colors.blue600 },
   searchWrap: {
     flexDirection: "row",

@@ -1,5 +1,7 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import { Alert } from "react-native";
+import { toast } from "../../components/Toast";
+import { QUEUED_MESSAGE } from "../../lib/userMessage";
 
 // Screen tests live under test/ and NOT beside the screen: expo-router's route
 // regex (expo-router/_ctx) matches every .tsx under app/ and does not exclude
@@ -66,6 +68,9 @@ const ITEM = { id: "li-1", name: "Backflow retest", description: null, quantity:
 beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  // Minor errors and "saved on your phone" are toasts now (UX audit, Dec 2026).
+  jest.spyOn(toast, "error");
+  jest.spyOn(toast, "success");
   mockGetInvoice.mockResolvedValue({
     id: "row-1",
     invoice_number: 12,
@@ -118,7 +123,7 @@ describe.each(SCREENS)("Edit $what screen — save outcomes", ({ Screen: EditScr
 
     await renderAndSave();
 
-    await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
@@ -140,6 +145,7 @@ describe.each(SCREENS)("Edit $what screen — save outcomes", ({ Screen: EditScr
 
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(detail));
     expect(Alert.alert).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("says so when the edit is only queued offline", async () => {
@@ -147,7 +153,7 @@ describe.each(SCREENS)("Edit $what screen — save outcomes", ({ Screen: EditScr
 
     await renderAndSave();
 
-    await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(QUEUED_MESSAGE));
     expect(mockWriteOutcome).not.toHaveBeenCalled();
   });
 });

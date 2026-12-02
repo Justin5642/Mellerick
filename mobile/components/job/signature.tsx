@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Signature, { SignatureViewRef } from "react-native-signature-canvas";
-import { colors } from "../../lib/theme";
+import { colors, MAIN_ACTION_HEIGHT, MIN_TOUCH } from "../../lib/theme";
 import { VoiceReportRecorder } from "./voice-report";
 import { useSignoff } from "../../lib/data/hooks/useSignoff";
 import { readCachedProfile } from "../../lib/profileCache";
@@ -22,6 +22,8 @@ import {
   type CompletionPlan,
   type StageBooking,
 } from "../../lib/stageCompletion";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // Most jobs finish with nobody home (Justin, 2 Nov 2026: "9 times out of 10,
 // the customer is not there"), so the technician signing off themselves is the
@@ -170,7 +172,7 @@ export function JobSignatureTab({
       finished(p, result);
       onCompleted?.();
     } catch (e) {
-      Alert.alert("Error", e instanceof Error ? e.message : "Couldn't complete the job");
+      toast.error(userMessage(e, "Couldn't complete the job"));
     } finally {
       setSaving(false);
     }
@@ -197,7 +199,7 @@ export function JobSignatureTab({
       finished(p, result);
       onCompleted?.();
     } catch (e) {
-      Alert.alert("Error", e instanceof Error ? e.message : "Failed to save signature");
+      toast.error(userMessage(e, "Failed to save signature"));
     } finally {
       setSaving(false);
     }
@@ -313,7 +315,7 @@ export function JobSignatureTab({
             ["complete", "Stage / job complete"],
           ] as const
         ).map(([st, label]) => (
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             key={st}
             style={[styles.modeBtn, step === st && styles.modeBtnActive]}
             onPress={() => setStep(st)}
@@ -336,7 +338,7 @@ export function JobSignatureTab({
                 ["customer", "The customer"],
               ] as const
             ).map(([m, label]) => (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 key={m}
                 style={[styles.modeBtn, mode === m && styles.modeBtnActive]}
                 onPress={() => setMode(m)}
@@ -351,7 +353,7 @@ export function JobSignatureTab({
             <>
               <Text style={styles.hint}>No customer name or signature needed. The office sees you signed it off.</Text>
               {stagesPanel}
-              <TouchableOpacity style={styles.saveButton} onPress={confirmTechnicianSignoff} disabled={saving || stagesLoading}>
+              <TouchableOpacity accessibilityRole="button" style={styles.saveButton} onPress={confirmTechnicianSignoff} disabled={saving || stagesLoading}>
                 <Text style={styles.saveButtonText}>{saving ? "Saving..." : completeLabel}</Text>
               </TouchableOpacity>
             </>
@@ -381,7 +383,7 @@ export function JobSignatureTab({
               <Text style={styles.hint}>Sign above, then tap Confirm to complete the job.</Text>
               {stagesPanel}
 
-              <TouchableOpacity style={styles.saveButton} onPress={handleSavePress} disabled={saving || stagesLoading}>
+              <TouchableOpacity accessibilityRole="button" style={styles.saveButton} onPress={handleSavePress} disabled={saving || stagesLoading}>
                 <Text style={styles.saveButtonText}>{saving ? "Saving..." : `Save & ${completeLabel}`}</Text>
               </TouchableOpacity>
             </>
@@ -420,10 +422,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   hint: { fontSize: 11, color: colors.slate400, marginTop: 6 },
-  saveButton: { backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 14, alignItems: "center", marginTop: 20 },
-  saveButtonText: { color: "#fff", fontWeight: "600", fontSize: 15 },
+  saveButton: { backgroundColor: colors.blue600, borderRadius: 12, minHeight: MAIN_ACTION_HEIGHT, justifyContent: "center", alignItems: "center", marginTop: 20 },
+  saveButtonText: { color: "#fff", fontWeight: "700", fontSize: 17 },
   modeRow: { flexDirection: "row", gap: 8 },
-  modeBtn: { flex: 1, paddingVertical: 12, paddingHorizontal: 6, borderRadius: 10, alignItems: "center", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  modeBtn: { flex: 1, paddingVertical: 12, paddingHorizontal: 6, borderRadius: 10, alignItems: "center", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, minHeight: MIN_TOUCH, justifyContent: "center" },
   modeBtnActive: { backgroundColor: colors.blue600, borderColor: colors.blue600 },
   modeText: { fontSize: 14, fontWeight: "700", color: colors.slate700, textAlign: "center" },
   modeTextActive: { color: "#fff" },
