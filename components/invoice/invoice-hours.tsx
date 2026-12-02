@@ -121,7 +121,7 @@ export function InvoiceHours({
       </Card>
     );
   }
-  if (view.groups.length === 0 && view.billedElsewhereHours === 0) return null;
+  if (view.groups.length === 0 && view.billedElsewhereHours === 0 && !(view.onPoHours > 0)) return null;
 
   const staff = [...new Map(view.groups.map((g) => [g.staffId, g.staffName])).entries()];
   const costCentres = [...new Map(view.groups.map((g) => [g.costCentreKey, g.costCentreName])).entries()];
@@ -170,6 +170,9 @@ export function InvoiceHours({
           </div>
         )}
 
+        {view.onPoHours > 0 && (
+          <p className="text-xs text-slate-500">{view.onPoHours.toFixed(2)}h on this job were clocked to cost centres of the builder&apos;s purchase order. They are covered by that PO and aren&apos;t billed as hours.</p>
+        )}
         {view.billedElsewhereHours > 0 && (
           <p className="text-xs text-slate-500">{view.billedElsewhereHours.toFixed(2)}h on this job are already billed (on another invoice, or as an existing Labour line) and are not shown here.</p>
         )}

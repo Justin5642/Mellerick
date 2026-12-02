@@ -20,7 +20,7 @@ export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 export const MIN_IMAGE_BYTES = 30 * 1024;
 /** The first run looks back this far; later runs from the last message read (minus a day). */
 export const FIRST_RUN_LOOKBACK_DAYS = 7;
-/** At most this many files are read with Claude in one run (hourly → ≤ 240 a day). */
+/** At most this many files are read with Claude in one run (the 6 am run is four back-to-back runs, 10 min apart → ≤ 48 a day). */
 export const MAX_READS_PER_RUN = 12;
 
 export const DEFAULT_LABEL = "Supplier invoices";

@@ -19,7 +19,6 @@ import {
   type JobBooking,
 } from "@/lib/bookings";
 import { getViewer } from "@/lib/auth/viewer";
-import { lastSyncedLabel, loadCalendarLastSynced } from "@/lib/last-synced";
 import { boardLeaveRange, loadScheduleLeave } from "@/lib/staff-leave-data";
 import { fetchAllRows, type RangeableQuery } from "@/lib/fetch-all-rows";
 import { businessDayRange } from "@/lib/scheduling";
@@ -254,7 +253,6 @@ export default async function SchedulePage() {
   const viewerRole = viewer?.profile?.role ?? null;
   const canSeeOverHours = viewerRole === "office" || viewerRole === "admin";
   // Google Calendar: when the poll last ran (office/admin; nothing shown if unreadable).
-  const calendarSynced = canSeeOverHours ? lastSyncedLabel(await loadCalendarLastSynced(supabase)) : null;
 
   // "Not attended" (27 Nov 2026, lib/booking-attendance.ts) — office/admin
   // only, computed, nothing written: a past booking on an open job, not
@@ -390,7 +388,6 @@ export default async function SchedulePage() {
               </>
             )}
           </p>
-          {calendarSynced && <p className="text-xs text-slate-400 mt-0.5">Google Calendar · {calendarSynced}</p>}
         </div>
         {/* A NEW job. An existing one is booked from the board's own
             "Schedule" button (type the job, click a technician's day). */}

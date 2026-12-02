@@ -154,7 +154,7 @@ export function EmailedInvoicesPanel({
             </CardTitle>
             <p className="text-xs text-slate-500 mt-1">
               {state
-                ? `Read hourly from the Gmail label "${state.label_name}". Last checked ${when(state.last_poll_at)}.`
+                ? `Read each morning at 6 am from the Gmail label "${state.label_name}". Last checked ${when(state.last_poll_at)}.`
                 : "Reading supplier invoices from Gmail isn't switched on yet."}
             </p>
           </div>
