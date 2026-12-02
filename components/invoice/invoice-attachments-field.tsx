@@ -123,8 +123,11 @@ export function InvoiceAttachmentsField({
               </button>
             </li>
           ))}
-          <li className="text-right text-[11px] text-slate-400">
+          <li
+            className={`text-right text-[11px] ${total > MAX_ATTACHMENT_TOTAL_BYTES ? "font-semibold text-red-600" : total > MAX_ATTACHMENT_TOTAL_BYTES * 0.8 ? "text-amber-600" : "text-slate-400"}`}
+          >
             {formatBytes(total)} of {formatBytes(MAX_ATTACHMENT_TOTAL_BYTES)}
+            {total > MAX_ATTACHMENT_TOTAL_BYTES ? " — too big to send, remove a file" : total > MAX_ATTACHMENT_TOTAL_BYTES * 0.8 ? " — nearly full" : ""}
           </li>
         </ul>
       )}

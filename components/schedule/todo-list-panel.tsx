@@ -9,7 +9,7 @@ import { CalendarClock, ListTodo } from "lucide-react";
 import { jobPriorityColors, jobStatusColors } from "@/lib/badge-colors";
 import { daysOnList, fitsGap, formatHours, parseGapHours, sortTodoJobs, todoHours } from "@/lib/todo-list";
 
-// One row of the office To-do list. Hours only — po_allocated_hours comes from
+// One row of the office Unscheduled. Hours only — po_allocated_hours comes from
 // purchase_orders_public.total_hours; no value/amount column is carried here.
 export type TodoJob = {
   id: string;
@@ -49,7 +49,7 @@ export function TodoListPanel({ jobs, error }: { jobs: TodoJob[]; error: string 
   if (error) {
     return (
       <Card>
-        <CardContent className="py-8 text-center text-sm text-red-500">Couldn&apos;t load the to-do list: {error}</CardContent>
+        <CardContent className="py-8 text-center text-sm text-red-500">Couldn&apos;t load Unscheduled: {error}</CardContent>
       </Card>
     );
   }
@@ -83,10 +83,10 @@ export function TodoListPanel({ jobs, error }: { jobs: TodoJob[]; error: string 
             <div className="flex flex-col items-center justify-center py-12 text-slate-400">
               <ListTodo className="w-10 h-10 mb-2 opacity-40" />
               <p className="text-sm font-medium">
-                {rows.length === 0 ? "Nothing on the to-do list" : "No to-do jobs fit that gap"}
+                {rows.length === 0 ? "Nothing on Unscheduled" : "No unscheduled jobs fit that gap"}
               </p>
               {rows.length === 0 && (
-                <p className="text-xs mt-1">Add jobs from a job&apos;s page with &ldquo;Add to to-do list&rdquo;.</p>
+                <p className="text-xs mt-1">Add jobs from a job&apos;s page with &ldquo;Add to Unscheduled&rdquo;.</p>
               )}
             </div>
           ) : (

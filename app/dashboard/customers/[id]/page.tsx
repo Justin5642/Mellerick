@@ -26,6 +26,7 @@ import { SiteArchiveButton } from "@/components/site-archive-button";
 import { SitePinButton } from "@/components/site-pin-button";
 import { formatInvoiceNumber } from "@/lib/utils";
 import { jobStatusColors, quoteStatusColors, invoiceStatusColors } from "@/lib/badge-colors";
+import { AddSiteButton } from "@/components/customer/add-site-button";
 
 function money(n: number) {
   return `$${n.toLocaleString("en-AU", { minimumFractionDigits: 2 })}`;
@@ -173,8 +174,9 @@ export default async function CustomerDetailPage({
           )}
 
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
               <CardTitle className="text-base">Sites ({activeSites.length})</CardTitle>
+              <AddSiteButton customerId={id} />
             </CardHeader>
             <CardContent className="space-y-3">
               {!sites || sites.length === 0 ? (

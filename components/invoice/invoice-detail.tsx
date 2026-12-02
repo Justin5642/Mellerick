@@ -32,13 +32,17 @@ import type { InvoiceEvent } from "@/lib/invoice-events";
 import { InvoiceLogList } from "./invoice-log";
 import { billingAddressLines } from "@/lib/customer-address";
 import { InvoiceAttachmentsField, fileToBase64, type PickedAttachment } from "./invoice-attachments-field";
+import { formatBytes, MAX_ATTACHMENT_TOTAL_BYTES } from "@/lib/invoice-attachments";
 import { InvoiceHours } from "./invoice-hours";
 import { pushedMessage, pushFailedMessage, pushToXeroLabel, unpricedPushConfirm } from "@/lib/invoice-actions";
+import { ADMIN_ONLY_HINT } from "@/lib/admin-only";
 
 interface Props {
   invoice: any;
   jobSite: JobSite | null;
   xeroConnected: boolean;
+  /** Push / Update in Xero is admin only (the route is requireAdmin). Default true for older callers. */
+  canPushXero?: boolean;
   /** null when the invoice_payments table is not in this database yet. */
   payments: InvoicePayment[] | null;
   /** customers.billing_address (0114, drafted — null until it is applied). */
@@ -47,7 +51,7 @@ interface Props {
   events?: InvoiceEvent[] | null;
 }
 
-export function InvoiceDetail({ invoice, jobSite, xeroConnected, payments, billingAddress = null, events = null }: Props) {
+export function InvoiceDetail({ invoice, jobSite, xeroConnected, canPushXero = true, payments, billingAddress = null, events = null }: Props) {
   const router = useRouter();
   const attention = invoiceAttention(invoice.customers, invoice.contact_name);
   const progress = invoiceProgress(invoice);
@@ -74,6 +78,14 @@ export function InvoiceDetail({ invoice, jobSite, xeroConnected, payments, billi
   async function sendInvoice(confirmUnpriced = false) {
     if (!sendTo.trim()) {
       toast.error("Enter an email address to send to");
+      return;
+    }
+    // Over the email size limit: say so before anything is encoded or sent (UX audit, Dec 2026).
+    const attachedBytes = attachments.reduce((s, a) => s + a.file.size, 0);
+    if (attachedBytes > MAX_ATTACHMENT_TOTAL_BYTES) {
+      toast.error(
+        `The attachments are ${formatBytes(attachedBytes)} — over the ${formatBytes(MAX_ATTACHMENT_TOTAL_BYTES)} email limit. Remove a file and send again.`
+      );
       return;
     }
     if (includeReport && !reportSelection) {
@@ -259,7 +271,9 @@ export function InvoiceDetail({ invoice, jobSite, xeroConnected, payments, billi
           {xeroConnected ? (
             <Button
               onClick={pushToXero}
-              disabled={pushing}
+              disabled={pushing || !canPushXero}
+              title={canPushXero ? undefined : ADMIN_ONLY_HINT}
+              aria-label={canPushXero ? undefined : `${pushToXeroLabel(pushed, false)} — ${ADMIN_ONLY_HINT}`}
               variant={pushed ? "outline" : "default"}
               className={pushed ? "gap-2" : "gap-2 bg-blue-600 hover:bg-blue-700"}
             >

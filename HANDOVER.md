@@ -3432,6 +3432,35 @@ job, to that technician."
 - **Not done:** the phone's office Schedule sheet can't mark rework yet (allowed — schedule
   parity); the "Didn't make it"/hours tools don't treat rework specially.
 
+**Website UX pass, phase 3 (2 Dec 2026; no migration; web only).**
+From the office UX audit. No guard, RLS, money maths or role rule changed — the UI only hides or
+disables what the server already refuses.
+- **New Job:** no Completed/Cancelled status (Pending default). Partial failures land on the job
+  with a **Next steps** card (`lib/job-setup-steps.ts`, `components/job/job-setup-checklist.tsx`;
+  `?setup=po,crew,cost_centre&crew=…&cc=…`, ids only): Retry for crew / cost centre (the same
+  calls New Job made), a link to the PO tab for a PO (its split isn't kept). Not a transaction.
+- **Duplicate cost:** the Expenses form warns (doesn't block) when an expense matches a supplier
+  PO invoice on the job — same supplier + invoice number, or same amount (`lib/duplicate-cost.ts`).
+- **Admin-only buttons** (Push/Update in Xero, Settings' Google/Xero connect, Send test invoice)
+  are disabled for office with "Admin only" (`lib/admin-only.ts`, `components/ui/admin-link-button.tsx`).
+- **Delete Invoice** says plainly it doesn't remove the invoice from Xero.
+- **Customer page → Add site**; "To-do list" is **"Unscheduled"** in all website text (the
+  phone's shared drag-out sentence too — `lib/todo-board.ts` mirror; the phone's own To-do sheet
+  labels are unchanged).
+- **Backflow:** Submitted / Not submitted badge and Send / Resend on each test
+  (`components/backflow/submit-test-button.tsx`; the data records only a successful send, so
+  "failed" and "never tried" both read Not submitted).
+- **Last synced** for Google Calendar (Schedule), Xero payments (Invoices) and the Xero copy
+  (Unallocated bills) — `lib/last-synced.ts`, read as the caller.
+- **Menus:** office/admin sidebar in Work / Sales / Money / Admin (`lib/nav-items.ts`); job tabs
+  with a "Money" divider before PO, Supplier bills, Invoices, Expenses, Line items, Costing.
+  Technicians unchanged.
+- **HEIC** photos converted to JPEG where the browser can decode them (Safari); otherwise uploaded
+  as before with a note. Invoice email: size meter, refused over 3 MB before encoding.
+- **Passwords ≥ 8** on /update-password (`lib/password-rules.ts`, `supabase/config.toml`). The live
+  project's Auth "Minimum password length" must be set to 8 in the Supabase dashboard (§7). The
+  real lockout time is NOT shown: `/api/auth/login` answers unknown email / wrong password /
+  locked the same way on purpose, and a countdown would reveal which emails are staff.
 **Phone UX pass, phase 1 — field basics (2 Dec 2026; no migration, no stream change; phone only, NEXT BUILD).**
 From the field-app UX audit. No data, money or role logic changed.
 - **Touch targets:** `Button` size `sm` is 44 pt (was 36), `md` 48, `lg` 56. `lib/theme.ts` has
@@ -5085,6 +5114,7 @@ a shippable release.
 | **Invoice log and contact** | — | `0127` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Job templates** | Justin | `0128` applied 2026-12-02 and recorded in the ledger. Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
 | **Staff licences: check it** | Justin | `0129` applied 2026-12-02 and recorded in the ledger. Log in as a technician and confirm My Licences shows only your own and Licences says it is for admins. Check the admins' `profiles.email` (the Monday summary goes there). |
+| **Password minimum 8** | Justin | Supabase dashboard → Authentication → Providers/Policies → Minimum password length = 8 (the website now asks for 8). |
 | **Rework bookings: apply 0131** | Justin | Paste `0131_booking_rework.sql`, then its test; trust only `0131 PASSED`. Ledger row `('0131','booking_rework')`. |
 | **Supervisor on jobs** | — | `0130` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |

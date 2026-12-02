@@ -233,8 +233,8 @@ export function JobsListClient({
                       {job.status?.replace("_", " ")}
                     </span>
                     {job.todo_listed_at && (
-                      <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-indigo-100 text-indigo-700" title="On the office to-do list">
-                        To-do
+                      <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-indigo-100 text-indigo-700" title="On the office's Unscheduled list">
+                        Unscheduled
                       </span>
                     )}
                     {currentStageByJob.get(job.id) && (

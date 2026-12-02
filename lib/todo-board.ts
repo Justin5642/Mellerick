@@ -1,10 +1,10 @@
-// The pure rules behind the to-do list sitting BESIDE the schedule board
+// The pure rules behind Unscheduled sitting BESIDE the schedule board
 // (components/schedule/team-schedule-view.tsx + todo-board-panel.tsx):
 //
 //   - how many hours each technician still has free on a day (the "gap" the
-//     office fills from the to-do list, so labour isn't left unbooked);
-//   - what booking a to-do job dropped on a technician's day becomes;
-//   - what dragging a booking back onto the to-do list does to the job.
+//     office fills from Unscheduled, so labour isn't left unbooked);
+//   - what booking an unscheduled job dropped on a technician's day becomes;
+//   - what dragging a booking back onto Unscheduled does to the job.
 //
 // No I/O and no React, so tests/unit/todo-board.test.ts pins it without a
 // DOM. Day rules (which days a booking occupies, its hours each day) are
@@ -55,7 +55,7 @@ export function unbookedHours(args: {
 }
 
 // ---------------------------------------------------------------------------
-// Drag in: a to-do job dropped on a technician's day (or Unassigned)
+// Drag in: an unscheduled job dropped on a technician's day (or Unassigned)
 // ---------------------------------------------------------------------------
 
 const QUARTER_MINUTES = 15;
@@ -78,7 +78,7 @@ function wallClock(iso: string): string {
 }
 
 /**
- * The booking a to-do job becomes when dropped on a cell — always ONE day
+ * The booking an unscheduled job becomes when dropped on a cell — always ONE day
  * (multi-day work is stretched afterwards with the board's edge handles, or
  * set in the job's Schedule dialog).
  *
@@ -162,7 +162,7 @@ function overlaps(a: ScheduleDay, b: ScheduleDay): boolean {
 }
 
 /**
- * The job write that follows a successful drop: off the to-do list (the
+ * The job write that follows a successful drop: off Unscheduled (the
  * 0067 trigger clears it anyway once 0079 derives a new scheduled_start, but a
  * job listed while it already had a start would otherwise stay listed), and a
  * pending job becomes scheduled — the Schedule dialog's rule. Any other status
@@ -173,12 +173,12 @@ export function jobPatchAfterDrop(status: string): { todo_listed_at: null; todo_
 }
 
 // ---------------------------------------------------------------------------
-// Drag out: a booking dropped back on the to-do list
+// Drag out: a booking dropped back on Unscheduled
 // ---------------------------------------------------------------------------
 
 export type DragOutPlan =
   /**
-   * The job's last booking: delete it and put the job on the to-do list. A
+   * The job's last booking: delete it and put the job on Unscheduled. A
    * `scheduled` job goes back to `pending` (`status` set) — the reverse of the
    * dialog's pending → scheduled — so 0067's trigger lets it be listed; an
    * on-hold or pending job keeps its status.
@@ -197,7 +197,7 @@ export type DragOutPlan =
 const LISTABLE_AFTER_DRAG_OUT = new Set(["pending", "scheduled", "on_hold"]);
 
 /**
- * What dragging this booking onto the to-do list does. Always deletes THIS
+ * What dragging this booking onto Unscheduled does. Always deletes THIS
  * booking only — never another technician's on the same job.
  */
 export function planDragOut(
@@ -226,17 +226,17 @@ export function describeDragOut(plan: Exclude<DragOutPlan, { kind: "refuse" }>, 
   const whose = args.who ? `${args.who}'s ${args.when}` : `the unassigned booking on ${args.when}`;
   if (plan.kind === "list") {
     return {
-      title: `Take #${args.jobNumber} off ${whose} and put it back on the to-do list?`,
+      title: `Take #${args.jobNumber} off ${whose} and put it back on Unscheduled?`,
       detail: "It's the job's only booking, so the job comes off the schedule" + (plan.status ? " and goes back to Pending." : "."),
-      action: "Put on to-do list",
+      action: "Move to Unscheduled",
     };
   }
   return {
     title: `Take #${args.jobNumber} off ${whose}?`,
     detail:
       plan.reason === "other-bookings"
-        ? `The job still has ${plan.otherBookings} other booking${plan.otherBookings === 1 ? "" : "s"}, so it stays on the schedule and doesn't go on the to-do list. Only this booking is removed.`
-        : "The job is in progress, so it can't go on the to-do list. Only this booking is removed.",
+        ? `The job still has ${plan.otherBookings} other booking${plan.otherBookings === 1 ? "" : "s"}, so it stays on the schedule and doesn't go on Unscheduled. Only this booking is removed.`
+        : "The job is in progress, so it can't go on Unscheduled. Only this booking is removed.",
     action: "Remove booking",
   };
 }

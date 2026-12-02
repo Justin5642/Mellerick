@@ -7,6 +7,7 @@ import { coverageByMonth, loadBills, unallocatedSummary } from "@/lib/unallocate
 import { Card, CardContent } from "@/components/ui/card";
 import { ArrowLeft } from "lucide-react";
 import { AllocateBill } from "@/components/reports/allocate-bill";
+import { lastSyncedLabel, loadXeroMirrorLastSynced } from "@/lib/last-synced";
 
 // Supplier bills in Xero that cannot be traced to a job (Justin, 14 Nov 2026:
 // "profit and loss per job hasn't been accurate"). The Monday email links here;
@@ -47,6 +48,7 @@ export default async function UnallocatedBillsPage() {
     );
   }
 
+  const xeroSynced = lastSyncedLabel(await loadXeroMirrorLastSynced(supabase));
   const coverage = coverageByMonth(loaded.bills);
   const summary = unallocatedSummary(loaded.bills);
   const shown = summary.bills.slice(0, SHOWN);
@@ -59,6 +61,7 @@ export default async function UnallocatedBillsPage() {
         <p className="text-sm text-slate-500">
           Supplier bills in Xero with no job. Assign each to a job by its job number, or mark it overhead. Amounts are ex GST.
         </p>
+        {xeroSynced && <p className="text-xs text-slate-400">Copied from Xero nightly · {xeroSynced}</p>}
       </div>
 
       <div className="grid grid-cols-2 gap-4 max-w-md">

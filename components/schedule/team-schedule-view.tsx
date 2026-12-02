@@ -32,7 +32,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { TodoListPanel, type TodoJob } from "./todo-list-panel";
 import { TodoBoardPanel, TodoDragCard } from "./todo-board-panel";
-// The to-do list beside the board (drag in, drag out, unbooked hours) — rules
+// The Unscheduled beside the board (drag in, drag out, unbooked hours) — rules
 // in lib/todo-board.ts, web only.
 import {
   describeDragOut,
@@ -895,7 +895,7 @@ function DroppableWeekCell({
   isToday?: boolean;
   /** Booked hours for this technician on this day; omitted for Unassigned. */
   hours?: number;
-  /** Unbooked hours (office/admin only — the to-do list's gap). */
+  /** Unbooked hours (office/admin only — Unscheduled's gap). */
   gap?: DayGap;
   /** Hours actually clocked this day (office/admin only; lib/schedule-actuals.ts). */
   clocked?: number;
@@ -1014,7 +1014,7 @@ function GapButton({ hours, onClick, compact }: { hours: number; onClick?: (hour
     <button
       type="button"
       data-gap-hours={hours}
-      title="Unbooked hours — click to show to-do jobs that fit"
+      title="Unbooked hours — click to show unscheduled jobs that fit"
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.preventDefault();
@@ -1139,7 +1139,7 @@ export function TeamScheduleView({
   // until someone schedules them, rather than flooding this board's
   // Unassigned column. The cards are their bookings.
   const [bookings, setBookings] = useState<BoardBooking[]>(initialBookings);
-  // The board's jobs and the to-do list are local too: a to-do job dropped on
+  // The board's jobs and Unscheduled are local too: an unscheduled job dropped on
   // the board joins the board's jobs before the server confirms (and a booking
   // dragged back puts its job on the list). After each such write the page is
   // refreshed, and new props replace all three — what's shown is then what
@@ -1154,7 +1154,7 @@ export function TeamScheduleView({
     setTodoList(todoJobs);
   }
   const router = useRouter();
-  // Jobs-table writes (to-do listing, status). Its own handle: `supabase`
+  // Jobs-table writes (Unscheduleding, status). Its own handle: `supabase`
   // above is narrowed to job_bookings.
   const db = useMemo(() => createClient(), []);
   // The to-do panel beside the board is the office's; technicians never see it.
@@ -1175,16 +1175,16 @@ export function TeamScheduleView({
     setExistingOpen(true);
   }
   // What the next click on a technician's day does (board-actions.ts): paste a
-  // cut booking, paste a copy (until Esc), place a to-do job, or open a
+  // cut booking, paste a copy (until Esc), place an unscheduled job, or open a
   // searched job's Schedule dialog there. One at a time.
   const [mode, dispatchMode] = useReducer(boardModeReducer<TodoJob>, NO_MODE as BoardMode<TodoJob>);
-  // A to-do job picked to place by tapping a cell (the touch path for drag-in).
+  // An unscheduled job picked to place by tapping a cell (the touch path for drag-in).
   const placing = mode.kind === "todo" ? mode.job : null;
   const setPlacing = useCallback(
     (job: TodoJob | null) => dispatchMode(job ? { type: "todo", job } : { type: "clear", kind: "todo" }),
     [],
   );
-  // The to-do job being dragged, for the overlay.
+  // The unscheduled job being dragged, for the overlay.
   const [activeTodo, setActiveTodo] = useState<TodoJob | null>(null);
   const jobsById = useMemo(() => new Map(boardJobs.map((j) => [j.id, j])), [boardJobs]);
   // The card being dragged, for the overlay.
@@ -1390,7 +1390,7 @@ export function TeamScheduleView({
   const [confirm, setConfirm] = useState<{ title: string; lines: string[]; action: string; resolve: (ok: boolean) => void } | null>(null);
   const askConfirm = (title: string, lines: string[], action: string) =>
     new Promise<boolean>((resolve) => setConfirm({ title, lines, action, resolve }));
-  // A to-do job dropped on a day asks which cost centre the booking is for
+  // An unscheduled job dropped on a day asks which cost centre the booking is for
   // (19 Nov 2026 — every booking asks).
   const [costCentreAsk, setCostCentreAsk] = useState<(CostCentreRequest & { resolve: (p: PickedCostCentre | null) => void }) | null>(null);
   const askCostCentre = (req: CostCentreRequest) =>
@@ -1734,10 +1734,10 @@ export function TeamScheduleView({
   }
 
   // -------------------------------------------------------------------------
-  // The to-do list beside the board
+  // The Unscheduled beside the board
   // -------------------------------------------------------------------------
 
-  /** A to-do job as a board job, until the refresh brings the real row. */
+  /** An unscheduled job as a board job, until the refresh brings the real row. */
   function boardJobFromTodo(job: TodoJob): BoardJob {
     return {
       id: job.id,
@@ -1754,7 +1754,7 @@ export function TeamScheduleView({
   }
 
   /**
-   * Drag in: a to-do job dropped (or placed by tap) on a technician's day —
+   * Drag in: an unscheduled job dropped (or placed by tap) on a technician's day —
    * or Unassigned. One booking (planTodoDrop), the same guards as every other
    * board write: closed jobs and a read-only board refused, "already booked
    * then" and leave asked first, the card shown as pending until the insert
@@ -1821,7 +1821,7 @@ export function TeamScheduleView({
     // and moves a pending job to scheduled (the Schedule dialog's rule).
     const patch = jobPatchAfterDrop(job.status);
     const { error: jobError, count } = await db.from("jobs").update(patch, { count: "exact" }).eq("id", job.id);
-    if (jobError || count === 0) toast.warning(`#${job.job_number} booked — but its status/to-do flag could not be updated`);
+    if (jobError || count === 0) toast.warning(`#${job.job_number} booked — but its status/unscheduled flag could not be updated`);
     if (patch.status) setBoardJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, status: patch.status! } : j)));
     const when = formatDate(anchorForDateKey(target.dateKey), { weekday: "short", day: "numeric", month: "short" });
     announce(`#${job.job_number} booked for ${nameOf(target.staffId)} on ${when}`, await pushJobToCalendar(job.id));
@@ -1876,7 +1876,7 @@ export function TeamScheduleView({
         .select("todo_listed_at, estimated_hours, priority");
       const row = data?.[0];
       if (listError || count === 0 || !row?.todo_listed_at) {
-        announce(`#${job.job_number} taken off the board — but it could not be put on the to-do list`, await calendar);
+        announce(`#${job.job_number} taken off the board — but it could not be put on Unscheduled`, await calendar);
       } else {
         const listedAt = row.todo_listed_at;
         setTodoList((prev) => [
@@ -1895,7 +1895,7 @@ export function TeamScheduleView({
           },
         ]);
         if (plan.status) setBoardJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, status: plan.status! } : j)));
-        announce(`#${job.job_number} is back on the to-do list`, await calendar);
+        announce(`#${job.job_number} is back on Unscheduled`, await calendar);
       }
     } else {
       announce(`#${job.job_number}: ${booking.staff_id ? `${nameOf(booking.staff_id)}'s` : "the unassigned"} booking removed`, await calendar);
@@ -1913,14 +1913,14 @@ export function TeamScheduleView({
       .eq("id", job.id);
     if (removeError || count === 0) {
       setTodoList((prev) => (prev.some((j) => j.id === job.id) ? prev : [...prev, job]));
-      toast.error(`Couldn't take #${job.job_number} off the to-do list`);
+      toast.error(`Couldn't take #${job.job_number} off Unscheduled`);
       return;
     }
-    toast.success(`#${job.job_number} taken off the to-do list`);
+    toast.success(`#${job.job_number} taken off Unscheduled`);
     router.refresh();
   }
 
-  // Tap-to-place: a click on any cell while a to-do job is picked.
+  // Tap-to-place: a click on any cell while an unscheduled job is picked.
   function placeTodo(targetId: string) {
     if (!placing) return;
     const job = placing;
@@ -1940,7 +1940,7 @@ export function TeamScheduleView({
     });
   }
 
-  /** Clicking a gap: show the to-do jobs that fit it. */
+  /** Clicking a gap: show the unscheduled jobs that fit it. */
   function filterToGap(hours: number) {
     setGapInput(String(hours));
     setTodoOpen(true);
@@ -2467,7 +2467,7 @@ export function TeamScheduleView({
         <TabsTrigger value="day" className="gap-1.5"><CalendarDays className="w-3.5 h-3.5" />Day</TabsTrigger>
         <TabsTrigger value="list" className="gap-1.5"><LayoutList className="w-3.5 h-3.5" />List</TabsTrigger>
         <TabsTrigger value="todo" className="gap-1.5">
-          <ListTodo className="w-3.5 h-3.5" />To-do list{todoList.length > 0 ? ` (${todoList.length})` : ""}
+          <ListTodo className="w-3.5 h-3.5" />Unscheduled{todoList.length > 0 ? ` (${todoList.length})` : ""}
         </TabsTrigger>
       </TabsList>
 
@@ -2520,7 +2520,7 @@ export function TeamScheduleView({
               onClick={() => setTodoOpen((o) => !o)}
             >
               <ListTodo className="w-4 h-4" />
-              {todoOpen ? "Hide to-do list" : "To-do list"}
+              {todoOpen ? "Hide Unscheduled" : "Unscheduled"}
               {todoList.length > 0 && <span className="rounded-full bg-indigo-600 px-1.5 text-[10px] font-bold text-white">{todoList.length}</span>}
             </Button>
             </div>
@@ -2644,7 +2644,7 @@ export function TeamScheduleView({
               <Scissors className="w-4 h-4 flex-shrink-0" />
               <span className="truncate">
                 Moving <span className="font-semibold">#{cutJob.job_number}</span> — click a technician&apos;s day to place it
-                {canTodo && todoOpen ? ", or the to-do list to take it off the board" : ""}, Esc to cancel
+                {canTodo && todoOpen ? ", or Unscheduled to take it off the board" : ""}, Esc to cancel
               </span>
             </p>
             <Button size="sm" variant="ghost" className="h-7 gap-1 flex-shrink-0" onClick={() => setCut(null)}>
@@ -2660,7 +2660,7 @@ export function TeamScheduleView({
             <p className="flex items-center gap-2 min-w-0">
               <ListTodo className="w-4 h-4 flex-shrink-0" />
               <span className="truncate">
-                Placing <span className="font-semibold">#{placing.job_number}</span> from the to-do list — tap a technician&apos;s day to book it, Esc to cancel
+                Placing <span className="font-semibold">#{placing.job_number}</span> from Unscheduled — tap a technician&apos;s day to book it, Esc to cancel
               </span>
             </p>
             <Button size="sm" variant="ghost" className="h-7 gap-1 flex-shrink-0" onClick={() => setPlacing(null)}>
@@ -2673,7 +2673,7 @@ export function TeamScheduleView({
             {viewMode === "day"
               ? "Each card is one technician's booking. Press and hold it and drag it onto a technician — or double-click it, then click the technician — to move that booking to them. Hold Shift as you drop to book them on the same time as well. Drag a booking's left or right edge to change its start or end time."
               : "Each card is one technician's booking. Press and hold it and drag it onto another technician and/or day — or double-click it, then click the cell — to move that booking. Hold Shift as you drop on a technician to book them as well. Drag a booking's left or right edge to change its first or last day."}
-            {canTodo && " Press and hold (or right-click) a booking to copy it to someone else. Drag a to-do job onto a day to book it; drag a booking onto the to-do list to take it off."}
+            {canTodo && " Press and hold (or right-click) a booking to copy it to someone else. Drag an unscheduled job onto a day to book it; drag a booking onto Unscheduled to take it off."}
           </p>
         )}
 

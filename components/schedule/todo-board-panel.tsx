@@ -26,11 +26,11 @@ import { canAddToTodo, jobNumberQuery, TODO_PANEL_DROP_ID, TODO_SEARCH_LIMIT, to
 import { cn } from "@/lib/utils";
 import type { TodoJob } from "./todo-list-panel";
 
-// The to-do list BESIDE the Week/Day board (office/admin only). Justin, 19 Nov
+// The Unscheduled BESIDE the Week/Day board (office/admin only). Justin, 19 Nov
 // 2026: "drag and drop jobs that either weren't ready or jobs that can be done
 // anytime … Should a job fall over at last minute, we can drag and populate
-// the schedule from the to-do list. So we need to drag in and out of the
-// to-do list, but also be able to enter a job into the to-do list to try and
+// the schedule from Unscheduled. So we need to drag in and out of the
+// Unscheduled, but also be able to enter a job into Unscheduled to try and
 // limit the amount of unbilled labour hours."
 //
 // Lives inside the board's DndContext: each row is draggable onto a
@@ -129,8 +129,8 @@ function TodoRow({
             onPointerDown={(e) => e.stopPropagation()}
             onClick={onRemove}
             className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600"
-            title="Remove from the to-do list"
-            aria-label={`Remove #${job.job_number} from the to-do list`}
+            title="Remove from Unscheduled"
+            aria-label={`Remove #${job.job_number} from Unscheduled`}
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -252,7 +252,7 @@ export function TodoBoardPanel({
     return () => clearTimeout(t);
   }, [term, supabase]);
 
-  // The estimate prompt, as on the job page's "Add to to-do list".
+  // The estimate prompt, as on the job page's "Add to Unscheduled".
   const [adding, setAdding] = useState<SearchResult | null>(null);
   const [hoursInput, setHoursInput] = useState("");
   const [saving, setSaving] = useState(false);
@@ -274,12 +274,12 @@ export function TodoBoardPanel({
       .select("todo_listed_at");
     setSaving(false);
     if (writeError || count === 0) {
-      toast.error("Couldn't add the job to the to-do list");
+      toast.error("Couldn't add the job to Unscheduled");
       return;
     }
     const listedAt = data?.[0]?.todo_listed_at;
     if (!listedAt) {
-      toast.error("This job is already scheduled, so it can't go on the to-do list");
+      toast.error("This job is already scheduled, so it can't go on Unscheduled");
       return;
     }
     onAdded({
@@ -294,7 +294,7 @@ export function TodoBoardPanel({
       customer_name: adding.customers?.name ?? null,
       suburb: adding.sites?.suburb ?? null,
     });
-    toast.success(`#${adding.job_number} added to the to-do list`);
+    toast.success(`#${adding.job_number} added to Unscheduled`);
     setResults((prev) => prev.filter((r) => r.id !== adding.id));
     setAdding(null);
     setQuery("");
@@ -306,7 +306,7 @@ export function TodoBoardPanel({
     <aside
       ref={setNodeRef}
       data-todo-panel
-      aria-label="To-do list"
+      aria-label="Unscheduled"
       onClick={cutActive ? onCutDrop : undefined}
       className={cn(
         "flex w-full min-h-0 flex-col rounded-xl border bg-slate-50 transition-colors",
@@ -318,10 +318,10 @@ export function TodoBoardPanel({
       <div className="flex items-center justify-between gap-2 px-3 pt-3">
         <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
           <ListTodo className="w-4 h-4 text-indigo-600" />
-          To-do list <span className="text-slate-400 font-normal">({jobs.length})</span>
+          Unscheduled <span className="text-slate-400 font-normal">({jobs.length})</span>
         </h2>
         {onClose && (
-          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={onClose} aria-label="Hide the to-do list">
+          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={onClose} aria-label="Hide Unscheduled">
             <X className="w-4 h-4" />
           </Button>
         )}
@@ -341,7 +341,7 @@ export function TodoBoardPanel({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Add job… (number, title, customer)"
             className="h-8 pl-7 text-xs bg-white"
-            aria-label="Find a job to add to the to-do list"
+            aria-label="Find a job to add to Unscheduled"
           />
         </div>
         {term.length > 0 && (
@@ -381,7 +381,7 @@ export function TodoBoardPanel({
         )}
         <Link prefetch={false} href="/dashboard/jobs/new" className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
           <Plus className="w-3 h-3" />
-          New job (then &ldquo;Add to to-do list&rdquo; on its page)
+          New job (then &ldquo;Add to Unscheduled&rdquo; on its page)
         </Link>
         <div className="flex items-center gap-1.5">
           <label htmlFor="todo-panel-gap" className="text-xs text-slate-600">Fits in</label>
@@ -410,10 +410,10 @@ export function TodoBoardPanel({
 
       <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3">
         {error ? (
-          <p className="text-xs text-red-500">Couldn&apos;t load the to-do list: {error}</p>
+          <p className="text-xs text-red-500">Couldn&apos;t load Unscheduled: {error}</p>
         ) : visible.length === 0 ? (
           <p className="text-xs text-slate-400 text-center py-6 border border-dashed border-slate-300 rounded-lg">
-            {rows.length === 0 ? "Nothing on the to-do list. Find a job above, or drag a booking here." : "No to-do jobs fit that gap"}
+            {rows.length === 0 ? "Nothing on Unscheduled. Find a job above, or drag a booking here." : "No unscheduled jobs fit that gap"}
           </p>
         ) : (
           <ul className="space-y-2">
@@ -443,7 +443,7 @@ export function TodoBoardPanel({
           {adding && (
             <>
               <DialogHeader>
-                <DialogTitle>Add #{adding.job_number} to the to-do list</DialogTitle>
+                <DialogTitle>Add #{adding.job_number} to Unscheduled</DialogTitle>
                 <DialogDescription>
                   {adding.title}. It stays on the list until it&apos;s scheduled, then drops off by itself.
                 </DialogDescription>

@@ -18,6 +18,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MIN_PASSWORD_LENGTH, passwordProblem } from "@/lib/password-rules";
 
 // What the emailed link carried, read once before the Supabase client can touch
 // the URL. Three shapes reach this page:
@@ -161,12 +162,9 @@ export default function UpdatePasswordPage() {
 
   async function handleUpdate(e: React.FormEvent) {
     e.preventDefault();
-    if (password !== confirm) {
-      toast.error("Passwords do not match");
-      return;
-    }
-    if (password.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    const problem = passwordProblem(password, confirm);
+    if (problem) {
+      toast.error(problem);
       return;
     }
     setLoading(true);
@@ -235,9 +233,11 @@ export default function UpdatePasswordPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
+                    minLength={MIN_PASSWORD_LENGTH}
                     autoComplete="new-password"
                     disabled={!ready}
                   />
+                  <p className="text-xs text-slate-500">At least {MIN_PASSWORD_LENGTH} characters.</p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="confirm">Confirm password</Label>

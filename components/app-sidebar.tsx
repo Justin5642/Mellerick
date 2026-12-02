@@ -32,7 +32,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useState } from "react";
-import { navItemsFor } from "@/lib/nav-items";
+import { navSectionsFor } from "@/lib/nav-items";
 
 // Icons live here; the route list and the role rule live in lib/nav-items.ts so
 // middleware.ts can import them without dragging React into the Edge bundle.
@@ -207,7 +207,14 @@ export function AppSidebar({ userEmail, userName, userRole }: AppSidebarProps) {
 
         {/* Nav */}
         <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
-          {navItemsFor(userRole).map(({ href, label }) => {
+          {navSectionsFor(userRole).map((section) => (
+            <div key={section.group ?? "all"} className="space-y-1">
+              {section.label && (collapsed ? (
+                <div className="mx-2 mt-3 border-t border-slate-700" aria-hidden />
+              ) : (
+                <p className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{section.label}</p>
+              ))}
+          {section.items.map(({ href, label }) => {
             const Icon = ICONS[href];
             const active = pathname === href || (href !== "/dashboard" && pathname.startsWith(href));
             return (
@@ -233,6 +240,8 @@ export function AppSidebar({ userEmail, userName, userRole }: AppSidebarProps) {
               </Link>
             );
           })}
+            </div>
+          ))}
         </nav>
 
         {/* User + Sign out */}

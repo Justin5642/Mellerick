@@ -7,10 +7,15 @@ import { INVOICE_SITE_SELECT } from "@/lib/job-site";
 import { loadInvoiceSite } from "@/lib/invoice-site";
 import { INVOICE_EVENT_SELECT, isMissingEventsTable, toInvoiceEvents } from "@/lib/invoice-events";
 import { loadBillingAddress } from "@/lib/customer-address-load";
+import { getViewer } from "@/lib/auth/viewer";
 
 export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createClient();
+  // Push / Update in Xero is admin only (/api/xero/push-invoice: requireAdmin):
+  // office sees the button disabled with "Admin only" rather than a refusal.
+  const viewer = await getViewer();
+  const canPushXero = viewer?.profile?.role === "admin";
 
   const [{ data: invoice }, { data: xeroToken }, paymentsRes, eventsRes] = await Promise.all([
     supabase.from("invoices").select(`*, customers(name, company, email, phone), invoice_items(*), ${INVOICE_SITE_SELECT}`).eq("id", id).single(),
@@ -40,6 +45,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
       jobSite={jobSite}
       billingAddress={billingAddress}
       xeroConnected={!!xeroToken}
+      canPushXero={canPushXero}
       payments={payments}
       events={events}
     />

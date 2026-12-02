@@ -56,10 +56,15 @@ const JobProfitability = dynamic(() => import("./job-profitability").then((m) =>
 const ScheduleJobDialog = dynamic(() => import("./schedule-job-dialog").then((m) => m.ScheduleJobDialog), { ssr: false });
 import { jobStatusColors, jobPriorityColors } from "@/lib/badge-colors";
 import { getCurrentStageNote, getJobStageLabel } from "@/lib/job-stages";
+import { parseSetup } from "@/lib/job-setup-steps";
+import { JobSetupChecklist } from "./job-setup-checklist";
 
 // Kept in sync with the `value`s in the TabsTrigger list below — used to
 // validate a `?tab=` query param (e.g. from the Approvals page's "Price &
 // review" link) before trusting it as the initial active tab.
+// The job page's money tabs, grouped after the field tabs for office/admin.
+const MONEY_TABS = new Set(["po", "bills", "invoices", "expenses", "items", "costing"]);
+
 const TAB_VALUES = ["overview", "po", "bills", "time", "variations", "expenses", "equipment", "dayworks", "costing", "documents", "photos", "items", "notes", "signature"];
 
 // Reference catalogs (pricing items, variation types, equipment) are only
@@ -140,6 +145,9 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
   const viewOnly = isJobViewOnly(isOffice, currentAssignedIds, currentUserId);
   const shownTab = viewOnly && !VIEW_ONLY_TABS.includes(activeTab) ? "overview" : activeTab;
   const highlightVariationId = searchParams.get("variation");
+  // `?setup=po,crew,cost_centre` — what New Job couldn't save (lib/job-setup-steps.ts).
+  // Office/admin only; read once.
+  const [setupPlan] = useState(() => (isOffice ? parseSetup((k) => searchParams.get(k)) : { steps: [], crewIds: [], costCentreId: null }));
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
@@ -409,35 +417,62 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
           </div>
         )}
         {!viewOnly && <SentBackBanner job={job} className="mx-6 mt-4" />}
+        {isOffice && setupPlan.steps.length > 0 && (
+          <JobSetupChecklist
+            jobId={job.id}
+            plan={setupPlan}
+            staff={staff}
+            onOpenPoTab={() => setActiveTab("po")}
+            onOpenSchedule={openSchedule}
+          />
+        )}
         <Tabs value={shownTab} onValueChange={(v) => setActiveTab(v ?? "overview")} className="h-full flex flex-col">
           <div className="bg-white border-b px-6 overflow-x-auto">
             <TabsList className="h-auto bg-transparent p-0 gap-0 flex w-max min-w-full">
-              {[
-                { value: "overview", label: "Overview", icon: Briefcase },
-                ...(isOffice ? [{ value: "po", label: "Purchase Orders", icon: ClipboardList }] : []),
-                ...(isOffice ? [{ value: "bills", label: "Supplier bills", icon: FileSpreadsheet }] : []),
-                ...(isOffice ? [{ value: "invoices", label: "Invoices", icon: Receipt }] : []),
-                { value: "time", label: "Time", icon: Clock },
-                { value: "variations", label: "Variations", icon: GitPullRequestArrow },
-                { value: "expenses", label: "Expenses", icon: DollarSign },
-                { value: "equipment", label: "Equipment", icon: Truck },
-                { value: "dayworks", label: "Day Works / Hire", icon: Construction },
-                ...(isAdmin ? [{ value: "costing", label: "Costing", icon: TrendingUp }] : []),
-                { value: "documents", label: "Documents", icon: FileText },
-                { value: "photos", label: "Photos", icon: Image },
-                { value: "items", label: "Line Items", icon: List },
-                { value: "notes", label: "Notes", icon: MessageSquare },
-                { value: "signature", label: "Signature", icon: PenLine },
-              ].filter(({ value }) => !viewOnly || VIEW_ONLY_TABS.includes(value)).map(({ value, label, icon: Icon }) => (
-                <TabsTrigger
-                  key={value}
-                  value={value}
-                  className="flex items-center gap-1.5 px-4 py-3 rounded-none border-b-2 border-transparent data-[state=active]:border-blue-600 data-[state=active]:text-blue-600 data-[state=active]:bg-transparent text-slate-500 text-sm font-medium transition-colors"
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  {label}
-                </TabsTrigger>
-              ))}
+              {(() => {
+                const tabs = [
+                  { value: "overview", label: "Overview", icon: Briefcase },
+                  ...(isOffice ? [{ value: "po", label: "Purchase Orders", icon: ClipboardList }] : []),
+                  ...(isOffice ? [{ value: "bills", label: "Supplier bills", icon: FileSpreadsheet }] : []),
+                  ...(isOffice ? [{ value: "invoices", label: "Invoices", icon: Receipt }] : []),
+                  { value: "time", label: "Time", icon: Clock },
+                  { value: "variations", label: "Variations", icon: GitPullRequestArrow },
+                  { value: "expenses", label: "Expenses", icon: DollarSign },
+                  { value: "equipment", label: "Equipment", icon: Truck },
+                  { value: "dayworks", label: "Day Works / Hire", icon: Construction },
+                  ...(isAdmin ? [{ value: "costing", label: "Costing", icon: TrendingUp }] : []),
+                  { value: "documents", label: "Documents", icon: FileText },
+                  { value: "photos", label: "Photos", icon: Image },
+                  { value: "items", label: "Line Items", icon: List },
+                  { value: "notes", label: "Notes", icon: MessageSquare },
+                  { value: "signature", label: "Signature", icon: PenLine },
+                ].filter(({ value }) => !viewOnly || VIEW_ONLY_TABS.includes(value));
+                // Office/admin: the field tabs, then the money tabs under a "Money"
+                // divider (UX audit, Dec 2026). Technicians keep one row as before.
+                const groups = isOffice
+                  ? [
+                      { label: "Field", tabs: tabs.filter((t) => !MONEY_TABS.has(t.value)) },
+                      { label: "Money", tabs: tabs.filter((t) => MONEY_TABS.has(t.value)) },
+                    ].filter((g) => g.tabs.length > 0)
+                  : [{ label: null as string | null, tabs }];
+                return groups.map((g) => [
+                  g.label ? (
+                    <span key={`group-${g.label}`} aria-hidden className="flex items-center self-stretch border-l border-slate-200 pl-3 pr-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 first:border-l-0 first:pl-0">
+                      {g.label}
+                    </span>
+                  ) : null,
+                  ...g.tabs.map(({ value, label, icon: Icon }) => (
+                    <TabsTrigger
+                      key={value}
+                      value={value}
+                      className="flex items-center gap-1.5 px-4 py-3 rounded-none border-b-2 border-transparent data-[state=active]:border-blue-600 data-[state=active]:text-blue-600 data-[state=active]:bg-transparent text-slate-500 text-sm font-medium transition-colors"
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {label}
+                    </TabsTrigger>
+                  )),
+                ]);
+              })()}
             </TabsList>
           </div>
 
@@ -516,7 +551,7 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
               <JobVariations jobId={job.id} variations={variations} variationTypes={variationTypes} canPrice={canPriceVariations} currentUserId={currentUserId} onUpdate={setVariations} highlightVariationId={highlightVariationId} timeEntries={timeEntries} linkableCosts={canPriceVariations ? linkableCosts({ expenses, vendorOrders, equipmentUsage, equipmentName: (id) => equipmentOptions?.find((e: any) => e.id === id)?.name ?? null }) : []} />
             </TabsContent>
             <TabsContent value="expenses" className="m-0 h-full">
-              <JobExpenses jobId={job.id} jobNumber={job.job_number} expenses={expenses} onUpdate={setExpenses} currentUserId={currentUserId} costCenters={costCenters} canLinkMistakes={isOffice} />
+              <JobExpenses jobId={job.id} jobNumber={job.job_number} expenses={expenses} onUpdate={setExpenses} currentUserId={currentUserId} costCenters={costCenters} canLinkMistakes={isOffice} supplierInvoices={isOffice ? vendorOrders : []} />
             </TabsContent>
             <TabsContent value="equipment" className="m-0 h-full">
               {equipmentOptions ? (
