@@ -9,6 +9,7 @@ import { sendPushToUser } from "@/lib/push";
 import {
   adminSummaryEmail,
   firstName,
+  adminExpiryAlertEmail,
   isMondayKey,
   leaverPurgeDue,
   licenceTitle,
@@ -25,7 +26,10 @@ export const maxDuration = 60;
 //   1. Expiry reminders to the licence holder — push + email at 60 / 30 / 7
 //      days out (the nearest one once if a threshold was missed). Recorded in
 //      reminder_days_sent / reminder_expiry so nothing repeats; a new expiry
-//      resets it (the trigger in 0129, a draft until applied).
+//      resets it (the trigger in 0129).
+//   1b. The same day, one email to the ACTIVE ADMINS listing every licence
+//      that reached a reminder point (Justin, 2 Dec 2026). A reminder counts
+//      as sent once it reached the holder OR the admins.
 //   2. Mondays: one summary email to the ACTIVE ADMINS (read from profiles —
 //      no addresses in source): expired / expiring in 60 days, and unchecked.
 //   3. Leavers: 12 months after deactivation (staff_departures, 0129), their
@@ -61,6 +65,17 @@ export async function GET(request: NextRequest) {
   let pushFailures = 0;
   let emailFailures = 0;
   const resendReady = !!process.env.RESEND_API_KEY;
+  const adminTo = [
+    ...new Set(
+      staff
+        .filter((s) => s.role === "admin" && s.is_active !== false)
+        .map((s) => s.email?.trim())
+        .filter((e): e is string => !!e && e.includes("@")),
+    ),
+  ];
+  // Every licence that reached a reminder point today — the admins hear about
+  // all of them in one email (below), whether or not the holder was reachable.
+  const dueToday: { id: string; due: number; expiry: string; delivered: boolean; row: { staffName: string; title: string; expiry: string } }[] = [];
   for (const l of licences) {
     if (!isActive(l.staff_id)) continue;
     const due = reminderDue(l, todayKey);
@@ -87,15 +102,38 @@ export async function GET(request: NextRequest) {
         console.error("licences cron: email failed:", err instanceof Error ? err.message : "unknown");
       }
     }
-    // Recorded once it reached them some way; otherwise tomorrow tries again.
-    if (delivered) {
-      try {
-        await recordReminder(admin, l.id, due, l.expiry_date);
-        reminded++;
-      } catch (err) {
-        console.error("licences cron: record failed:", err instanceof Error ? err.message : "unknown");
-        reportError(err, { route, cron: true });
-      }
+    dueToday.push({
+      id: l.id,
+      due,
+      expiry: l.expiry_date,
+      delivered,
+      row: { staffName: person.full_name?.trim() || "Unnamed", title: licenceTitle(l), expiry: l.expiry_date },
+    });
+  }
+
+  // 1b. Tell the admins the same day ----------------------------------------
+  let adminsAlerted = false;
+  const alert = adminExpiryAlertEmail(dueToday.map((d) => d.row), todayKey, appUrl());
+  if (alert && adminTo.length > 0 && resendReady) {
+    try {
+      const { error } = await getResend().emails.send({ from: getFromAddress(), to: adminTo, replyTo: getReplyTo(), ...alert });
+      if (error) throw new Error(error.message);
+      adminsAlerted = true;
+    } catch (err) {
+      emailFailures++;
+      console.error("licences cron: admin alert failed:", err instanceof Error ? err.message : "unknown");
+    }
+  }
+
+  // Recorded once it reached the holder or the admins; otherwise tomorrow tries again.
+  for (const d of dueToday) {
+    if (!d.delivered && !adminsAlerted) continue;
+    try {
+      await recordReminder(admin, d.id, d.due, d.expiry);
+      reminded++;
+    } catch (err) {
+      console.error("licences cron: record failed:", err instanceof Error ? err.message : "unknown");
+      reportError(err, { route, cron: true });
     }
   }
   if (pushFailures > 0) reportFailure("Licence reminders: some pushes failed", { route, integration: "expo-push", cron: true });
@@ -114,14 +152,7 @@ export async function GET(request: NextRequest) {
           verified: !!l.verified_at,
         }));
       const email = adminSummaryEmail(rows, todayKey, appUrl());
-      const to = [
-        ...new Set(
-          staff
-            .filter((s) => s.role === "admin" && s.is_active !== false)
-            .map((s) => s.email?.trim())
-            .filter((e): e is string => !!e && e.includes("@")),
-        ),
-      ];
+      const to = adminTo;
       if (email && to.length > 0) {
         const { error } = await getResend().emails.send({ from: getFromAddress(), to, replyTo: getReplyTo(), ...email });
         if (error) throw new Error(error.message);
@@ -153,5 +184,5 @@ export async function GET(request: NextRequest) {
     reportError(err, { route, cron: true, step: "leaver-purge" });
   }
 
-  return NextResponse.json({ reminded, summaryEmailed, purged });
+  return NextResponse.json({ reminded, adminsAlerted, summaryEmailed, purged });
 }

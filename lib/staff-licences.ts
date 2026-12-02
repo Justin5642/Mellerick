@@ -383,6 +383,34 @@ export function adminSummaryEmail(rows: SummaryRow[], todayKey: string, appUrl: 
   return { subject, text, html };
 }
 
+export interface AlertRow {
+  staffName: string;
+  title: string;
+  expiry: string;
+}
+
+/**
+ * The admins' alert on a day a staff member's licence reaches a reminder
+ * point (60 / 30 / 7 days) — the same moment the staff member is reminded
+ * (Justin, 2 Dec 2026: "notify admin should one of the licences be expiring
+ * shortly"). One email a day listing them all; nothing due → null.
+ */
+export function adminExpiryAlertEmail(rows: AlertRow[], todayKey: string, appUrl: string) {
+  if (rows.length === 0) return null;
+  const sorted = [...rows].sort((a, b) => a.expiry.localeCompare(b.expiry) || a.staffName.localeCompare(b.staffName));
+  const line = (r: AlertRow) => `${r.staffName} — ${r.title}: expires ${expiryLabel(r.expiry)} (${inDays(daysUntil(r.expiry, todayKey))})`;
+  const link = `${appUrl}/dashboard/licences`;
+  const subject =
+    sorted.length === 1
+      ? `Licence expiring: ${sorted[0].staffName} — ${sorted[0].title}`
+      : `${sorted.length} staff licences expiring soon`;
+  const text = `${sorted.map((r) => `• ${line(r)}`).join("\n")}\n\nThey have been reminded too. Open Licences: ${link}`;
+  const html = `<p>Staff licences coming up for renewal:</p><ul>${sorted.map((r) => `<li>${escapeHtml(line(r))}</li>`).join("")}</ul>
+<p>They have been reminded too.</p>
+<p><a href="${escapeHtml(link)}" style="background:#2563eb;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;font-size:14px;">Open Licences</a></p>`;
+  return { subject, text, html };
+}
+
 /** Monday in Melbourne — the day the admin summary goes. */
 export function isMondayKey(todayKey: string): boolean {
   const [y, m, d] = todayKey.split("-").map(Number);

@@ -6,10 +6,11 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { JobSupplierBills } from "@/components/job/job-supplier-bills";
 import { isJobViewOnly, VIEW_ONLY_TABS } from "@/lib/job-view-only";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Briefcase, FileText, Image, List, MessageSquare, PenLine, ClipboardList, Clock, Receipt, GitPullRequestArrow, DollarSign, Truck, TrendingUp, Trash2, CalendarClock, Construction, Copy } from "lucide-react";
+import { ArrowLeft, Briefcase, FileText, Image, List, MessageSquare, PenLine, ClipboardList, Clock, Receipt, GitPullRequestArrow, DollarSign, Truck, TrendingUp, Trash2, CalendarClock, Construction, Copy, FileSpreadsheet } from "lucide-react";
 import Link from "next/link";
 import { JobOverview } from "./job-overview";
 import { SentBackBanner } from "./sent-back-banner";
@@ -59,7 +60,7 @@ import { getCurrentStageNote, getJobStageLabel } from "@/lib/job-stages";
 // Kept in sync with the `value`s in the TabsTrigger list below — used to
 // validate a `?tab=` query param (e.g. from the Approvals page's "Price &
 // review" link) before trusting it as the initial active tab.
-const TAB_VALUES = ["overview", "po", "time", "variations", "expenses", "equipment", "dayworks", "costing", "documents", "photos", "items", "notes", "signature"];
+const TAB_VALUES = ["overview", "po", "bills", "time", "variations", "expenses", "equipment", "dayworks", "costing", "documents", "photos", "items", "notes", "signature"];
 
 // Reference catalogs (pricing items, variation types, equipment) are only
 // read by one or two tabs, so the server page no longer loads them up front.
@@ -414,6 +415,7 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
               {[
                 { value: "overview", label: "Overview", icon: Briefcase },
                 ...(isOffice ? [{ value: "po", label: "Purchase Orders", icon: ClipboardList }] : []),
+                ...(isOffice ? [{ value: "bills", label: "Supplier bills", icon: FileSpreadsheet }] : []),
                 ...(isOffice ? [{ value: "invoices", label: "Invoices", icon: Receipt }] : []),
                 { value: "time", label: "Time", icon: Clock },
                 { value: "variations", label: "Variations", icon: GitPullRequestArrow },
@@ -496,6 +498,11 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
                 <JobMistakes jobId={job.id} costCenters={costCenters} staff={staff} isAdmin={isAdmin} />
               </div>
             </TabsContent>
+            )}
+            {isOffice && (
+              <TabsContent value="bills" className="m-0 h-full">
+                {shownTab === "bills" && <JobSupplierBills jobId={job.id} />}
+              </TabsContent>
             )}
             {isOffice && (
               <TabsContent value="invoices" className="m-0 h-full">

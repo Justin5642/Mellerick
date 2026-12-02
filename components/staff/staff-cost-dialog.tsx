@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { AdminLicences } from "@/components/licences/admin-licences";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,7 +45,7 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Open on this tab — "leave" when arriving from a leave tile on the schedule. */
-  initialTab?: "cost" | "leave";
+  initialTab?: "cost" | "leave" | "licences";
 }
 
 export function StaffCostDialog({ staffId, staffName, open, onOpenChange, initialTab = "cost" }: Props) {
@@ -207,7 +208,7 @@ export function StaffCostDialog({ staffId, staffName, open, onOpenChange, initia
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg sm:max-w-lg max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{staffName} — Cost &amp; Leave</DialogTitle>
+          <DialogTitle>{staffName} — Cost, Leave &amp; Licences</DialogTitle>
         </DialogHeader>
 
         {loading ? (
@@ -217,7 +218,12 @@ export function StaffCostDialog({ staffId, staffName, open, onOpenChange, initia
             <TabsList>
               <TabsTrigger value="cost">Cost Profile</TabsTrigger>
               <TabsTrigger value="leave">Leave Log</TabsTrigger>
+              <TabsTrigger value="licences">Licences</TabsTrigger>
             </TabsList>
+
+            <TabsContent value="licences" className="pt-3">
+              <AdminLicences staffId={staffId} />
+            </TabsContent>
 
             <TabsContent value="cost" className="space-y-4 pt-3">
               <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 space-y-1.5">

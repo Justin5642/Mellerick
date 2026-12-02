@@ -115,8 +115,12 @@ describe("licences cron", () => {
     expect(sendPush).toHaveBeenCalledTimes(1);
     expect(sendPush.mock.calls[0][1]).toBe("t1");
     expect(sendPush.mock.calls[0][2]).toMatchObject({ title: "Your White Card expires in 30 days", data: { type: "licence_expiry", licenceId: "L1" } });
-    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmail).toHaveBeenCalledTimes(2);
     expect(sendEmail.mock.calls[0][0]).toMatchObject({ to: ["tim@test"], subject: "Your White Card expires in 30 days" });
+    // The admins hear the same day (Justin, 2 Dec 2026).
+    expect(sendEmail.mock.calls[1][0].subject).toMatch(/^Licence expiring: .* — White Card$/);
+    expect(sendEmail.mock.calls[1][0].to).not.toContain("tim@test");
+    expect(body.adminsAlerted).toBe(true);
     expect(updates).toEqual([{ id: "L1", patch: { reminder_days_sent: 30, reminder_expiry: "2027-01-01" } }]);
     expect(body.summaryEmailed).toBe(false); // not a Monday
   });
@@ -132,6 +136,15 @@ describe("licences cron", () => {
     const again = await (await GET(req())).json();
     expect(again.reminded).toBe(0); // reached nobody → tried again tomorrow
     expect(updates).toEqual([]);
+  });
+
+  it("records the reminder when only the admins could be told", async () => {
+    sendPush.mockResolvedValue({ sent: 0, failed: 0, invalidTokens: [], errors: [] });
+    sendEmail.mockImplementation(async (m: { to: string[] }) => (m.to.includes("tim@test") ? { error: { message: "bad" } } : { error: null }));
+    const body = await (await GET(req())).json();
+    expect(body.adminsAlerted).toBe(true);
+    expect(body.reminded).toBe(1);
+    expect(updates).toEqual([{ id: "L1", patch: { reminder_days_sent: 30, reminder_expiry: "2027-01-01" } }]);
   });
 
   it("purges a leaver 12 months on: files by folder, then rows", async () => {

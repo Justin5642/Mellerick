@@ -1998,6 +1998,39 @@ OFFERS; the office presses the button. Everything else in the import is unchange
   applied, add the ledger row (`('0125','vendor_order_credits')`), regenerate types.
   The web may deploy before or after. No PowerSync redeploy.
 
+**Supplier bills tab on the job; licences on each staff profile, admins told the day one comes due (2 Dec 2026; no migration; web only).**
+- **Supplier bills tab** (job page, office/admin; `components/job/job-supplier-bills.tsx`). Justin:
+  "click on the supplier [bills] that we need to marry up to that job … rather than
+  trying to marry them up from the toolbar". `GET /api/jobs/[id]/supplier-bills`
+  (`requireOfficeOrAdmin`, every read as the CALLER; rules `lib/job-supplier-bills.ts`,
+  tested in `tests/unit/job-supplier-bills.test.ts`) lists: **Bills that look like this
+  job's** — Xero bills no job claims yet (0105 mirror, last 24 months; unallocated or
+  only "referenced") whose reference or number quotes this job's number ("Job 2542",
+  "#2542", "2542-1"), one of its supplier POs ("PO-1001") or its builder PO, and
+  emailed invoices waiting for review (0124) that quote it or that the import tied to
+  it; **Find a bill** — search those by supplier, invoice number, reference or $
+  amount (±50c), at most 30 each; **Xero bills on this job** — the ones assigned here,
+  with a total and "Take off this job". Actions use the existing routes: a Xero bill →
+  `POST/DELETE /api/xero/bills/[id]/allocate` (0106); an emailed invoice → "Put on
+  supplier PO…" (this job's open supplier POs), "Add as job expense", or dismiss
+  through `POST /api/gmail/invoices/[id]`, whose `expense` action now takes an
+  optional `jobId` when the import found no job (the import's own job still wins).
+  **To know:** Xero bills assigned to a job (0106) are NOT in the Job Ledger / Job
+  margins yet — they count only toward "traced" on Unallocated bills. Adding them
+  needs a decision on double counting (a bill also typed as an expense).
+- **Licences on each staff profile.** Staff → each person → **Licences** (beside Cost
+  & Leave; admin only — `staff_licences` is admin-or-own by RLS) opens the person's
+  dialog on a new Licences tab: their licences with add / edit / renew / mark checked
+  / delete (`AdminLicences staffId`, the Licences page's own cards and form). The
+  dialog is now "Cost, Leave & Licences". The central **Licences** page stays.
+- **Admins told the day a licence comes due.** The daily licence cron
+  (`/api/licences/reminders`) now also emails the active admins, the same day a
+  licence reaches its 60 / 30 / 7-day reminder, one email listing them all
+  (`adminExpiryAlertEmail`, `lib/staff-licences.ts`). A reminder is recorded once it
+  reached the holder OR the admins, so someone with no email or phone still gets
+  flagged, once. The Monday summary is unchanged. Tests in
+  `tests/unit/licence-reminders.test.ts`.
+
 **Office requests, 2 Dec 2026: photos-only invoice attachment, photo downloads, a supervisor on jobs (migration `0130` applied 2026-12-02, gate test passed), repairs kept out of a finished stage's hours (no migration).**
 Emma (1 Dec 2026) and Justin (2 Dec 2026).
 - **Photos only on the invoice email** (web Send Invoice). The panel (now "Include
@@ -3534,7 +3567,8 @@ everyone's and are warned before anything expires.
   address get "This page is for admins"): every ACTIVE person's licences in the
   same order, counts (expired / expiring / not checked), filter by person and
   type, "No licences entered" list, **Mark checked / Unmark**, and add / edit /
-  renew / delete for anyone (`components/licences/admin-licences.tsx`).
+  renew / delete for anyone (`components/licences/admin-licences.tsx`). Each
+  person's licences are also on Staff → **Licences** (2 Dec 2026, below).
 - **Routes** (fixed sentences; guard first; every read and write as the
   CALLER via `callerClient` — RLS decides whose rows): `GET /api/licences`
   (own; `?all=1` admin only → 403 otherwise), `POST /api/licences` (own; an

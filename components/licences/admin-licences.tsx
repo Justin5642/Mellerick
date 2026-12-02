@@ -23,11 +23,15 @@ interface Staff {
 const ALL = "";
 const sel = "rounded-md border border-slate-200 bg-white px-3 py-2 text-base sm:text-sm";
 
-export function AdminLicences() {
+/**
+ * `staffId`: one person's licences only (the Staff page's Licences tab) —
+ * no person filter, Add is for them, no page heading.
+ */
+export function AdminLicences({ staffId }: { staffId?: string } = {}) {
   const [licences, setLicences] = useState<StaffLicence[] | null>(null);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [notReady, setNotReady] = useState(false);
-  const [person, setPerson] = useState(ALL);
+  const [person, setPerson] = useState(staffId ?? ALL);
   const [type, setType] = useState(ALL);
   const [addFor, setAddFor] = useState("");
   const [editing, setEditing] = useState<{ licence: StaffLicence | null; renew: boolean; staffId?: string } | null>(null);
@@ -67,6 +71,53 @@ export function AdminLicences() {
     }
     return c;
   }, [licences, todayKey]);
+
+  if (staffId) {
+    const mine = rows;
+    return (
+      <div className="space-y-3">
+        {notReady ? (
+          <p className="text-sm text-slate-600">{NOT_READY}</p>
+        ) : licences === null ? (
+          <p className="text-sm text-slate-500">Loading…</p>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm text-slate-500">{mine.length === 0 ? "No licences entered yet." : `${mine.length} licence${mine.length === 1 ? "" : "s"}`}</p>
+              <Button size="sm" className="gap-1" onClick={() => setEditing({ licence: null, renew: false, staffId })}>
+                <Plus className="h-4 w-4" /> Add licence
+              </Button>
+            </div>
+            <div className="grid gap-3">
+              {mine.map((l) => (
+                <LicenceCard
+                  key={l.id}
+                  licence={l}
+                  todayKey={todayKey}
+                  staffName={nameOf(l.staff_id)}
+                  canVerify
+                  verifiedByName={l.verified_by ? nameOf(l.verified_by) : null}
+                  onEdit={() => setEditing({ licence: l, renew: false })}
+                  onRenew={() => setEditing({ licence: l, renew: true })}
+                  onDeleted={() => setLicences((cur) => (cur ?? []).filter((x) => x.id !== l.id))}
+                  onChanged={(n) => setLicences((cur) => (cur ?? []).map((x) => (x.id === n.id ? n : x)))}
+                />
+              ))}
+            </div>
+          </>
+        )}
+        <LicenceFormDialog
+          open={!!editing}
+          onOpenChange={(o) => !o && setEditing(null)}
+          licence={editing?.licence ?? null}
+          renew={editing?.renew}
+          staffId={editing?.licence ? undefined : editing?.staffId}
+          staffName={nameOf(editing?.licence?.staff_id ?? editing?.staffId)}
+          onSaved={() => void load()}
+        />
+      </div>
+    );
+  }
 
   if (notReady) {
     return (
