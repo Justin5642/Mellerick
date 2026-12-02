@@ -17,6 +17,7 @@ import {
   defaultRates,
   groupHours,
   isBilled,
+  isOnPo,
   quoteHourlyRate,
   totalHours,
   type HoursEntry,
@@ -35,6 +36,36 @@ const HOURS_SELECT =
 function must<T>(res: { data: T; error: { message?: string } | null }, what: string): T {
   if (res.error) throw new Error(`${what} could not be read — ${res.error.message ?? "unknown error"}`);
   return res.data;
+}
+
+/**
+ * Cost centres whose hours are paid for by a builder PO (Justin, 2 Dec 2026):
+ * a PO line whose purchase order has a value. Hours clocked to one are
+ * allocated against that original PO — the work is fixed price, so they never
+ * become "hours to invoice". Hours with no cost centre, or on a line of a $0 PO
+ * (day work, a PO the office made only to hold a cost centre), stay billable.
+ * Returns the PO number per covered line id.
+ */
+export async function poCoveredCostCentres(db: SupabaseClient, costCentreIds: string[]): Promise<Map<string, string>> {
+  const covered = new Map<string, string>();
+  const ids = [...new Set(costCentreIds.filter(Boolean))];
+  if (ids.length === 0) return covered;
+  const lines: Array<{ id: string; po_id: string | null }> = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const res = await db.from("po_cost_centers").select("id, po_id").in("id", ids.slice(i, i + 100));
+    lines.push(...((must(res, "Cost centres") as any[]) ?? []));
+  }
+  const poIds = [...new Set(lines.map((l) => l.po_id).filter((x): x is string => !!x))];
+  const pos = new Map<string, { po_number: string | null; total_value: number | null }>();
+  for (let i = 0; i < poIds.length; i += 100) {
+    const res = await db.from("purchase_orders").select("id, po_number, total_value").in("id", poIds.slice(i, i + 100));
+    for (const r of ((must(res, "Purchase orders") as any[]) ?? [])) pos.set(r.id, r);
+  }
+  for (const l of lines) {
+    const po = l.po_id ? pos.get(l.po_id) : undefined;
+    if (po && Number(po.total_value ?? 0) > 0) covered.set(l.id, po.po_number?.trim() || "PO");
+  }
+  return covered;
 }
 
 /**
@@ -65,6 +96,7 @@ export async function loadJobHours(db: SupabaseClient, jobIds: string[]): Promis
     "Job line items"
   ) as Array<{ time_entry_id: string }>;
   const hasLabourLine = new Set((labourRows ?? []).map((r) => r.time_entry_id));
+  const onPo = await poCoveredCostCentres(db, (rows ?? []).map((r) => r.cost_center_id).filter(Boolean));
 
   for (const r of rows ?? []) {
     const entry: HoursEntry = {
@@ -78,6 +110,7 @@ export async function loadJobHours(db: SupabaseClient, jobIds: string[]): Promis
       clock_out: r.clock_out,
       invoice_id: r.invoice_id ?? null,
       labour_line: hasLabourLine.has(r.id),
+      on_po: r.cost_center_id ? onPo.get(r.cost_center_id) ?? null : null,
     };
     const list = byJob.get(r.job_id) ?? [];
     list.push(entry);
@@ -174,6 +207,8 @@ export interface InvoiceHoursView {
   billedHereHours: number;
   /** Hours on this job billed elsewhere (another invoice, or an auto Labour line). Shown, not re-billed. */
   billedElsewhereHours: number;
+  /** Hours allocated against a priced builder PO — fixed price, never billed as hours. Shown, not priced. */
+  onPoHours: number;
   defaults: RateDefaults | null;
   locked: boolean;
   /** Where a copy of this invoice already lives: Xero, the customer's inbox, or nowhere yet. */
@@ -194,6 +229,7 @@ export async function loadInvoiceHours(db: SupabaseClient, admin: SupabaseClient
     unbilledHours: 0,
     billedHereHours: 0,
     billedElsewhereHours: 0,
+    onPoHours: 0,
     defaults: null,
     // Part-paid counts as locked: rewriting the lines under a payment leaves
     // the customer's payment against a total that no longer exists.
@@ -205,8 +241,9 @@ export async function loadInvoiceHours(db: SupabaseClient, admin: SupabaseClient
   if (!invoice.job_id) return empty;
 
   const entries = (await loadJobHours(db, [invoice.job_id])).get(invoice.job_id) ?? [];
-  const mine = entries.filter((e) => !e.labour_line && (e.invoice_id == null || e.invoice_id === invoiceId));
-  const elsewhere = entries.filter((e) => !mine.includes(e));
+  const onPo = entries.filter((e) => isOnPo(e));
+  const mine = entries.filter((e) => !e.labour_line && !isOnPo(e) && (e.invoice_id == null || e.invoice_id === invoiceId));
+  const elsewhere = entries.filter((e) => !mine.includes(e) && !onPo.includes(e));
   const groups = groupHours(mine).map((g) => ({
     ...g,
     billedHere: g.entryIds.every((id) => mine.find((e) => e.id === id)?.invoice_id === invoiceId),
@@ -218,6 +255,7 @@ export async function loadInvoiceHours(db: SupabaseClient, admin: SupabaseClient
     unbilledHours: totalHours(groupHours(mine.filter((e) => e.invoice_id == null))),
     billedHereHours: totalHours(groupHours(mine.filter((e) => e.invoice_id === invoiceId))),
     billedElsewhereHours: totalHours(groupHours(elsewhere)),
+    onPoHours: totalHours(groupHours(onPo)),
     defaults: admin && groups.length ? await loadRateDefaults(admin, invoice.job_id, groups) : null,
   };
 }

@@ -3,7 +3,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, XCircle, ExternalLink, CalendarDays, Wrench, Layers, Truck, AlertTriangle, ClipboardList } from "lucide-react";
 import Link from "next/link";
-import { GoogleCalendarSyncButton } from "@/components/settings/google-calendar-sync-button";
 import { XeroExpenseAccountCode } from "@/components/settings/xero-expense-account-code";
 import { XeroSalesAccountCode } from "@/components/settings/xero-sales-account-code";
 import { XeroInvoiceSyncButton } from "@/components/settings/xero-invoice-sync-button";
@@ -198,15 +197,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <div className="space-y-2 text-sm text-slate-600">
               <p>Connected as: <span className="font-medium text-slate-900">{googleToken.google_email}</span></p>
               <p className="text-xs text-slate-400">
-                {googleToken.calendar_last_synced_at
-                  ? `Last pulled changes from Calendar: ${formatDateTime(googleToken.calendar_last_synced_at)}`
-                  : "Changes made directly in Google Calendar haven't been pulled in yet."}
+                Bookings are sent to Google Calendar. Changes made in Calendar aren&apos;t brought back — the schedule in the app is the one to change.
               </p>
               <div className="flex gap-3">
                 <AdminLinkButton allowed={isAdmin} href="/api/google/auth" variant="outline" size="sm" className="gap-2">
                   <ExternalLink className="w-3.5 h-3.5" /> Reconnect
                 </AdminLinkButton>
-                <GoogleCalendarSyncButton />
                 {isAdmin ? (
                   <form action="/api/google/disconnect" method="POST">
                     <Button variant="outline" size="sm" type="submit" className="text-red-600 hover:text-red-700">

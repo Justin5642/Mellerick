@@ -28,11 +28,22 @@ export interface HoursEntry {
    * them again would charge them twice (#2538, #2522, #639 have such lines).
    */
   labour_line?: boolean;
+  /**
+   * The builder PO these hours are allocated against (lib/invoice-hours.ts
+   * poCoveredCostCentres): clocked to a cost centre of a PO with a value.
+   * Fixed-price work — never priced as hours on an invoice.
+   */
+  on_po?: string | null;
 }
 
-/** Already billed: on an invoice, or covered by an auto Labour job item. */
-export function isBilled(e: Pick<HoursEntry, "invoice_id" | "labour_line">): boolean {
-  return e.invoice_id != null || !!e.labour_line;
+/** Already billed: on an invoice, covered by an auto Labour job item, or allocated against a priced builder PO. */
+export function isBilled(e: Pick<HoursEntry, "invoice_id" | "labour_line" | "on_po">): boolean {
+  return e.invoice_id != null || !!e.labour_line || !!e.on_po;
+}
+
+/** Allocated against a priced builder PO (not on an invoice of its own). */
+export function isOnPo(e: Pick<HoursEntry, "invoice_id" | "on_po">): boolean {
+  return e.invoice_id == null && !!e.on_po;
 }
 
 export interface HoursGroup {

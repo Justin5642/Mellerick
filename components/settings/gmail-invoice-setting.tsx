@@ -55,7 +55,7 @@ export function GmailInvoiceSetting({
       ) : state.gmail_allowed ? (
         <p className="flex items-center gap-1.5 text-green-700 text-xs"><CheckCircle2 className="w-3.5 h-3.5" /> Gmail reading is allowed.</p>
       ) : (
-        <p className="text-xs text-slate-500">Not checked yet — the first hourly run will tell. If Google was connected before 27 Nov 2026, reconnect it to allow reading mail.</p>
+        <p className="text-xs text-slate-500">Not checked yet — the 6 am run will tell. If Google was connected before 27 Nov 2026, reconnect it to allow reading mail.</p>
       )}
       {state.last_error && state.gmail_allowed !== false && <p className="text-xs text-amber-700">{state.last_error}</p>}
       <div className="flex items-center gap-2">
@@ -65,7 +65,7 @@ export function GmailInvoiceSetting({
         </Button>
       </div>
       <p className="text-xs text-slate-400">
-        Bills in this label are read every hour and put on their supplier PO for checking — see{" "}
+        Bills in this label are read each morning at 6 am and put on their supplier PO for checking — see{" "}
         <Link href="/dashboard/supplier-pos" className="text-blue-600 hover:underline">Supplier POs</Link>.
       </p>
     </div>

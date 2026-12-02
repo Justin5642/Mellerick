@@ -111,7 +111,7 @@ export function InvoicePayments({
       <CardContent className="space-y-3 text-sm">
         {inXero ? (
           <p className="text-slate-500">
-            This invoice is in Xero. Record payments in Xero — the app checks Xero every 30 minutes and updates this invoice
+            This invoice is in Xero. Record payments in Xero — the app checks Xero once a day, at 6 am, and updates this invoice
             ({money(Number(amountPaid ?? 0))} paid so far).
           </p>
         ) : payments === null ? (

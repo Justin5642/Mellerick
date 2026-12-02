@@ -938,6 +938,33 @@ page doesn't even read the time for them.
   tooltip and the hover card say the times); the List tab doesn't show clocked
   time.
 
+**Hours against the builder's PO, not invoiced; Xero, Gmail and Calendar pulls (2 Dec 2026; no migration; web only).**
+Justin: "instead of it getting logged and every job getting invoiced, we need to have an
+assigned cost centre so we can allocate those hours against the original purchase order,
+because not all of them generate a new invoice", and the pulls only once a day.
+- **Hours on a priced PO are not "hours to invoice".** A work entry clocked to a cost
+  centre (PO line) whose purchase order has a value (`total_value > 0`) is allocated
+  against that PO — fixed price. `lib/invoice-hours.ts` `poCoveredCostCentres` marks it
+  (`HoursEntry.on_po` = the PO number) and `isBilled` / `isOnPo` (`lib/approved-hours.ts`)
+  keep it out of: Approvals' hours panel and the draft invoice approval makes (a job with
+  only PO hours, no items or variations, gets no draft invoice), "Apply hourly rate", the
+  unpriced-hours check on Send / Push to Xero, and Reports → Unbilled work. The invoice
+  hours panel says "N h … covered by that PO". Hours with no cost centre, or on a line of
+  a $0 PO (day work, a PO made only to hold a cost centre), stay billable as before. The
+  PO tab's hours per stage, over-hours and the ledger are unchanged (they already count
+  all hours). Tests `tests/unit/hours-on-po.test.ts`. The phone's office invoice screens
+  don't show the "covered by PO" line (office features are web only).
+- **Xero payments** (`/api/xero/poll-invoices`): once a day, `0 19 * * *` UTC = 6 am
+  Melbourne in daylight time (5 am in standard time). The Sync now button stays.
+- **Gmail supplier invoices** (`/api/gmail/poll-invoices`): each morning,
+  `5,15,25,35 19 * * *` UTC — four runs 10 min apart, so the 12-reads-a-run limit still
+  gets through up to 48 bills; runs with nothing new do nothing. Check now stays.
+- **Google Calendar is no longer read back** (Justin: "we use the schedule now"): the
+  `/api/google/poll-calendar` cron and Settings' calendar **Sync now** button are gone, and
+  the Schedule page's "Google Calendar · last synced" line. Bookings are still SENT to
+  Calendar on every save; a change made in Calendar is no longer brought into the app. The
+  route and `pollGoogleCalendarChanges` are left in place, unused.
+
 **Load page data on the server, not in the browser.** A browser→Supabase
 query from Australia costs ~100 ms+; a server query in `sin1` costs ~2 ms. So
 My Jobs, Approvals, Staff, Fleet and Customers are server pages that pass
@@ -1756,7 +1783,7 @@ Record them in the ledger once: `insert into supabase_migrations.schema_migratio
 Justin: pull Xero's data back so "where should the business head" can be answered
 from our own database. Read-only toward Xero; nothing is written back.
 - **Already existed, unchanged:** `pollXeroInvoicePayments` (`lib/xero.ts`, cron
-  `/api/xero/poll-invoices` every 30 min) marks CRM-pushed invoices paid. It only
+  `/api/xero/poll-invoices` once a day at 6 am since 2 Dec 2026) marks CRM-pushed invoices paid. It only
   sees invoices the CRM pushed. The mirror below covers everything else.
 - **Tables (`0105`, office/admin read by RLS, service-role write, in no PowerSync
   stream):** `xero_invoices` (sales invoices AND bills, last 24 months, header
@@ -1827,8 +1854,8 @@ default, renamable in Settings → Google); the app reads new ones every hour.
   The Gmail API must be enabled in the Google Cloud project (its 403 is told apart:
   "The Gmail API isn't switched on…").
 - **Import** (`lib/gmail-invoices.ts` `importGmailInvoices`, rules
-  `lib/gmail-invoice-rules.ts`): `GET /api/gmail/poll-invoices` (cron secret, hourly at
-  :05, `maxDuration` 300) and `POST` (admin — "Check now" on Supplier POs). Gmail via
+  `lib/gmail-invoice-rules.ts`): `GET /api/gmail/poll-invoices` (cron secret, each morning
+  from 6 am since 2 Dec 2026, `maxDuration` 300) and `POST` (admin — "Check now" on Supplier POs). Gmail via
   REST with the shared OAuth client (no new package). Lists the label's messages
   `after:` the last one read minus a day (first run: 7 days back), skips any message
   already recorded, oldest first; each named PDF / JPEG / PNG / WebP attachment
