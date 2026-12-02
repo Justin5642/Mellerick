@@ -10,13 +10,24 @@ import { formatDate } from "@/lib/date";
 import { formatInvoiceNumber } from "@/lib/utils";
 import { invoiceStatusColors } from "@/lib/badge-colors";
 import { INVOICE_LIST_COLUMNS, INVOICE_PAGE_SIZE, type InvoiceListRow } from "@/lib/invoice-list";
+import { applyInvoiceFilter, isFiltered, type InvoiceFilter } from "@/lib/invoice-search";
+import { billingName } from "@/lib/customer-billing";
 
 // The first page arrives server-rendered; later pages are read here under the
 // viewer's own session, so RLS decides exactly what it did for the first page.
 // Ordered newest first with id as a tie-break: imported invoices can share a
 // created_at, and range() paging over a non-unique order can skip or repeat
 // rows at a page boundary.
-export function InvoiceList({ initialInvoices, total }: { initialInvoices: InvoiceListRow[]; total: number }) {
+export function InvoiceList({
+  initialInvoices,
+  total,
+  filter,
+}: {
+  initialInvoices: InvoiceListRow[];
+  total: number;
+  /** The search the first page was read with; Load more applies the same. */
+  filter: InvoiceFilter;
+}) {
   const [invoices, setInvoices] = useState(initialInvoices);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,15 +38,17 @@ export function InvoiceList({ initialInvoices, total }: { initialInvoices: Invoi
     setLoadingMore(true);
     setError(null);
     const from = invoices.length;
-    const { data, error: moreError } = await createClient()
-      .from("invoices")
-      .select(INVOICE_LIST_COLUMNS)
+    const { data, error: moreError } = await applyInvoiceFilter(
+      createClient().from("invoices").select(INVOICE_LIST_COLUMNS),
+      filter,
+    )
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(from, from + INVOICE_PAGE_SIZE - 1);
     setLoadingMore(false);
     if (moreError) {
-      setError(moreError.message);
+      console.error("invoices: load more failed", moreError);
+      setError("Couldn't load more invoices. Try again.");
       return;
     }
     setInvoices([...invoices, ...((data ?? []) as InvoiceListRow[])]);
@@ -48,8 +61,14 @@ export function InvoiceList({ initialInvoices, total }: { initialInvoices: Invoi
           {invoices.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-slate-400">
               <Receipt className="w-12 h-12 mb-3 opacity-40" />
-              <p className="text-sm font-medium">No invoices yet</p>
-              <Link href="/dashboard/invoices/new" className="mt-2 text-sm text-blue-600 hover:underline">Create your first invoice</Link>
+              {isFiltered(filter) ? (
+                <p className="text-sm font-medium">No invoices match this search</p>
+              ) : (
+                <>
+                  <p className="text-sm font-medium">No invoices yet</p>
+                  <Link href="/dashboard/invoices/new" className="mt-2 text-sm text-blue-600 hover:underline">Create your first invoice</Link>
+                </>
+              )}
             </div>
           ) : (
             <div className="divide-y">
@@ -60,7 +79,8 @@ export function InvoiceList({ initialInvoices, total }: { initialInvoices: Invoi
                       {formatInvoiceNumber(inv.invoice_number)} — {inv.title}
                     </p>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      {inv.customers?.name} · Due {inv.due_date ? formatDate(inv.due_date) : "—"}
+                      {billingName(inv.customers) || "—"}
+                      {inv.customer_po ? ` · PO ${inv.customer_po}` : ""} · Due {inv.due_date ? formatDate(inv.due_date) : "—"}
                     </p>
                   </div>
                   <div className="flex items-center gap-3 ml-4 flex-shrink-0">
@@ -74,7 +94,7 @@ export function InvoiceList({ initialInvoices, total }: { initialInvoices: Invoi
         </CardContent>
       </Card>
 
-      {error && <p className="text-sm text-red-500 text-center">Error: {error}</p>}
+      {error && <p className="text-sm text-red-500 text-center">{error}</p>}
 
       {hasMore && (
         <div className="flex justify-center">

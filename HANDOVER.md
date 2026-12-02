@@ -1983,6 +1983,21 @@ OFFERS; the office presses the button. Everything else in the import is unchange
   applied, add the ledger row (`('0125','vendor_order_credits')`), regenerate types.
   The web may deploy before or after. No PowerSync redeploy.
 
+**Invoice search (2 Dec 2026; no migration; web only).** Justin: "search by
+builder or by invoice number to look up old invoices". The Invoices page has a
+search box and status chips (All / Unpaid / Draft / Paid / Cancelled), in the
+query string (`?q=&status=`), run in the database as the viewer (RLS). Each
+word must match the invoice's title, Customer PO, contact / supervisor (0127),
+the builder (customer name or company — looked up first, ≤ 100 customers a
+word), or, for a number ("INV-0123", "#123", "123"), the invoice number or the
+job number. Rules `lib/invoice-search.ts` (tested in
+`tests/unit/invoice-search.test.ts`); the resolved filter is plain data, so
+"Load more" in the browser applies the same filter. While searching, the
+Ready to Invoice and Owed to us cards hide so results sit under the box. List
+rows now show the builder as billed (`billingName` — company first) and the
+Customer PO. Only invoices made in this app are searched — Simpro-era invoices
+live in Xero (the 0105 mirror has them, but this page doesn't read it).
+
 **Invoice payment terms (16 Nov 2026; no migration).** New and Edit Invoice
 have a "Payment terms" drop-down (14 days / 30 days / Custom date) beside the
 due date (`components/invoice/payment-terms-field.tsx`, rules in
