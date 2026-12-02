@@ -49,7 +49,7 @@ const POSTGREST_CAP = 1000;
 function tableStub(rows: Row[], error?: string) {
   const result = error ? { data: null, error: { message: error } } : null;
   const chain: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "gte", "lte", "not", "is", "order", "limit"]) {
+  for (const m of ["select", "eq", "gte", "lte", "lt", "or", "not", "is", "order", "limit"]) {
     chain[m] = () => chain;
   }
   chain.single = async () => result ?? { data: rows[0] ?? null, error: null };

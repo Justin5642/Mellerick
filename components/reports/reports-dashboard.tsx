@@ -122,6 +122,12 @@ export function ReportsDashboard({
             <Clock className="w-4 h-4 text-blue-600" /> Time log
           </Link>
           <Link
+            href="/dashboard/reports/staff-attendance"
+            className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <Users className="w-4 h-4 text-blue-600" /> Staff attendance
+          </Link>
+          <Link
             href="/dashboard/reports/unbilled"
             className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
@@ -240,12 +246,16 @@ export function ReportsDashboard({
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
-              <Users className="w-4 h-4" /> Jobs by Staff Member
+              <Users className="w-4 h-4" /> Jobs booked per staff member
             </CardTitle>
+            <p className="text-xs text-slate-400">
+              Last 30 days, from the schedule.{" "}
+              <Link href="/dashboard/reports/staff-attendance" className="text-blue-600 hover:underline">Attendance &amp; clocking →</Link>
+            </p>
           </CardHeader>
           <CardContent className="space-y-3">
             {jobsByStaff.length === 0 ? (
-              <p className="text-sm text-slate-400 py-8 text-center">No jobs assigned to staff yet</p>
+              <p className="text-sm text-slate-400 py-8 text-center">Nobody booked in the last 30 days</p>
             ) : (
               jobsByStaff.map((s) => {
                 const rate = s.total > 0 ? (s.completed / s.total) * 100 : 0;
