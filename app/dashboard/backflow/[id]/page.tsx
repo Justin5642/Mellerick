@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Plus, MapPin, CheckCircle2, XCircle, Mail, FileDown } from "lucide-react";
 import { formatDate } from "@/lib/date";
 import { DeleteDeviceButton } from "@/components/backflow/delete-device-button";
+import { SubmitTestButton } from "@/components/backflow/submit-test-button";
 import {
   computeNextDueDate,
   getDueStatus,
@@ -114,10 +115,20 @@ export default async function BackflowDevicePage({ params }: { params: Promise<{
                 <p className="text-xs text-slate-500 mt-0.5">Tested by {t.tester_name}{t.profiles?.full_name ? ` (${t.profiles.full_name})` : ""}</p>
               </div>
               <div className="text-right shrink-0">
+                {/* Submitted / Not submitted badge, and Send / Resend (UX audit, Dec 2026). The
+                    submit route records only a successful send, so an unsent test reads
+                    "Not submitted" — a failed send and one never tried look the same. */}
                 {t.submitted_to_water_authority_at ? (
-                  <span className="text-xs text-green-700 flex items-center gap-1 justify-end"><Mail className="w-3 h-3" />Submitted to {getWaterAuthorityLabel(device.water_authority)}</span>
+                  <Badge variant="outline" className="gap-1 border-green-200 bg-green-50 text-green-700" title={`Submitted to ${getWaterAuthorityLabel(device.water_authority)}${t.submitted_to_email ? ` (${t.submitted_to_email})` : ""}`}>
+                    <Mail className="w-3 h-3" />Submitted
+                  </Badge>
                 ) : (
-                  <span className="text-xs text-amber-600">Not yet submitted</span>
+                  <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-700">Not submitted</Badge>
+                )}
+                {(isOffice || (!t.submitted_to_water_authority_at && t.tested_by === viewer?.user.id)) && (
+                  <div>
+                    <SubmitTestButton testId={t.id} submitted={!!t.submitted_to_water_authority_at} />
+                  </div>
                 )}
                 {t.certificate_storage_path && (
                   <a href={`/api/backflow/tests/${t.id}/certificate`} target="_blank" rel="noreferrer" className="text-xs text-blue-600 hover:underline flex items-center gap-1 justify-end mt-1">

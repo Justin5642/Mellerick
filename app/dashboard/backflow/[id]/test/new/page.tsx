@@ -249,7 +249,7 @@ export default function NewBackflowTestPage() {
       if (!res.ok) throw new Error(data.error);
       toast.success(`Report emailed to ${data.sentTo}`);
     } catch (err: any) {
-      toast.error(`Test saved, but submission failed: ${err.message ?? "unknown error"} — retry from the device page`);
+      toast.error(`Test saved, but not sent to the water authority: ${err.message ?? "unknown error"} — press "Send to water authority" on the device page.`);
     }
 
     router.push(`/dashboard/backflow/${deviceId}`);
