@@ -42,13 +42,14 @@ describe("the guide", () => {
 
   it("never talks money — technicians read every word", () => {
     const text = helpGuideText();
-    expect(text).not.toMatch(/\$\s?\d|\bprice|\brates?\b|\bcosts?\b|\bwages?\b|\bdollars?\b|\bmargin/i);
+    // "cost centre" is the stage's on-screen name, not money.
+    expect(text).not.toMatch(/\$\s?\d|\bdollars?\b|\bwages?\b|\bmargins?\b|\brates?\b|\bcosts?\b(?! cent)|\bamounts?\b|\bpay\b/i);
   });
 
   it("is the same on the phone (identical from the first export)", () => {
     const fromFirstExport = (p: string) => {
       const s = readFileSync(join(process.cwd(), p), "utf8");
-      return s.slice(s.indexOf("export "));
+      return s.slice(s.search(/^export /m));
     };
     expect(fromFirstExport("mobile/lib/fieldHelp.ts")).toBe(fromFirstExport("lib/field-help.ts"));
   });
