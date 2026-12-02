@@ -51,6 +51,7 @@ import { useDataLayer } from "../../lib/data/DataProvider";
 import { TechNavBar, TechNavMenu, TodayActions, EXTRAS_KEYS, type TodayAction } from "../../components/job/tech-job-nav";
 import { ClockedOnBanner } from "../../components/ClockedOnBanner";
 import { listMyOpenWorkEntries } from "../../lib/data/reads/clock";
+import { waitingBadge, waitingPhotoCount } from "../../lib/data/uploadProgress";
 
 const TABS = [
   { key: "overview", label: "Overview" },
@@ -280,6 +281,24 @@ export default function JobDetailScreen() {
     };
   }, [userId, id, layer, tab]);
 
+  // Photos of this job still waiting in the outbox — "Photos (2 waiting)".
+  const [photosWaiting, setPhotosWaiting] = useState(0);
+  useEffect(() => {
+    if (!layer) return;
+    let live = true;
+    const read = () =>
+      layer.outbox
+        .snapshot()
+        .then((ops) => live && setPhotosWaiting(waitingPhotoCount(ops, id)))
+        .catch(() => {});
+    void read();
+    const off = layer.outbox.onChange(() => void read());
+    return () => {
+      live = false;
+      off();
+    };
+  }, [layer, id]);
+
   // Office/admin quick-edit of a job's own fields (offline-durable, preserve-on-
   // update). Applies the change optimistically; completion is still owned by the
   // sign-off flow — this is for dispatch/triage edits, not customer/site
@@ -440,9 +459,10 @@ export default function JobDetailScreen() {
   // On the job: office, the lead (jobs.assigned_to — known offline too) or the crew.
   const onJob =
     isOfficeOrAdmin || (!!userId && (job.assigned_to === userId || assignedStaff.some((a) => a.id === userId)));
-  const visibleTabs = (viewOnly ? TABS.filter((t) => VIEW_ONLY_TABS.has(t.key)) : TABS).filter(
-    (t) => (t.key !== "dayworks" || onJob) && (t.key !== "mistakes" || onJob) && (t.key !== "pos" || isOfficeOrAdmin)
-  );
+  const visibleTabs = (viewOnly ? TABS.filter((t) => VIEW_ONLY_TABS.has(t.key)) : TABS)
+    .filter((t) => (t.key !== "dayworks" || onJob) && (t.key !== "mistakes" || onJob) && (t.key !== "pos" || isOfficeOrAdmin))
+    // "Photos (2 waiting)" while photos are still in this phone's outbox.
+    .map((t): { key: TabKey; label: string } => (t.key === "photos" && photosWaiting > 0 ? { key: t.key, label: `Photos (${photosWaiting} waiting)` } : t));
   const activeTab: TabKey = visibleTabs.some((t) => t.key === tab) ? tab : "overview";
 
   const sc = statusColors[job.status] ?? statusColors.pending;
@@ -591,7 +611,12 @@ export default function JobDetailScreen() {
           </View>
         )}
         {techMode && activeTab === "overview" && (
-          <TodayActions clockedOn={clockedOnHere} onAction={onTodayAction} canFinish={visibleTabs.some((t) => t.key === "signature")} />
+          <TodayActions
+            clockedOn={clockedOnHere}
+            onAction={onTodayAction}
+            canFinish={visibleTabs.some((t) => t.key === "signature")}
+            photoNote={waitingBadge(photosWaiting)}
+          />
         )}
         {/* Sent back by the office (0122): the crew and office, never view-only. */}
         {!viewOnly && <SentBackBanner job={job} />}

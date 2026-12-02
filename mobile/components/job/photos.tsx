@@ -42,6 +42,7 @@ import {
 import { lastPhotoFolder, rememberPhotoFolder } from "../../lib/photoFolderMemory";
 import { userMessage } from "../../lib/userMessage";
 import { toast } from "../Toast";
+import { subscribeUploadProgress, uploadLabel, uploadState, waitingBadge, waitingPhotos } from "../../lib/data/uploadProgress";
 
 interface Photo {
   id: string;
@@ -118,6 +119,28 @@ export function JobPhotosTab({
   const shotRef = useRef<ViewShot>(null);
   const photoLibrary = usePhotoLibrary();
   const layer = useDataLayer();
+  // Photos still in this phone's outbox, and their upload progress (UX audit,
+  // Dec 2026): each shows "Waiting to upload" / "Uploading 45%" until it lands.
+  const [waiting, setWaiting] = useState<Map<string, string>>(new Map());
+  const [, setProgressTick] = useState(0);
+  useEffect(() => {
+    if (!layer) return;
+    let live = true;
+    const read = () => {
+      layer.outbox
+        .snapshot()
+        .then((ops) => live && setWaiting(waitingPhotos(ops, jobId)))
+        .catch(() => {});
+    };
+    read();
+    const offOutbox = layer.outbox.onChange(read);
+    const offProgress = subscribeUploadProgress(() => live && setProgressTick((n) => n + 1));
+    return () => {
+      live = false;
+      offOutbox();
+      offProgress();
+    };
+  }, [layer, jobId]);
 
   // A photo whose signed URL never arrives renders as an anonymous grey square
   // for ever, and spins for ever in the viewer — indistinguishable from one still
@@ -474,6 +497,13 @@ export function JobPhotosTab({
         <View style={[styles.photoTag, { backgroundColor: tag.bg }]}>
           <Text style={[styles.photoTagText, { color: tag.text }]}>{item.photo_type}</Text>
         </View>
+        {waiting.has(item.id) && (
+          <View style={styles.uploadBadge} accessibilityLabel={uploadLabel(uploadState(item.storage_path))}>
+            <Text style={styles.uploadBadgeText} maxFontSizeMultiplier={1.2} numberOfLines={1}>
+              {uploadLabel(uploadState(item.storage_path))}
+            </Text>
+          </View>
+        )}
       </TouchableOpacity>
     );
   }
@@ -512,6 +542,14 @@ export function JobPhotosTab({
           <Text style={styles.actionButtonText}>{uploading ? "Uploading..." : "🖼️ Gallery"}</Text>
         </TouchableOpacity>
       </View>}
+
+      {waitingBadge(waiting.size) && (
+        <View style={styles.waitingBanner} accessibilityRole="text">
+          <Text style={styles.waitingBannerText} maxFontSizeMultiplier={1.4}>
+            {waitingBadge(waiting.size)} — they send when you have signal.
+          </Text>
+        </View>
+      )}
 
       {/* An inline banner rather than ScreenError: this tab renders inside the job
           screen's ScrollView (so ScreenError's own ScrollView can't nest), and
@@ -794,6 +832,10 @@ const styles = StyleSheet.create({
   photoFailedText: { fontSize: 9, color: colors.slate400, textAlign: "center" },
   photoTag: { position: "absolute", top: 4, left: 4, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
   photoTagText: { fontSize: 9, fontWeight: "700", textTransform: "capitalize" },
+  uploadBadge: { position: "absolute", left: 0, right: 0, bottom: 0, paddingVertical: 3, paddingHorizontal: 4, backgroundColor: "rgba(15,23,42,0.72)" },
+  uploadBadgeText: { color: "#fff", fontSize: 11, fontWeight: "700", textAlign: "center" },
+  waitingBanner: { marginHorizontal: 16, marginTop: 8, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10, backgroundColor: colors.yellow100 },
+  waitingBannerText: { color: colors.yellow700, fontSize: 14, fontWeight: "700" },
   folderBlock: { marginBottom: 12 },
   folderLabel: { fontSize: 12, fontWeight: "600", color: colors.slate500, marginBottom: 6 },
   folderChips: { gap: 8, paddingRight: 8 },

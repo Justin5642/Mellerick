@@ -7,6 +7,7 @@ import type { SupabaseGateway, ApiBridge } from "./gateway";
 import type { SideEffectKind } from "./outbox/types";
 import { OUTBOX_ATTACHMENT_DIR } from "./attachments";
 import { withoutMissingOptionalColumns } from "./optionalColumns";
+import { reportUploadFailed, reportUploadFinished, reportUploadProgress } from "./uploadProgress";
 
 // Real gateway: the processor's writes hit Supabase through here. All reads
 // still go through supabase-js elsewhere, so RLS + the rate-stripped views
@@ -253,7 +254,7 @@ async function uploadFileToStorage(bucket: string, path: string, localUri: strin
       "x-upsert": "true", // idempotent re-upload on replay
       "cache-control": "max-age=3600", // storage-js's default
     },
-  });
+  }, (p) => reportUploadProgress(path, p.totalBytesSent, p.totalBytesExpectedToSend));
 
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -267,13 +268,21 @@ async function uploadFileToStorage(bucket: string, path: string, localUri: strin
     // A thrown upload is a transport failure (no connection, cancelled by the
     // deadline) — never a verdict on the file.
     const reason = timedOut ? `timed out after ${STORAGE_TIMEOUT_MS}ms` : e instanceof Error ? e.message : String(e);
+    reportUploadFailed(path);
     throw new TransientSyncError(`storage ${bucket}/${path}: ${reason}`);
   } finally {
     clearTimeout(timer);
   }
   // A cancelled task resolves with nothing rather than throwing.
-  if (!result) throw new TransientSyncError(`storage ${bucket}/${path}: ${timedOut ? `timed out after ${STORAGE_TIMEOUT_MS}ms` : "upload cancelled"}`);
-  if (result.status >= 200 && result.status < 300) return;
+  if (!result) {
+    reportUploadFailed(path);
+    throw new TransientSyncError(`storage ${bucket}/${path}: ${timedOut ? `timed out after ${STORAGE_TIMEOUT_MS}ms` : "upload cancelled"}`);
+  }
+  if (result.status >= 200 && result.status < 300) {
+    reportUploadFinished(path);
+    return;
+  }
+  reportUploadFailed(path);
 
   let message = `HTTP ${result.status}`;
   try {
