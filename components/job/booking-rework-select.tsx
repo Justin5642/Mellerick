@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ReworkMistake } from "@/lib/booking-rework";
 
-// "Rework for a mistake" on a booking (0131, draft; Justin, 2 Dec 2026). Picking a
+// "Rework for a mistake" on a booking (0131; Justin, 2 Dec 2026). Picking a
 // mistake makes this booking rework: the time clocked on it stays in the
 // booking's cost centre (e.g. Below Ground) and is linked to the mistake by
 // the database, so it shows as that mistake's cost and against the job's

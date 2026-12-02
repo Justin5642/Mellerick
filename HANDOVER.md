@@ -3400,7 +3400,7 @@ Rework cost centre (tag only); callbacks are a mistake on the original job
   is applied: the PO tab shows the 0115 card, the crew card hides, Log mistake
   says it isn't switched on, the report and ledgers use 0115's amounts.
 
-**Rework bookings: schedule someone to fix a mistake, and their time is its cost (2 Dec 2026; migration `0131` DRAFT; web only; no PowerSync redeploy).**
+**Rework bookings: schedule someone to fix a mistake, and their time is its cost (2 Dec 2026; migration `0131` applied 2026-12-02, gate test passed; web only; no PowerSync redeploy).**
 Justin: "schedule a mistake so it goes against the job profit to a cost centre … I still
 have the Below Ground cost centre, but the expense is logged against the mistake … for that
 job, to that technician."
@@ -3499,7 +3499,7 @@ From the field-app UX audit. No data, money or role logic changed.
 - **"To-do list" is "Unscheduled"** on the phone's office Schedule tab too (labels only; still
   office/admin only — technicians never see it).
 
-**Website speed, phase 4 (2 Dec 2026; migration `0132` DRAFT — index-only; web only).**
+**Website speed, phase 4 (2 Dec 2026; migration `0132` applied 2026-12-02, gate test passed — index-only; web only).**
 Profiled on a scratch Postgres 16 (full chain to 0131) seeded with 5k customers, 8k sites, 20k
 jobs, ~34k bookings, 200k time entries, 60k photos, 40k stage notes, 60k notes (EXPLAIN ANALYZE,
 warm, ms). The schema was already indexed for every page's filters; the one slow shape was
@@ -5208,8 +5208,7 @@ a shippable release.
 | **Job templates** | Justin | `0128` applied 2026-12-02 and recorded in the ledger. Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
 | **Staff licences: check it** | Justin | `0129` applied 2026-12-02 and recorded in the ledger. Log in as a technician and confirm My Licences shows only your own and Licences says it is for admins. Check the admins' `profiles.email` (the Monday summary goes there). |
 | **Password minimum 8** | Justin | Supabase dashboard → Authentication → Providers/Policies → Minimum password length = 8 (the website now asks for 8). |
-| **Search speed: apply 0132** | Justin | Paste `0132_speed_indexes.sql`, then its test; trust only `0132 PASSED`. Ledger row `('0132','speed_indexes')`. |
-| **Rework bookings: apply 0131** | Justin | Paste `0131_booking_rework.sql`, then its test; trust only `0131 PASSED`. Ledger row `('0131','booking_rework')`. |
+| **Rework bookings and search speed** | — | `0131` and `0132` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Supervisor on jobs** | — | `0130` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |
 

@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Speed: trigram indexes for "contains" search (UX audit Phase 4, Dec 2026).
 --
--- STATUS: DRAFT — not applied. Paste this file into the Supabase SQL editor,
+-- STATUS: applied 2026-12-02 (gate test passed). Was: Paste this file into the Supabase SQL editor,
 -- then supabase/tests/0132_speed_indexes_test.sql, and trust only its final
 -- "0132 PASSED" row. Then change this line to applied and add the ledger row
 -- ('0132','speed_indexes'). No PowerSync redeploy, no type change.

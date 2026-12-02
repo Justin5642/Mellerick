@@ -111,7 +111,7 @@ function rowFromBooking(b: JobBookingWithNames): Row {
     costCenterId: b.cost_center_id,
     schedule: bookingScheduleInput(b),
     note: b.note ?? "",
-    // undefined = the bookings were read without 0131's column (draft): never written.
+    // undefined = the bookings were read without 0131's column: never written.
     mistakeId: "mistake_id" in b ? b.mistake_id ?? null : undefined,
     allDayDecided: true,
   };
@@ -202,7 +202,7 @@ export function ScheduleJobDialog({
   // Staff leave (0112 — a draft, not applied yet) — a booking onto someone's leave day asks first.
   const [leave, setLeave] = useState<ScheduleLeave[]>([]);
   const [leaveConfirm, setLeaveConfirm] = useState(false);
-  // Rework for a mistake (0131, draft): the job's mistakes, once per opening.
+  // Rework for a mistake (0131): the job's mistakes, once per opening.
   const [rework, setRework] = useState<ReworkOptions>({ ready: false, mistakes: [], categories: [] });
   const isAdmin = staff.find((s) => s.id === currentUserId)?.role === "admin";
   const staffById = useMemo(() => new Map(staff.map((s) => [s.id, s])), [staff]);
