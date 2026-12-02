@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import type { UnbilledVariation } from "@/components/approvals/unbilled-variations";
 import { ApprovalsClient, type JobHoursSummary } from "@/components/approvals/approvals-client";
-import { approvalHoursByJob, pricedPosByJob } from "@/lib/invoice-hours";
+import { approvalHoursByJob, poLinesByJob, pricedPosByJob, type PoLineOption } from "@/lib/invoice-hours";
 import Link from "next/link";
 
 export default async function ApprovalsPage() {
@@ -55,6 +55,15 @@ export default async function ApprovalsPage() {
   } catch {
     /* plain label */
   }
+  // Each job's PO lines, so hours logged to no cost centre can be put against
+  // the right PO / cost centre before approving (2 Dec 2026). A failed read
+  // just leaves the picker out.
+  const poLinesForJob: Record<string, PoLineOption[]> = {};
+  try {
+    for (const [id, lines] of await poLinesByJob(supabase as any, jobIds)) poLinesForJob[id] = lines;
+  } catch {
+    /* no picker */
+  }
 
   // Mistakes waiting for the office to cost and close (0119, a draft not applied yet) — office/admin.
   // Before 0119 (no status column) or on any error the banner is left out.
@@ -83,6 +92,7 @@ export default async function ApprovalsPage() {
       jobs={jobs ?? []}
       hoursByJob={hoursByJob}
       poByJob={poByJob}
+      poLinesByJob={poLinesForJob}
       pendingVariations={pendingVariations ?? []}
       unbilledVariations={(unbilledVariations ?? []) as unknown as UnbilledVariation[]}
     />

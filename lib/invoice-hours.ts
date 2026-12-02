@@ -88,6 +88,47 @@ export async function pricedPosByJob(db: SupabaseClient, jobIds: string[]): Prom
   return out;
 }
 
+/** The PO an untagged entry goes against: only when the job has exactly one priced PO. */
+export function singlePo(pos: string[] | undefined): string | null {
+  return pos && pos.length === 1 ? pos[0] : null;
+}
+
+/** A job's PO line, as offered when allocating time to it. */
+export interface PoLineOption {
+  id: string;
+  /** "PO 2542-1 · Sewer" */
+  label: string;
+}
+
+export function poLineLabel(poNumber: string | null | undefined, lineName: string | null | undefined): string {
+  const po = String(poNumber ?? "").trim();
+  const name = String(lineName ?? "").trim() || "Cost centre";
+  return po ? `PO ${po} · ${name}` : name;
+}
+
+/**
+ * Every PO line (cost centre) on each job, by job id — what an unallocated
+ * entry can be put against. Names and PO numbers only, never an amount.
+ */
+export async function poLinesByJob(db: SupabaseClient, jobIds: string[]): Promise<Map<string, PoLineOption[]>> {
+  const out = new Map<string, PoLineOption[]>();
+  const ids = [...new Set(jobIds.filter(Boolean))];
+  for (let i = 0; i < ids.length; i += 100) {
+    const res = await db
+      .from("purchase_orders")
+      .select("job_id, po_number, po_cost_centers(id, name)")
+      .in("job_id", ids.slice(i, i + 100))
+      .order("po_number");
+    for (const r of ((must(res, "Purchase orders") as any[]) ?? [])) {
+      const list = out.get(r.job_id) ?? [];
+      const lines = [...(r.po_cost_centers ?? [])].sort((a: any, b: any) => String(a.name ?? "").localeCompare(String(b.name ?? "")));
+      for (const l of lines) list.push({ id: l.id, label: poLineLabel(r.po_number, l.name) });
+      out.set(r.job_id, list);
+    }
+  }
+  return out;
+}
+
 /**
  * Closed work entries for each job, keyed by job id. Time against a variation
  * (time_entries.variation_id, 0120 (draft)) is left out: it is billed through its
@@ -117,9 +158,12 @@ export async function loadJobHours(db: SupabaseClient, jobIds: string[]): Promis
   ) as Array<{ time_entry_id: string }>;
   const hasLabourLine = new Set((labourRows ?? []).map((r) => r.time_entry_id));
   const onPo = await poCoveredCostCentres(db, (rows ?? []).map((r) => r.cost_center_id).filter(Boolean));
-  // Hours with no cost centre on a job that has a priced builder PO go against
-  // that PO too (Justin, 2 Dec 2026: allocate attendances to the PO we already
-  // have, rather than invoice each one). Hours on a $0 PO line stay billable.
+  // Hours with no cost centre on a job that has ONE priced builder PO go
+  // against that PO too (Justin, 2 Dec 2026: allocate attendances to the PO we
+  // already have, rather than invoice each one). With several POs nobody can
+  // tell which one the time belongs to, so it stays unallocated until the
+  // office picks a PO line for it (Approvals' hours panel, the Time tab).
+  // Hours on a $0 PO line stay billable.
   const jobPos = await pricedPosByJob(db, [...new Set((rows ?? []).filter((r) => !r.cost_center_id).map((r) => r.job_id as string))]);
 
   for (const r of rows ?? []) {
@@ -134,7 +178,7 @@ export async function loadJobHours(db: SupabaseClient, jobIds: string[]): Promis
       clock_out: r.clock_out,
       invoice_id: r.invoice_id ?? null,
       labour_line: hasLabourLine.has(r.id),
-      on_po: r.cost_center_id ? onPo.get(r.cost_center_id) ?? null : jobPos.get(r.job_id)?.join(", ") ?? null,
+      on_po: r.cost_center_id ? onPo.get(r.cost_center_id) ?? null : singlePo(jobPos.get(r.job_id)),
     };
     const list = byJob.get(r.job_id) ?? [];
     list.push(entry);

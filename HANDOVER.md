@@ -963,6 +963,18 @@ because not all of them generate a new invoice", and the pulls only once a day.
   Ready to Invoice), answering `allocatedToPo`. Extras still go on a draft invoice as before. The PO itself
   is invoiced from the PO tab ("Invoice this PO"). Phone office Approvals shows the same message. Jobs queued
   before this change stay in Ready to Invoice until cleared by hand. Tests `tests/unit/approve-allocate-po.test.ts`.
+- **Allocate time to the right PO / cost centre** (Justin, 2 Dec 2026: "has multiple purchase orders or cost
+  centres across the job, we need to allocate it to the correct purchase order or cost centre"). Hours with no
+  cost centre now count against the job's PO only when it has **exactly one** priced PO (`singlePo`); with
+  several they stay unallocated (billable) until someone picks a line. **Approvals' hours panel** (office/admin):
+  a "No cost centre" row becomes an "Allocate to PO / cost centre…" drop-down of the job's PO lines
+  ("PO 2542-1 · Sewer", `poLinesByJob` — names and PO numbers only), with an amber line saying how many hours
+  aren't allocated; picking one writes `time_entries.cost_center_id` for that group's entries as the caller (RLS
+  0120: office/admin any entry; 0098 still locks billed ones) and refreshes. Hours put on a priced PO's line then
+  leave the "to invoice" list. **Time tab:** the per-entry picker reads "PO 2542-1 · Sewer" and, on a job whose
+  lines span more than one PO, an untagged work entry is outlined amber with "pick which PO / cost centre this
+  time is for" (`needsAllocation`, `lib/time-allocation.ts`). Tests `tests/unit/time-allocation.test.ts`. The
+  phone's clock-on already asks for the stage when two or more are open; not changed.
 - **Xero payments** (`/api/xero/poll-invoices`): once a day, `0 19 * * *` UTC = 6 am
   Melbourne in daylight time (5 am in standard time). The Sync now button stays.
 - **Gmail supplier invoices** (`/api/gmail/poll-invoices`): each morning,
