@@ -3499,6 +3499,17 @@ From the field-app UX audit. No data, money or role logic changed.
 - **"To-do list" is "Unscheduled"** on the phone's office Schedule tab too (labels only; still
   office/admin only — technicians never see it).
 
+**Website UX pass, phase 3b-A — plain errors, in-app confirms, password eye (2 Dec 2026; no migration; web only).**
+- `lib/user-message.ts` `userMessage(err, fallback)` (the web twin of the phone's) at every place
+  that showed raw error text (78); route sentences pass through, technical text never shows.
+- `components/ui/confirm-dialog.tsx` (`confirmDialog()` / `useConfirm()`) replaces all 20
+  `window.confirm` uses, same wording; delete/remove/archive/reject in red. **Don't add new
+  `window.confirm`.**
+- Action text ≥ 14 px where people act (photo folder select, supplier order status, Unscheduled
+  Clear); the schedule board's dense blocks left as they are (fixed-height cells, a design call).
+- aria-labels on 24 icon-only buttons. **Password Show/Hide** (`components/ui/password-input.tsx`)
+  on login and /update-password.
+
 **Website UX pass, phase 3b-B — Geist, dark mode, Ctrl+K, sidebar counts, crew on the clock (2 Dec 2026; no migration; web only).**
 Justin: dark mode follows the device and has a toggle; fix the font. No guard, RLS, money or role change.
 - **Font:** `app/globals.css` had `--font-sans: var(--font-sans)` (a self-reference), so every page
