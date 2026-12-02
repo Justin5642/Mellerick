@@ -501,7 +501,7 @@ function PhotoCard({ photo, onOpen, onDownload, onDelete, onMove, moving, url, t
         </span>
       </div>
       {onDelete && (
-        <button
+        <button aria-label="Delete photo"
           className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600"
           onClick={(e) => { e.stopPropagation(); onDelete(); }}
         >

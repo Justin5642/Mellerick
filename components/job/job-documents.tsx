@@ -337,7 +337,7 @@ export function JobDocuments({ jobId, documents, onUpdate, currentUserId, isOffi
                     </div>
                     <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                       {isOffice && (
-                        <Button
+                        <Button aria-label={doc.office_only ? "Show to technicians" : "Make office only"}
                           variant="ghost"
                           size="sm"
                           onClick={() => handleToggleOfficeOnly(doc)}
@@ -362,7 +362,7 @@ export function JobDocuments({ jobId, documents, onUpdate, currentUserId, isOffi
                         </select>
                       )}
                       {!readOnly && (
-                      <Button variant="ghost" size="sm" onClick={() => handleDelete(doc)} disabled={deleting === doc.id} className="h-8 w-8 p-0 text-slate-500 hover:text-red-600">
+                      <Button aria-label="Delete document" variant="ghost" size="sm" onClick={() => handleDelete(doc)} disabled={deleting === doc.id} className="h-8 w-8 p-0 text-slate-500 hover:text-red-600">
                         <Trash2 className="w-4 h-4" />
                       </Button>
                       )}

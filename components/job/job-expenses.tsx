@@ -243,7 +243,7 @@ export function JobExpenses({ jobId, jobNumber, expenses: initialExpenses, onUpd
               </div>
               <div className="flex items-center shrink-0">
                 {canLinkMistakes && <LinkToMistakeButton jobId={jobId} source="job_expense" sourceId={expense.id} />}
-                <button onClick={() => deleteExpense(expense)} className="text-slate-300 hover:text-red-400 transition-colors p-1 shrink-0">
+                <button aria-label="Remove this expense" onClick={() => deleteExpense(expense)} className="text-slate-300 hover:text-red-400 transition-colors p-1 shrink-0">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>

@@ -302,7 +302,7 @@ export function EquipmentExpenses({ equipmentId, expenses: initialExpenses, onUp
                     </p>
                     {expense.description && <p className="text-sm text-slate-600 mt-1">{expense.description}</p>}
                   </div>
-                  <button onClick={() => deleteExpense(expense)} className="text-slate-300 hover:text-red-400 transition-colors p-1 shrink-0">
+                  <button aria-label="Remove this expense" onClick={() => deleteExpense(expense)} className="text-slate-300 hover:text-red-400 transition-colors p-1 shrink-0">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>

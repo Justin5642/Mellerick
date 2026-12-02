@@ -824,7 +824,7 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
             </select>
             {/* Wrong material ordered / supplied → part of a mistake (0119). The PO tab is office/admin only. */}
             <LinkToMistakeButton jobId={jobId} source="vendor_order" sourceId={vo.id} className="text-slate-300 hover:text-amber-600" />
-            <button onClick={() => deleteVendorOrder(vo.id)} className="text-slate-300 hover:text-red-400 transition-colors">
+            <button aria-label="Remove this supplier order" onClick={() => deleteVendorOrder(vo.id)} className="text-slate-300 hover:text-red-400 transition-colors">
               <Trash2 className="w-3 h-3" />
             </button>
           </div>
@@ -950,7 +950,7 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
                 className="flex-1"
                 onBlur={geocodeAddress}
               />
-              <Button type="button" variant="outline" size="icon" onClick={geocodeAddress} disabled={geocoding || !newPO.site_address.trim()}>
+              <Button aria-label="Find this address on the map" type="button" variant="outline" size="icon" onClick={geocodeAddress} disabled={geocoding || !newPO.site_address.trim()}>
                 {geocoding ? <Loader2 className="w-4 h-4 animate-spin" /> : <MapPin className="w-4 h-4" />}
               </Button>
             </div>
@@ -1270,7 +1270,7 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
                             A PO number is given when you save. The price comes later, from the supplier&apos;s invoice.
                           </p>
                           <div className="flex justify-end gap-2">
-                            <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setVoFormOpenFor(null); setVoForm(BLANK_VO_FORM); }}>
+                            <Button aria-label="Close the supplier order form" type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setVoFormOpenFor(null); setVoForm(BLANK_VO_FORM); }}>
                               <X className="w-3 h-3" />
                             </Button>
                             <Button type="button" size="sm" className="h-7 text-xs" onClick={() => saveVendorOrder(cc.id)} disabled={voSaving}>

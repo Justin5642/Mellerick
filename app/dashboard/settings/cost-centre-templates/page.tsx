@@ -162,7 +162,7 @@ export default function CostCentresPage() {
         <button onClick={() => toggleStage(item)} className="text-xs text-slate-400 hover:text-slate-600 underline">
           {item.is_active ? "Deactivate" : "Activate"}
         </button>
-        <button onClick={() => removeStage(item.id)} className="text-slate-300 hover:text-red-400 transition-colors">
+        <button aria-label="Remove this stage" onClick={() => removeStage(item.id)} className="text-slate-300 hover:text-red-400 transition-colors">
           <Trash2 className="w-4 h-4" />
         </button>
       </div>

@@ -430,7 +430,7 @@ export function JobVariations({
                     </span>
                   )}
                   {canPrice && (
-                    <button onClick={() => remove(v.id)} className="text-slate-300 hover:text-red-400 transition-colors">
+                    <button aria-label="Remove this variation" onClick={() => remove(v.id)} className="text-slate-300 hover:text-red-400 transition-colors">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}

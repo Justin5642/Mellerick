@@ -195,7 +195,7 @@ export function JobLineItems({ jobId, lineItems, pricingItems, onUpdate }: Props
                     <td className="px-4 py-3 text-right text-slate-700">${Number(item.unit_price).toFixed(2)}</td>
                     <td className="px-4 py-3 text-right font-medium text-slate-900">${Number(item.total).toFixed(2)}</td>
                     <td className="px-2 py-3">
-                      <button onClick={() => handleDelete(item.id)} className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-red-500 p-1">
+                      <button aria-label="Remove this line item" onClick={() => handleDelete(item.id)} className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-red-500 p-1">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </td>

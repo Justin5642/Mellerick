@@ -309,7 +309,7 @@ export default function NewBackflowTestPage() {
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-semibold text-slate-700">{g.group_label}</p>
                   {groups.length > 1 && (
-                    <Button type="button" variant="ghost" size="icon-sm" onClick={() => removeGroup(i)} className="text-slate-400 hover:text-red-600">
+                    <Button aria-label="Remove this group" type="button" variant="ghost" size="icon-sm" onClick={() => removeGroup(i)} className="text-slate-400 hover:text-red-600">
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
                   )}

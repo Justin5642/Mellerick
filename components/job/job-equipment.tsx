@@ -184,7 +184,7 @@ export function JobEquipment({ jobId, usage: initialUsage, equipmentOptions, onU
                   </p>
                   {entry.notes && <p className="text-sm text-slate-600 mt-1">{entry.notes}</p>}
                 </div>
-                <button onClick={() => deleteUsage(entry)} className="text-slate-300 hover:text-red-400 transition-colors p-1 shrink-0">
+                <button aria-label="Remove this usage entry" onClick={() => deleteUsage(entry)} className="text-slate-300 hover:text-red-400 transition-colors p-1 shrink-0">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>

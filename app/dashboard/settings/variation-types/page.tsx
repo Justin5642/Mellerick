@@ -161,7 +161,7 @@ export default function VariationTypesPage() {
               <button onClick={() => toggleActive(t)} className="text-xs text-slate-400 hover:text-slate-600 underline">
                 {t.is_active ? "Deactivate" : "Activate"}
               </button>
-              <button onClick={() => remove(t.id)} className="text-slate-300 hover:text-red-400 transition-colors">
+              <button aria-label="Remove this variation type" onClick={() => remove(t.id)} className="text-slate-300 hover:text-red-400 transition-colors">
                 <Trash2 className="w-4 h-4" />
               </button>
             </CardContent>
