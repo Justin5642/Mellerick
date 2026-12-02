@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Trash2, CheckCircle2, ExternalLink, Loader2 } from "lucide-react";
 import { formatDate } from "@/lib/date";
+import { duplicateCostMatches, duplicateCostWarning, type RecordedPoInvoice } from "@/lib/duplicate-cost";
 
 interface Expense {
   id: string;
@@ -53,9 +54,11 @@ interface Props {
   costCenters: CostCenterOption[];
   /** Office/admin: the "part of a mistake?" tick on each expense (0119, a draft not applied yet). */
   canLinkMistakes?: boolean;
+  /** The job's supplier PO invoices (office/admin only) — for the duplicate-cost warning. */
+  supplierInvoices?: RecordedPoInvoice[];
 }
 
-export function JobExpenses({ jobId, jobNumber, expenses: initialExpenses, onUpdate, currentUserId, costCenters, canLinkMistakes }: Props) {
+export function JobExpenses({ jobId, jobNumber, expenses: initialExpenses, onUpdate, currentUserId, costCenters, canLinkMistakes, supplierInvoices = [] }: Props) {
   const supabase = createClient();
   const [expenses, setExpenses] = useState<Expense[]>(initialExpenses);
   const [showForm, setShowForm] = useState(false);
@@ -73,6 +76,9 @@ export function JobExpenses({ jobId, jobNumber, expenses: initialExpenses, onUpd
     cost_center_id: "none",
   });
   const [errors, setErrors] = useState<Record<string, boolean>>({});
+  // Already on a supplier PO? Warn, don't block (lib/duplicate-cost.ts). Only
+  // office/admin pages carry supplier orders (RLS), so a technician sees none.
+  const duplicateWarning = duplicateCostWarning(duplicateCostMatches(form, supplierInvoices));
 
   function fieldErr(field: string) {
     return errors[field] ? "border-red-500 focus-visible:ring-red-500" : "";
@@ -385,6 +391,12 @@ export function JobExpenses({ jobId, jobNumber, expenses: initialExpenses, onUpd
               <Label>Receipt / Invoice File</Label>
               <FileDropzone file={receiptFile} onFileChange={setReceiptFile} accept=".pdf,.png,.jpg,.jpeg" hint="PDF, PNG or JPG" />
             </div>
+
+            {duplicateWarning && (
+              <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                {duplicateWarning}
+              </p>
+            )}
 
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => { setShowForm(false); setReceiptFile(null); }}>Cancel</Button>

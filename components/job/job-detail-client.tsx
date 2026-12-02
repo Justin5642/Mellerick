@@ -530,7 +530,7 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
               <JobVariations jobId={job.id} variations={variations} variationTypes={variationTypes} canPrice={canPriceVariations} currentUserId={currentUserId} onUpdate={setVariations} highlightVariationId={highlightVariationId} timeEntries={timeEntries} linkableCosts={canPriceVariations ? linkableCosts({ expenses, vendorOrders, equipmentUsage, equipmentName: (id) => equipmentOptions?.find((e: any) => e.id === id)?.name ?? null }) : []} />
             </TabsContent>
             <TabsContent value="expenses" className="m-0 h-full">
-              <JobExpenses jobId={job.id} jobNumber={job.job_number} expenses={expenses} onUpdate={setExpenses} currentUserId={currentUserId} costCenters={costCenters} canLinkMistakes={isOffice} />
+              <JobExpenses jobId={job.id} jobNumber={job.job_number} expenses={expenses} onUpdate={setExpenses} currentUserId={currentUserId} costCenters={costCenters} canLinkMistakes={isOffice} supplierInvoices={isOffice ? vendorOrders : []} />
             </TabsContent>
             <TabsContent value="equipment" className="m-0 h-full">
               {equipmentOptions ? (
