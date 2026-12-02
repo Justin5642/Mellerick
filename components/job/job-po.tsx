@@ -1,5 +1,6 @@
 "use client";
 
+import { summariseStageHours } from "@/lib/stage-hours";
 import { LinkToMistakeButton } from "@/components/mistakes/link-to-mistake-button";
 
 import { useEffect, useState } from "react";
@@ -88,6 +89,8 @@ interface TimeEntryForAgg {
   cost_center_id: string | null;
   hours: number | null;
   entry_type?: "work" | "travel";
+  clock_in?: string | null;
+  variation_id?: string | null;
 }
 
 interface Props {
@@ -768,12 +771,18 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
     if (!e.cost_center_id) continue;
     spentByCostCenter[e.cost_center_id] = (spentByCostCenter[e.cost_center_id] ?? 0) + (Number(e.amount) || 0);
   }
+  // Each stage's own hours, and repairs after it was finished kept apart
+  // (lib/stage-hours.ts); rolled up per company cost centre for the scoreboard.
+  // Variation time (0120) is priced on its variation, not the stage's hours.
+  const allLines = pos.flatMap((p) => p.po_cost_centers ?? []);
+  const stageHours = summariseStageHours(
+    allLines.map((l) => ({ id: l.id, name: l.name, cost_centre_id: l.cost_centre_id ?? null, allocated_hours: l.allocated_hours, completed_at: l.completed_at ?? null })),
+    timeEntries.map((t) => ({ cost_center_id: t.cost_center_id, hours: t.hours, clock_in: t.clock_in ?? null, entry_type: t.entry_type ?? null, variation_id: t.variation_id ?? null })),
+  );
   const hoursByCostCenter: Record<string, number> = {};
-  for (const t of timeEntries) {
-    // Variation time (0120 (draft)) is priced on its variation, not the stage's hours.
-    if (!t.cost_center_id || t.entry_type === "travel" || (t as { variation_id?: string | null }).variation_id) continue;
-    hoursByCostCenter[t.cost_center_id] = (hoursByCostCenter[t.cost_center_id] ?? 0) + (Number(t.hours) || 0);
-  }
+  for (const [id, h] of Object.entries(stageHours.byLine)) hoursByCostCenter[id] = h.stageHours + h.repairHours;
+  const centreName = (id: string | null) => (id ? costCentreOptions.find((c) => c.id === id)?.name ?? "Cost centre" : "No cost centre set");
+  const showCentres = stageHours.byCentre.some((c) => c.centreId !== null);
 
   // One supplier order. Tech-raised ones arrive with a PO number, lines and
   // no price — the amount is typed here from the supplier invoice.
@@ -1019,6 +1028,33 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
                 <span>{Math.max(0, totalAllocatedHours - totalHoursLogged).toFixed(1)}h remaining</span>
               </div>
             </div>
+            {showCentres && (
+              <div className="pt-2 border-t space-y-2">
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">By cost centre</p>
+                {stageHours.byCentre.map((c) => {
+                  const pct = c.allocatedHours > 0 ? Math.min((c.totalHours / c.allocatedHours) * 100, 100) : 0;
+                  return (
+                    <div key={c.centreId ?? "none"}>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-slate-700">
+                          {centreName(c.centreId)}
+                          <span className="text-xs text-slate-400"> · {c.stageCount} stage{c.stageCount === 1 ? "" : "s"}</span>
+                        </span>
+                        <span className="font-medium text-slate-800">{c.totalHours.toFixed(1)}h / {c.allocatedHours.toFixed(1)}h</span>
+                      </div>
+                      {c.allocatedHours > 0 && (
+                        <div className="w-full bg-slate-200 rounded-full h-1.5 mt-1">
+                          <div className={`h-1.5 rounded-full ${progressColor(pct)}`} style={{ width: `${pct}%` }} />
+                        </div>
+                      )}
+                      {c.repairHours > 0 && (
+                        <p className="text-xs text-amber-700 mt-0.5">includes {c.repairHours.toFixed(1)}h of repairs after stages were finished</p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             <div className="flex justify-between text-sm pt-1 border-t">
               <span className="text-slate-500">Total PO value</span>
               <span className="font-semibold text-slate-800">${totalAllocatedValue.toFixed(2)}</span>
@@ -1118,7 +1154,8 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
             <CardContent className="pt-0 space-y-3">
               {lines.map(cc => {
                 const spent = spentByCostCenter[cc.id] ?? 0;
-                const hoursLogged = hoursByCostCenter[cc.id] ?? 0;
+                const hoursLogged = stageHours.byLine[cc.id]?.stageHours ?? 0;
+                const repairHours = stageHours.byLine[cc.id]?.repairHours ?? 0;
                 const allocatedAmount = Number(cc.allocated_amount) || 0;
                 const allocatedHours = Number(cc.allocated_hours) || 0;
                 const dollarPct = allocatedAmount > 0 ? Math.min((spent / allocatedAmount) * 100, 100) : 0;
@@ -1170,6 +1207,11 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
                       <div className="w-full bg-slate-200 rounded-full h-2">
                         <div className={`h-2 rounded-full ${progressColor(stageHoursPct)}`} style={{ width: `${stageHoursPct}%` }} />
                       </div>
+                      {repairHours > 0 && (
+                        <p className="text-xs text-amber-700 mt-1">
+                          + {repairHours.toFixed(1)}h of repairs after this stage was finished — not counted against its hours
+                        </p>
+                      )}
                     </div>
                     {allocatedAmount > 0 && (
                       <div>

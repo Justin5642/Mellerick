@@ -1,5 +1,6 @@
 "use client";
 
+import { normalizeSiteContact, isMissingSiteContactColumn, SITE_CONTACT_NAME_MAX, SITE_CONTACT_PHONE_MAX } from "@/lib/site-contact";
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
@@ -50,7 +51,7 @@ export default function NewJobPage() {
   const [form, setForm] = useState({
     title: "", description: "", customer_id: params?.get("customer_id") ?? "", site_id: "",
     status: "pending", priority: "normal", job_type: "service",
-    notes: "", customer_po: "",
+    notes: "", customer_po: "", site_contact_name: "", site_contact_phone: "",
   });
   // Start date, end date, All day and daily times — the same inputs as the
   // Schedule Job wizard. A blank start date creates the job unscheduled.
@@ -217,7 +218,20 @@ export default function NewJobPage() {
       customer_po: normalizeCustomerPo(form.customer_po),
       ...built.columns,
     };
-    const { data, error } = await supabase.from("jobs").insert(payload).select("id, job_number").single();
+    // Supervisor / site contact (0130, draft): sent only when typed, so a database
+    // without the columns still takes a job with none.
+    delete payload.site_contact_name;
+    delete payload.site_contact_phone;
+    const contact = normalizeSiteContact(form.site_contact_name, form.site_contact_phone);
+    if (contact.site_contact_name) payload.site_contact_name = contact.site_contact_name;
+    if (contact.site_contact_phone) payload.site_contact_phone = contact.site_contact_phone;
+    let { data, error } = await supabase.from("jobs").insert(payload).select("id, job_number").single();
+    if (error && isMissingSiteContactColumn(error)) {
+      delete payload.site_contact_name;
+      delete payload.site_contact_phone;
+      ({ data, error } = await supabase.from("jobs").insert(payload).select("id, job_number").single());
+      if (!error) toast.warning("Job saved without the supervisor — that isn't switched on yet.");
+    }
     if (error) {
       toast.error(error.message);
       setLoading(false);
@@ -445,6 +459,30 @@ export default function NewJobPage() {
                 </p>
               </div>
             )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="site_contact_name">Supervisor / site contact</Label>
+                <Input
+                  id="site_contact_name"
+                  value={form.site_contact_name}
+                  onChange={(e) => set("site_contact_name", e.target.value)}
+                  maxLength={SITE_CONTACT_NAME_MAX}
+                  placeholder="e.g. the builder's supervisor"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="site_contact_phone">Their phone</Label>
+                <Input
+                  id="site_contact_phone"
+                  type="tel"
+                  value={form.site_contact_phone}
+                  onChange={(e) => set("site_contact_phone", e.target.value)}
+                  maxLength={SITE_CONTACT_PHONE_MAX}
+                  placeholder="e.g. 0400 123 456"
+                />
+              </div>
+              <p className="sm:col-span-2 -mt-2 text-xs text-slate-400">Goes on the job, and on its invoices as &quot;Attn:&quot;.</p>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="customer_po">Builder&apos;s PO number</Label>
               <Input

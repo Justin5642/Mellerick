@@ -257,6 +257,24 @@ function NewInvoiceForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.job_id]);
 
+  // The job's supervisor / site contact (0130, draft) becomes the invoice's Contact /
+  // supervisor, until the office types their own. Silent before 0130.
+  const contactTouched = useRef(false);
+  useEffect(() => {
+    if (contactTouched.current || !form.job_id) return;
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await supabase.from("jobs").select("site_contact_name").eq("id", form.job_id).maybeSingle();
+      if (cancelled || error || contactTouched.current) return;
+      const name = (data as { site_contact_name?: string | null } | null)?.site_contact_name?.trim();
+      if (name) setContactName(name);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.job_id]);
+
   // The job's builder POs (Stage 2: one per stage). Picking one puts its number
   // on the invoice and, for a progress claim, claims against that PO's value.
   const [jobPos, setJobPos] = useState<{ id: string; po_number: string; total_value: number }[]>([]);
@@ -637,7 +655,7 @@ function NewInvoiceForm() {
                   <Input
                     id="contact_name"
                     value={contactName}
-                    onChange={(e) => setContactName(e.target.value)}
+                    onChange={(e) => { contactTouched.current = true; setContactName(e.target.value); }}
                     maxLength={CONTACT_NAME_MAX}
                     placeholder="e.g. Sam Smith (site supervisor)"
                   />

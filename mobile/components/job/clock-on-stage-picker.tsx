@@ -76,6 +76,8 @@ interface Pending {
   mode: Mode;
   /** Stage rows to offer (ids of `stages`); empty = one "Stage work" row. */
   stageOptions: ClockStage[];
+  /** Finished stages, offered as "Repairs — …" (time after a stage is finished counts as repairs). */
+  repairOptions: ClockStage[];
   /** The stage a "Stage work" pick uses when there's no list to pick from. */
   fallbackCostCenterId: string | null;
   variations: ClockVariation[];
@@ -84,7 +86,7 @@ interface Pending {
   resolve: (picked: ClockOnPick | undefined) => void;
 }
 
-// One radio key per row: "stage:<id>", "stage:", "var:<id>", "new".
+// One radio key per row: "stage:<id>", "stage:", "repair:<id>", "var:<id>", "new".
 type Key = string;
 
 /**
@@ -153,15 +155,25 @@ export function useClockOnTarget(
       const stages = stagesRef.current;
       const openVars = openClockVariations(freshVariations ?? variations);
       const choice = manualClockOnCostCentre(myBookings, Date.now(), scheduledCostCenterId, stages);
-      if (choice.kind === "use" && openVars.length === 0 && !opts?.force) {
+      // Back for repairs (Justin, 2 Dec 2026): finished stages are offered as
+      // "Repairs — …". Time on a stage after it was finished is repairs — it
+      // counts for the cost centre, never against the finished stage's hours
+      // (lib/over-hours.ts isRepairEntry). Asked about when nothing else
+      // decided the stage, or when the sheet opens anyway.
+      const repairOptions = (stages ?? []).filter((s) => !!s.completed_at);
+      const mustAskRepairs = choice.kind === "use" && choice.costCenterId === null && repairOptions.length > 0;
+      if (choice.kind === "use" && openVars.length === 0 && !opts?.force && !mustAskRepairs) {
         return { costCenterId: choice.costCenterId, variationId: null, newVariation: null };
       }
       const stageOptions = choice.kind === "ask" ? (stages ?? []).filter((s) => choice.options.includes(s.id)) : [];
       const fallback = choice.kind === "use" ? choice.costCenterId : null;
       // Forced to a variation (or nothing to ask about the stage): nothing
       // preselected only when the stage itself is the open question.
-      const preselect = choice.kind === "ask" || opts?.force ? null : `stage:${fallback ?? ""}`;
-      return open({ mode: "clock-on", stageOptions, fallbackCostCenterId: fallback, variations: openVars, currentVariationId: null }, preselect);
+      const preselect = choice.kind === "ask" || opts?.force || mustAskRepairs ? null : `stage:${fallback ?? ""}`;
+      return open(
+        { mode: "clock-on", stageOptions, repairOptions, fallbackCostCenterId: fallback, variations: openVars, currentVariationId: null },
+        preselect
+      );
     },
     [jobId, readVariations, variations, open]
   );
@@ -174,6 +186,7 @@ export function useClockOnTarget(
         {
           mode: "switch",
           stageOptions: [],
+          repairOptions: [],
           fallbackCostCenterId: current.cost_center_id,
           variations: openVars,
           currentVariationId: current.variation_id ?? null,
@@ -206,6 +219,10 @@ export function useClockOnTarget(
           photo: newPhoto ? { sourceUri: newPhoto, ext: "jpg" } : null,
         },
       });
+      return;
+    }
+    if (picked.startsWith("repair:")) {
+      close({ costCenterId: picked.slice("repair:".length), variationId: null, newVariation: null });
       return;
     }
     if (picked.startsWith("var:")) {
@@ -286,6 +303,15 @@ export function useClockOnTarget(
         <Text style={styles.hint}>{"You're not booked on a cost centre right now. Pick the one you're doing — your hours go against it."}</Text>
       )}
       {stageRows.length > 0 && <View style={styles.list}>{stageRows.map((r) => radio(r.key, r.label))}</View>}
+      {pending && pending.repairOptions.length > 0 && (
+        <>
+          <Text style={styles.section}>Back for repairs</Text>
+          <Text style={styles.hint}>
+            {"Fixing something on a stage that's already finished? Pick it here — the time goes to its cost centre, not the finished stage's hours."}
+          </Text>
+          <View style={styles.list}>{pending.repairOptions.map((s) => radio(`repair:${s.id}`, `Repairs — ${startStageLabel(s)}`))}</View>
+        </>
+      )}
       <Text style={styles.section}>Extra work — a variation</Text>
       <Text style={styles.hint}>Hit rock or something not in the job? Time on a variation doesn&apos;t count toward the stage&apos;s hours.</Text>
       <View style={styles.list}>

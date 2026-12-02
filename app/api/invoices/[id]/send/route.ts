@@ -14,7 +14,7 @@ import { formatDate } from "@/lib/date";
 import { formatInvoiceNumber } from "@/lib/utils";
 import { escapeHtml } from "@/lib/html";
 import { reportError } from "@/lib/monitoring";
-import { parseJobReportRequest } from "@/lib/job-report";
+import { jobReportFileName, parseJobReportRequest } from "@/lib/job-report";
 import { parseExtraAttachments } from "@/lib/invoice-attachments";
 import { buildJobReportPdf, loadJobReportContext } from "@/lib/job-report-data";
 import { emailedDetail, recordInvoiceEvent } from "@/lib/invoice-events";
@@ -66,7 +66,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     // Files the office dropped onto the Send dialog. Checked before anything
     // slow happens; a bad one refuses the whole send.
     const invoiceFile = `invoice-${invoice.invoice_number}.pdf`;
-    const reportFile = `job-report-${invoice.invoice_number}.pdf`;
+    const photosOnly = !!body.jobReport && typeof body.jobReport === "object" && (body.jobReport as { photosOnly?: unknown }).photosOnly === true;
+    const reportFile = jobReportFileName(invoice.invoice_number, photosOnly);
     const extras = parseExtraAttachments(body.attachments, [invoiceFile, reportFile]);
     if (!extras.ok) return NextResponse.json({ error: extras.error }, { status: 400 });
 
@@ -151,7 +152,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           ${po ? `<p>Your purchase order: <strong>${escapeHtml(invoice.customer_po)}</strong></p>` : ""}
           ${personalNote}
           ${dueDateLine}
-          ${jobReport ? "<p>We've also attached a job report with the dates we attended, notes on the work carried out and photos of the job.</p>" : ""}
+          ${jobReport ? (photosOnly ? "<p>We've also attached photos of the job.</p>" : "<p>We've also attached a job report with the dates we attended, notes on the work carried out and photos of the job.</p>") : ""}
           ${extras.value.length ? `<p>Also attached: ${extras.value.map((a) => escapeHtml(a.filename)).join(", ")}.</p>` : ""}
           <p>If you have any questions, just reply to this email.</p>
           <p>Thanks,<br/>${businessInfo.name}</p>

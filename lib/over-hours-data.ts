@@ -17,7 +17,7 @@ import { summariseJobHours, type HoursByJob, type OverHoursEntry, type OverHours
  */
 
 export const OVER_HOURS_PO_COLUMNS = "id, job_id, total_hours";
-export const OVER_HOURS_LINE_COLUMNS = "id, po_id, name, allocated_hours";
+export const OVER_HOURS_LINE_COLUMNS = "id, po_id, name, allocated_hours, completed_at";
 export const OVER_HOURS_ENTRY_COLUMNS = "job_id, cost_center_id, hours, clock_in, clock_out, entry_type";
 /** With 0120 (draft)'s variation_id, so variation time is left out of the allowed hours. Read first; the list above is the fallback. */
 export const OVER_HOURS_ENTRY_COLUMNS_WITH_VARIATION = `${OVER_HOURS_ENTRY_COLUMNS}, variation_id`;
@@ -102,7 +102,7 @@ export async function loadJobHours(client: OverHoursClient, jobIds: readonly str
     ]);
     const jobByPo = new Map<string, string>();
     for (const po of pos) if (po.id && po.job_id) jobByPo.set(po.id, po.job_id);
-    const lineRows = await readIn<{ id: string | null; po_id: string | null; name: string | null; allocated_hours: number | string | null }>(
+    const lineRows = await readIn<{ id: string | null; po_id: string | null; name: string | null; allocated_hours: number | string | null; completed_at?: string | null }>(
       client,
       "po_cost_centers_public",
       OVER_HOURS_LINE_COLUMNS,
@@ -112,7 +112,7 @@ export async function loadJobHours(client: OverHoursClient, jobIds: readonly str
     const lines: OverHoursLine[] = [];
     for (const l of lineRows) {
       const jobId = l.po_id ? jobByPo.get(l.po_id) : undefined;
-      if (l.id && jobId) lines.push({ id: l.id, job_id: jobId, name: l.name, allocated_hours: l.allocated_hours });
+      if (l.id && jobId) lines.push({ id: l.id, job_id: jobId, name: l.name, allocated_hours: l.allocated_hours, completed_at: l.completed_at ?? null });
     }
     const poRows: OverHoursPo[] = pos.flatMap((p) => (p.job_id ? [{ job_id: p.job_id, total_hours: p.total_hours }] : []));
     return summariseJobHours({ pos: poRows, lines, entries, nowMs });

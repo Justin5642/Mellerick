@@ -104,6 +104,8 @@ export interface ReportPhotoRow {
   caption: string | null;
   photo_type: string | null;
   vendor_order_id?: string | null;
+  /** job_photos.folder (0116) — the dialog filters by it. */
+  folder?: string | null;
   created_at: string;
 }
 
@@ -154,6 +156,12 @@ export interface JobReportRequest {
   notes: string;
   photoIds: string[];
   includeSignature: boolean;
+  /**
+   * Photos only (Emma, 1 Dec 2026 — rock and soil invoices): the PDF carries
+   * the header and the ticked photos, nothing else — no dates attended, no
+   * names, no work notes, no sign-off.
+   */
+  photosOnly?: boolean;
 }
 
 export type ParsedReportRequest = { ok: true; value: JobReportRequest } | { ok: false; error: string };
@@ -172,7 +180,13 @@ export function parseJobReportRequest(raw: unknown): ParsedReportRequest {
   }
   if (r.photoIds != null && !Array.isArray(r.photoIds)) return { ok: false, error: "The job report photo list is not valid." };
   const photoIds = [...new Set(((r.photoIds as unknown[] | undefined) ?? []).filter((x): x is string => typeof x === "string"))];
-  return { ok: true, value: { notes, photoIds, includeSignature: r.includeSignature === true } };
+  const photosOnly = r.photosOnly === true;
+  return {
+    ok: true,
+    value: photosOnly
+      ? { notes: "", photoIds, includeSignature: false, photosOnly: true }
+      : { notes, photoIds, includeSignature: r.includeSignature === true },
+  };
 }
 
 /**
@@ -246,4 +260,9 @@ export function chunk<T>(items: T[], n: number): T[][] {
   const rows: T[][] = [];
   for (let i = 0; i < items.length; i += n) rows.push(items.slice(i, i + n));
   return rows;
+}
+
+/** The attachment's file name: a full report or the photos only. */
+export function jobReportFileName(invoiceNumber: number | string, photosOnly: boolean | undefined): string {
+  return `${photosOnly ? "photos" : "job-report"}-${invoiceNumber}.pdf`;
 }

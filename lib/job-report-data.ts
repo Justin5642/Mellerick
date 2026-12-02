@@ -19,6 +19,7 @@ import {
   type ReportVisit,
 } from "@/lib/job-report";
 import { renderJobReportPdf } from "@/lib/pdf/render-job-report";
+import { documentFolderGroup, type DocumentFolderGroup } from "@/lib/document-folders";
 import type { JobReportPhoto } from "@/lib/pdf/job-report-template";
 
 // Server side of the customer job report (lib/job-report.ts has the rules).
@@ -27,7 +28,7 @@ import type { JobReportPhoto } from "@/lib/pdf/job-report-template";
 // carries money: time entries are read for the day and the person only
 // (never hours, never rate_override), and docket photos are filtered out.
 
-const PHOTO_COLS = "id, storage_path, caption, photo_type, vendor_order_id, created_at";
+const PHOTO_COLS = "id, storage_path, caption, photo_type, vendor_order_id, folder, created_at";
 const SIGNED_URL_TTL_S = 3600;
 /** Photos downloaded and downscaled at once. */
 const PHOTO_CONCURRENCY = 4;
@@ -125,7 +126,7 @@ export interface JobReportDraft {
   jobTitle: string | null;
   defaultNotes: string;
   visits: { date: string; label: string; names: string[] }[];
-  photos: { id: string; caption: string | null; createdAt: string; thumbUrl: string | null }[];
+  photos: { id: string; caption: string | null; createdAt: string; thumbUrl: string | null; folder: DocumentFolderGroup }[];
   /** Photos that can't go in a PDF (HEIC and the like). */
   unsupportedPhotos: number;
   signature: { signerName: string | null; createdAt: string; url: string | null } | null;
@@ -162,6 +163,7 @@ export async function buildJobReportDraft(supabase: SupabaseClient, ctx: JobRepo
       id: p.id,
       caption: p.caption,
       createdAt: p.created_at,
+      folder: documentFolderGroup(p),
       thumbUrl: thumbs[thumbPathFor(p.storage_path!)] ?? originals[p.storage_path!] ?? null,
     })),
     unsupportedPhotos: unsupportedPhotoCount(ctx.photos),
@@ -258,7 +260,8 @@ export async function buildJobReportPdf(
   }));
 
   let signature: { image: { data: Buffer; format: "png" } | null; signerName: string | null; createdAt: string } | null = null;
-  const sigRow = request.includeSignature ? latestSignature(ctx.photos) : null;
+  const photosOnly = request.photosOnly === true;
+  const sigRow = request.includeSignature && !photosOnly ? latestSignature(ctx.photos) : null;
   if (sigRow?.storage_path) {
     const img = await loadSignatureForPdf(supabase, sigRow.storage_path);
     signature = { image: img ? { data: img, format: "png" } : null, signerName: sigRow.caption, createdAt: sigRow.created_at };
@@ -271,10 +274,11 @@ export async function buildJobReportPdf(
     jobTitle: ctx.job.title,
     customerName: ctx.invoice.customerName,
     site: ctx.site,
-    visits: ctx.visits,
-    notes: request.notes,
+    visits: photosOnly ? [] : ctx.visits,
+    notes: photosOnly ? "" : request.notes,
     photos,
     signature,
+    photosOnly,
   });
 
   return {

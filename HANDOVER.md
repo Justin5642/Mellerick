@@ -1998,6 +1998,68 @@ OFFERS; the office presses the button. Everything else in the import is unchange
   applied, add the ledger row (`('0125','vendor_order_credits')`), regenerate types.
   The web may deploy before or after. No PowerSync redeploy.
 
+**Office requests, 2 Dec 2026: photos-only invoice attachment, photo downloads, a supervisor on jobs (migration `0130` DRAFT — not applied), repairs kept out of a finished stage's hours (no migration).**
+Emma (1 Dec 2026) and Justin (2 Dec 2026).
+- **Photos only on the invoice email** (web Send Invoice). The panel (now "Include
+  photos or a job report") has **Photos only** / **Full job report**. Photos only
+  sends a PDF with the header (job, site, invoice) and the ticked photos — no
+  dates attended, names, work notes or sign-off; the file is `photos-<n>.pdf`
+  and the email says "We've also attached photos of the job." The request's
+  `photosOnly: true` (`lib/job-report.ts parseJobReportRequest`) blanks the
+  notes and sign-off on the server too. **"Tick only: <folder>"** chips tick
+  exactly one folder's photos (e.g. Soil & Rock); the draft now carries each
+  photo's folder (`job_photos.folder`, 0116). The phone's send screen is
+  unchanged (it sends the full report).
+- **Download photos** (web Photos tab): a **Download** icon on each photo (and in
+  the full-size view) saves the original under `job-123-2026-11-30-1.jpg`; each
+  folder heading has **Download** (a zip of that folder, e.g. R1) and the header
+  **Download all**. The zip is made in the browser (`lib/zip-store.ts`, no
+  compression — photos are already compressed; checked with `unzip -t`) from
+  downloads made as the user (Storage RLS as before), 4 at a time with
+  progress; a photo that fails is left out and counted. Names
+  `lib/photo-download.ts`. Not checked in a browser.
+- **Supervisor / site contact on a job** (web): New Job and the job Overview have
+  **Supervisor / site contact** and **Their phone** (Overview: a Call link). A new
+  invoice for the job takes the name as its **Contact / supervisor** (0127 —
+  prints "Attn:") until the office types their own. Rules `lib/site-contact.ts`.
+  **Migration `0130_job_site_contact.sql` (DRAFT):** `jobs.site_contact_name`
+  (≤ 200), `jobs.site_contact_phone` (≤ 50); not money; existing jobs RLS decides
+  who writes (office any job, the crew their own); granted explicitly. Gate test
+  `supabase/tests/0130_job_site_contact_test.sql` (office sets it, length checks,
+  the crew read and update their job's, not another job). Checked on a scratch
+  Postgres 16 (`/var/tmp/pg129`, chain to 0129): applies twice, `0130 PASSED`,
+  fails naming 2 scenarios with the name check dropped. **Before 0130:** the
+  Overview hides the fields; New Job sends them only when typed and retries
+  without them (warns); the invoice prefill is silent. Office devices get the
+  columns through `office_jobs` (`jobs.*`, added to `mobile/lib/powersync/schema.ts`
+  by hand); `tech_jobs` doesn't list them — not on the phone yet (adding it means
+  a stream change + redeploy after 0130).
+- **Hours per stage; repairs don't count against a finished stage** (Justin: "each
+  stage has its own hours allocated, and should we have to go back for repairs, it
+  still goes to the overall below ground cost centre figures, but it doesn't
+  affect the hours from the stage prior"). Stages already had their own allocated
+  hours (each builder PO line, `po_cost_centers.allocated_hours`, tagged with a
+  company cost centre). New rule: **time clocked on to a stage at or after its
+  `completed_at` is repairs** (`isRepairEntry`, `lib/over-hours.ts`, instants
+  compared) — kept out of that stage's used hours, counted for the job and for
+  its company cost centre. No new column; nothing written.
+  - **Web PO tab:** each stage's bar is its own hours, with "+ 3.0h of repairs
+    after this stage was finished — not counted against its hours"; the Hours
+    Scoreboard adds **By cost centre** (each company cost centre: all its
+    stages' hours incl. repairs / their allocations, "includes N h of
+    repairs"). Rules `lib/stage-hours.ts`.
+  - **Over-hours alert** (web board + phone office Schedule): a finished stage
+    isn't flagged over because of repairs (`LineHours.repairHours`); the job's
+    total still includes them. Line reads now select `completed_at` from
+    `po_cost_centers_public` (0118). Mirror `mobile/lib/overHours.ts` copied.
+  - **Phone clock-on** (`mobile/components/job/clock-on-stage-picker.tsx`): the
+    sheet lists finished stages under **Back for repairs** ("Repairs — Sewer").
+    It asks when nothing else decided the stage and the job has a finished stage
+    (it used to clock on with no stage once every stage was done). Next build.
+  - Not changed: the technicians' hours scoreboard (still whole-job), the
+    Job Ledger (money by cost centre already includes everything), reports.
+- Tests `tests/unit/office-requests-dec2.test.ts`.
+
 **Invoice search (2 Dec 2026; no migration; web only).** Justin: "search by
 builder or by invoice number to look up old invoices". The Invoices page has a
 search box and status chips (All / Unpaid / Draft / Paid / Cancelled), in the
@@ -3442,7 +3504,7 @@ Luxton jobs."
     to applied, add the ledger row (`('0128','job_templates')`), regenerate types.
     The web may deploy before or after. No PowerSync redeploy.
 
-**Staff licences (2 Dec 2026; migration `0129` DRAFT — not applied; no PowerSync change; web only).**
+**Staff licences (2 Dec 2026; migration `0129` applied 2026-12-02, gate test passed; no PowerSync change; web only).**
 The operations manager: staff load their own licences and tickets; admins see
 everyone's and are warned before anything expires.
 - **My Licences** (`app/dashboard/my-licences`, sidebar for EVERY role —
@@ -3485,7 +3547,7 @@ everyone's and are warned before anything expires.
   helpers `lib/staff-licences-api.ts`. Uploads go multipart, not base64; Vercel
   caps a request at 4.5 MB, so the 5 MB limit is 4.5 MB in practice — the
   browser shrinks photos first (a 1600 px JPEG is a few hundred KB).
-- **Migration `0129_staff_licences.sql` (DRAFT):** `staff_licences` (staff_id →
+- **Migration `0129_staff_licences.sql` (applied 2026-12-02):** `staff_licences` (staff_id →
   profiles cascade, type check-listed, custom_name, classes text[], number,
   expiry date, photo_path, verified_by/at, `reminder_days_sent` /
   `reminder_expiry`, created_by/at, updated_at; length checks; "Other" needs a
@@ -4913,7 +4975,8 @@ a shippable release.
 | **Clock-out backstop: check admin emails** | Justin | Nothing to switch on. The 7 am email goes to every active admin's `profiles.email`, so make sure those are right (and `EMAIL_FROM` is Resend-verified, as for supplier POs). The push's tap-through to the Time tab reaches phones with the next build. |
 | **Invoice log and contact** | — | `0127` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Job templates** | Justin | `0128` applied 2026-12-02 and recorded in the ledger. Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
-| **Staff licences: apply 0129** | Justin | Paste `supabase/migrations/0129_staff_licences.sql` → paste `supabase/tests/0129_staff_licences_test.sql` → trust only `0129 PASSED` → ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0129','staff_licences') on conflict do nothing;` → change 0129's STATUS line to applied → log in as a technician and confirm My Licences shows only your own and Licences says it is for admins (and, ideally, that another technician's licence doesn't appear). Check the admins' `profiles.email` (the Monday summary goes there). No PowerSync redeploy. |
+| **Staff licences: check it** | Justin | `0129` applied 2026-12-02 and recorded in the ledger. Log in as a technician and confirm My Licences shows only your own and Licences says it is for admins. Check the admins' `profiles.email` (the Monday summary goes there). |
+| **Supervisor on jobs: apply 0130** | Justin | Paste `supabase/migrations/0130_job_site_contact.sql` → paste `supabase/tests/0130_job_site_contact_test.sql` → trust only `0130 PASSED` → ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0130','job_site_contact') on conflict do nothing;` → change 0130's STATUS line to applied. No PowerSync redeploy. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |
 
 ### QA fixture — do not delete

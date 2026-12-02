@@ -1,5 +1,6 @@
 "use client";
 
+import { normalizeSiteContact, telHref, SITE_CONTACT_NAME_MAX, SITE_CONTACT_PHONE_MAX } from "@/lib/site-contact";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -90,7 +91,12 @@ export function JobOverview({ job, readOnly = false, bookings, bookingsError, le
     description: job.description ?? "",
     notes: job.notes ?? "",
     customer_po: job.customer_po ?? "",
+    site_contact_name: job.site_contact_name ?? "",
+    site_contact_phone: job.site_contact_phone ?? "",
   });
+  // Supervisor / site contact (0130, draft): only shown and saved once the job row
+  // has the columns.
+  const hasSiteContact = job != null && "site_contact_name" in job;
   // The schedule is NOT edited here any more. It is the job's bookings — each
   // technician's own time and cost centre (job_bookings, 0079) — shown read-only below and changed in the Schedule dialog.
   // This form used to write the job's one window and its assigned_to: with
@@ -153,11 +159,13 @@ export function JobOverview({ job, readOnly = false, bookings, bookingsError, le
     // one act with two outcomes. The schedule is no longer edited here, but
     // the status is — completing or cancelling a job removes its calendar
     // events — and the title, customer and site are in every event's text.
+    const { site_contact_name, site_contact_phone, ...rest } = form;
     const result = await applyScheduleChange(supabase as unknown as ScheduleWriteClient, job.id, {
-      ...form,
+      ...rest,
       title: form.title.trim(),
       site_id: form.site_id || null,
       customer_po: normalizeCustomerPo(form.customer_po),
+      ...(hasSiteContact ? normalizeSiteContact(site_contact_name, site_contact_phone) : {}),
     });
     if (!result.ok) {
       toast.error(result.error);
@@ -230,6 +238,36 @@ export function JobOverview({ job, readOnly = false, bookings, bookingsError, le
                 />
                 <p className="text-xs text-slate-400">Goes on every invoice for this job.</p>
               </div>
+              {hasSiteContact && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="site_contact_name">Supervisor / site contact</Label>
+                    <Input
+                      id="site_contact_name"
+                      value={form.site_contact_name}
+                      onChange={(e) => set("site_contact_name", e.target.value)}
+                      maxLength={SITE_CONTACT_NAME_MAX}
+                      placeholder="e.g. the builder's supervisor"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="site_contact_phone">Their phone</Label>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        id="site_contact_phone"
+                        type="tel"
+                        value={form.site_contact_phone}
+                        onChange={(e) => set("site_contact_phone", e.target.value)}
+                        maxLength={SITE_CONTACT_PHONE_MAX}
+                        placeholder="e.g. 0400 123 456"
+                      />
+                      {telHref(job.site_contact_phone) && (
+                        <a href={telHref(job.site_contact_phone)!} className="shrink-0 text-sm font-medium text-blue-600 hover:underline">Call</a>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </CardContent>
         </Card>

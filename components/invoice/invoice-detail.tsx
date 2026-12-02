@@ -238,7 +238,7 @@ export function InvoiceDetail({ invoice, jobSite, xeroConnected, payments, billi
                           if (e.target.checked) setReportShown(true);
                         }}
                       />
-                      Include job report and photos
+                      Include photos or a job report
                     </label>
                     {reportShown && (
                       <div className={includeReport ? undefined : "hidden"}>

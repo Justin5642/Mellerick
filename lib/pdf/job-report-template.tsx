@@ -77,6 +77,8 @@ export interface JobReportPdfProps {
   notes: string;
   photos: JobReportPhoto[];
   signature: { image: { data: Buffer; format: "png" } | null; signerName: string | null; createdAt: string } | null;
+  /** Photos only: no dates attended, no work notes, no sign-off. */
+  photosOnly?: boolean;
 }
 
 export function JobReportPdf({
@@ -91,13 +93,14 @@ export function JobReportPdf({
   notes,
   photos,
   signature,
+  photosOnly = false,
 }: JobReportPdfProps) {
   const addressLines = (business.address ?? "").split(/,\s*/).filter(Boolean);
   const trimmedNotes = notes.trim();
   const jobHeading = [jobNumber ? `Job #${jobNumber}` : "", jobTitle?.trim() ?? ""].filter(Boolean).join(" — ");
 
   return (
-    <Document title={`Job Report${jobNumber ? ` #${jobNumber}` : ""}`} author={business.name}>
+    <Document title={`${photosOnly ? "Photos" : "Job Report"}${jobNumber ? ` #${jobNumber}` : ""}`} author={business.name}>
       <Page size="A4" style={styles.page}>
         <View style={styles.headerRow}>
           {logo ? <Image src={logo} style={styles.logo} /> : <Text style={styles.businessName}>{business.name}</Text>}
@@ -109,7 +112,7 @@ export function JobReportPdf({
           </View>
         </View>
 
-        <Text style={styles.title}>JOB REPORT</Text>
+        <Text style={styles.title}>{photosOnly ? "PHOTOS" : "JOB REPORT"}</Text>
         {jobHeading ? <Text style={styles.subtitle}>{jobHeading}</Text> : null}
 
         <View style={styles.partyRow}>
@@ -134,6 +137,7 @@ export function JobReportPdf({
           </View>
         </View>
 
+        {!photosOnly && (
         <View style={styles.section}>
           <Text style={styles.sectionHead}>Dates attended</Text>
           {visits.length === 0 ? (
@@ -147,6 +151,7 @@ export function JobReportPdf({
             ))
           )}
         </View>
+        )}
 
         {trimmedNotes ? (
           <View style={styles.section}>
@@ -161,6 +166,12 @@ export function JobReportPdf({
             ))}
           </View>
         ) : null}
+
+        {photosOnly && photos.length === 0 && (
+          <View style={styles.section}>
+            <Text style={styles.empty}>No photos.</Text>
+          </View>
+        )}
 
         {photos.length > 0 && (
           <View style={styles.section}>
