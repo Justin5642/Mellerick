@@ -29,6 +29,8 @@ import { CREDIT_COLUMNS, CREDIT_SENTENCES, creditRefusal, isCreditsTableMissing,
 //   { action: "expense" } — a bill quoting only a job number: add it to that
 //       job as a job_expenses row (the Expenses tab's shape), file copied to
 //       the job. Its id is the emailed row's id, so a retry adds nothing.
+//       `jobId` (the job page's Supplier bills tab) names the job when the
+//       import found none.
 // Both one-click actions are only offered (lib/gmail-invoice-rules.ts
 // reviewOffer) and everything is checked again here.
 // Office/admin, and every read and write runs as the CALLER, so RLS (0124, drafted,
@@ -49,7 +51,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   const { id } = await params;
   if (!UUID_RE.test(id)) return fail("Pick an invoice.", 400);
 
-  const body = (await request.json().catch(() => null)) as { action?: unknown; poNumber?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { action?: unknown; poNumber?: unknown; jobId?: unknown } | null;
   const action = body?.action;
   if (action !== "assign" && action !== "dismiss" && action !== "reopen" && action !== "credit" && action !== "expense") {
     return fail("Choose what to do with it.", 400);
@@ -67,7 +69,12 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   const stamp = { handled_by: guard.userId, handled_at: new Date().toISOString(), updated_at: new Date().toISOString() };
 
   if (action === "credit") return applyCredit(db, row, stamp);
-  if (action === "expense") return addExpense(db, row, stamp, guard.userId);
+  if (action === "expense") {
+    // From the job page's Supplier bills tab the office names the job; the
+    // import's own offer (row.job_id) still wins when it made one.
+    const jobId = typeof body?.jobId === "string" && /^[0-9a-f-]{36}$/i.test(body.jobId) ? body.jobId : null;
+    return addExpense(db, row.job_id || !jobId ? row : { ...row, job_id: jobId }, stamp, guard.userId);
+  }
 
   if (action === "dismiss" || action === "reopen") {
     const from = action === "dismiss" ? "needs_review" : "dismissed";

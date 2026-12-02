@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Plus, Download, Mail, Phone, Shield, Wrench, Monitor, RotateCw, DollarSign, Pencil, Truck, KeyRound, MapPin } from "lucide-react";
+import { Users, Plus, Download, Mail, Phone, Shield, Wrench, Monitor, RotateCw, DollarSign, Pencil, Truck, KeyRound, MapPin, IdCard } from "lucide-react";
 import Link from "next/link";
 import { StaffCostDialog } from "@/components/staff/staff-cost-dialog";
 import { StaffEditDialog } from "@/components/staff/staff-edit-dialog";
@@ -53,7 +53,7 @@ export function StaffClient({ role, staff: initialStaff, vehicles, autoClockStat
   const [resettingId, setResettingId] = useState<string | null>(null);
   // A leave tile on the schedule links here with ?leave=<staff id>: open that
   // person's Leave Log straight away (admin only — the record is admin-only).
-  const [costDialogFor, setCostDialogFor] = useState<{ id: string; name: string; tab?: "cost" | "leave" } | null>(() => {
+  const [costDialogFor, setCostDialogFor] = useState<{ id: string; name: string; tab?: "cost" | "leave" | "licences" } | null>(() => {
     if (!openLeaveFor || role !== "admin") return null;
     const member = initialStaff.find((m: { id: string }) => m.id === openLeaveFor) as { id: string; full_name: string } | undefined;
     return member ? { id: member.id, name: member.full_name, tab: "leave" } : null;
@@ -336,6 +336,15 @@ export function StaffClient({ role, staff: initialStaff, vehicles, autoClockStat
                           onClick={() => setCostDialogFor({ id: member.id, name: member.full_name })}
                         >
                           <DollarSign className="w-3 h-3" />Cost &amp; Leave
+                        </Button>
+                      )}
+                      {isAdmin && (
+                        <Button
+                          variant="ghost" size="sm"
+                          className="text-xs h-7 gap-1 text-slate-400 hover:text-blue-700"
+                          onClick={() => setCostDialogFor({ id: member.id, name: member.full_name, tab: "licences" })}
+                        >
+                          <IdCard className="w-3 h-3" />Licences
                         </Button>
                       )}
                       <Button
