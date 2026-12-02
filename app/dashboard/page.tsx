@@ -225,7 +225,13 @@ export default async function DashboardPage() {
             {(onClockNow ?? []).length === 0 ? (
               <p className="px-6 pb-4 text-sm text-slate-500">Nobody is clocked on right now.</p>
             ) : (
-              (onClockNow ?? []).map((t: any) => (
+              ((onClockNow ?? []) as unknown as {
+                id: string;
+                job_id: string;
+                clock_in: string;
+                jobs: { job_number: number | null; title: string | null } | null;
+                profiles: { full_name: string | null } | null;
+              }[]).map((t) => (
                 <Link prefetch={false} key={t.id} href={`/dashboard/jobs/${t.job_id}?tab=time`} className="flex items-center justify-between gap-4 px-6 py-3 hover:bg-slate-50">
                   <span className="text-sm">
                     <span className="font-medium text-slate-800">{t.profiles?.full_name ?? "Someone"}</span>
