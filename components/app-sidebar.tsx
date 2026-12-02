@@ -33,7 +33,8 @@ import {
 import { OPEN_PALETTE_EVENT } from "@/components/command-palette";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { badgeText, type NavBadges } from "@/lib/nav-badges";
 import { navSectionsFor } from "@/lib/nav-items";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -92,6 +93,21 @@ export function AppSidebar({ userEmail, userName, userRole }: AppSidebarProps) {
   // is an off-canvas drawer instead, opened via the hamburger button in the
   // mobile top bar and closed by tapping the backdrop or a nav link.
   const [mobileOpen, setMobileOpen] = useState(false);
+  // What's waiting on the office (lib/nav-badges.ts) — office/admin only,
+  // counts only. Re-read when the page changes (the browser caches 2 min).
+  const [badges, setBadges] = useState<NavBadges>({});
+  const officeView = userRole === "office" || userRole === "admin";
+  useEffect(() => {
+    if (!officeView) return;
+    let live = true;
+    fetch("/api/nav-badges")
+      .then((r) => (r.ok ? r.json() : { badges: {} }))
+      .then((j: { badges?: NavBadges }) => live && setBadges(j.badges ?? {}))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [officeView, pathname]);
 
   async function handleSignOut() {
     // "local": end THIS browser's session only. The default ("global") revoked
@@ -259,8 +275,21 @@ export function AppSidebar({ userEmail, userName, userRole }: AppSidebarProps) {
                     : "text-slate-400 hover:bg-slate-800 hover:text-slate-100"
                 )}
               >
-                <Icon className="w-4 h-4 flex-shrink-0" />
-                {!collapsed && <span className="truncate">{label}</span>}
+                <span className="relative flex-shrink-0">
+                  <Icon className="w-4 h-4" />
+                  {collapsed && badgeText(badges[href as keyof NavBadges]) && (
+                    <span className="absolute -right-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-slate-900" aria-hidden />
+                  )}
+                </span>
+                {!collapsed && <span className="truncate flex-1">{label}</span>}
+                {!collapsed && badgeText(badges[href as keyof NavBadges]) && (
+                  <span
+                    className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white"
+                    aria-label={`${badges[href as keyof NavBadges]} waiting`}
+                  >
+                    {badgeText(badges[href as keyof NavBadges])}
+                  </span>
+                )}
               </Link>
             );
           })}
