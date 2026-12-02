@@ -11,6 +11,7 @@ import { INVOICE_LIST_COLUMNS, INVOICE_PAGE_SIZE, type InvoiceListRow } from "@/
 import { OwedToUs } from "@/components/invoice/owed-to-us";
 import { OWED_STATUSES, summarizeOwed, type OwedInvoice } from "@/lib/invoice-payments";
 import { dateKeyInBusinessTZ } from "@/lib/date";
+import { ClearReadyButton } from "@/components/invoice/clear-ready-button";
 import { InvoiceSearchBar } from "@/components/invoice/invoice-search-bar";
 import { applyInvoiceFilter, isFiltered, parseStatusFilter, resolveInvoiceSearch } from "@/lib/invoice-search";
 
@@ -109,7 +110,9 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
               {invoiceQueue.map((job: any) => (
                 <div key={job.id} className="flex items-center justify-between px-6 py-3 gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-800 truncate">#{job.job_number} — {job.title}</p>
+                    <Link prefetch={false} href={`/dashboard/jobs/${job.id}`} className="block text-sm font-medium text-slate-800 truncate hover:underline hover:text-blue-700">
+                      #{job.job_number} — {job.title}
+                    </Link>
                     <p className="text-xs text-slate-500">{job.customers?.name}</p>
                     <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                       {job.needsFirstInvoice && (
@@ -122,11 +125,19 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                       )}
                     </div>
                   </div>
-                  <Link prefetch={false} href={`/dashboard/invoices/new?job_id=${job.id}&customer_id=${job.customer_id}&title=${encodeURIComponent(job.title)}`} className="shrink-0">
-                    <Button size="sm" className="gap-1.5 h-8 text-xs">
-                      <Plus className="w-3.5 h-3.5" />Create Invoice
-                    </Button>
-                  </Link>
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                    <Link prefetch={false} href={`/dashboard/jobs/${job.id}`}>
+                      <Button size="sm" variant="outline" className="h-9 text-sm">Open job</Button>
+                    </Link>
+                    {job.needsFirstInvoice && (
+                      <ClearReadyButton jobId={job.id} jobNumber={job.job_number} variationsCount={job.variationsCount} />
+                    )}
+                    <Link prefetch={false} href={`/dashboard/invoices/new?job_id=${job.id}&customer_id=${job.customer_id}&title=${encodeURIComponent(job.title)}`}>
+                      <Button size="sm" className="gap-1.5 h-9 text-sm">
+                        <Plus className="w-3.5 h-3.5" />Create Invoice
+                      </Button>
+                    </Link>
+                  </div>
                 </div>
               ))}
             </div>

@@ -2197,6 +2197,26 @@ rows now show the builder as billed (`billingName` — company first) and the
 Customer PO. Only invoices made in this app are searched — Simpro-era invoices
 live in Xero (the 0105 mirror has them, but this page doesn't read it).
 
+**Invoice numbers skip 1,000; Ready to Invoice opens the job and can be cleared (2 Dec 2026; migration `0133` DRAFT; web only).**
+Justin: "overlap with same invoice numbers … skip forward 1,000 invoices", "click on the job instead of just
+create invoice", and "some of them are saying not invoiced that are invoiced".
+- **`0133_invoice_number_skip.sql`:** sets the `invoices.invoice_number` serial to the greatest of its current
+  value, the highest app invoice and the highest plain-number sales invoice in the Xero copy (`xero_invoices`,
+  0105) **+ 1,000**. Runs once only: it stamps the sequence's comment ("0133 skipped forward to N …") and a
+  second paste does nothing. Asserted; ends `select '0133 applied'`. Gate test
+  `supabase/tests/0133_invoice_number_skip_test.sql` (stamp present, sequence past every app invoice and Xero's
+  highest). Checked on a scratch Postgres 16 (`/var/tmp/pg129`): 27337 → 28337, a second paste unchanged,
+  `0133 PASSED`. Invoices typed straight into Xero still use Xero's own numbering — this only gives the app's
+  numbers clear space ahead of them.
+- **Ready to Invoice** (Invoices page, `app/dashboard/invoices/page.tsx`): the job title links to the job, and each
+  row has **Open job**, **Already invoiced** (jobs with no invoice yet) and Create Invoice. Already invoiced
+  (`components/invoice/clear-ready-button.tsx`, wording `lib/ready-to-invoice.ts`) asks first, then sets
+  `jobs.ready_to_invoice = false` as the signed-in user (0074 lets only office/admin clear it); nothing is sent to
+  Xero. A job's unbilled approved variations still keep it on the list until they're invoiced. Tests
+  `tests/unit/ready-to-invoice.test.ts`.
+- **Apply:** paste 0133 → paste its test, trust only `0133 PASSED` → mark applied, ledger row
+  `('0133','invoice_number_skip')`. No PowerSync redeploy. The web may deploy before or after.
+
 **Invoice payment terms (16 Nov 2026; no migration).** New and Edit Invoice
 have a "Payment terms" drop-down (14 days / 30 days / Custom date) beside the
 due date (`components/invoice/payment-terms-field.tsx`, rules in
@@ -5276,6 +5296,7 @@ a shippable release.
 | **Staff licences: check it** | Justin | `0129` applied 2026-12-02 and recorded in the ledger. Log in as a technician and confirm My Licences shows only your own and Licences says it is for admins. Check the admins' `profiles.email` (the Monday summary goes there). |
 | **Password minimum 8** | Justin | Supabase dashboard → Authentication → Providers/Policies → Minimum password length = 8 (the website now asks for 8). |
 | **Rework bookings and search speed** | — | `0131` and `0132` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
+| **Invoice numbers +1,000 (0133)** | Justin | Paste `supabase/migrations/0133_invoice_number_skip.sql`, then `supabase/tests/0133_invoice_number_skip_test.sql`; trust only `0133 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0133','invoice_number_skip') on conflict do nothing;` Paste it once — a second paste does nothing. |
 | **Supervisor on jobs** | — | `0130` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |
 
