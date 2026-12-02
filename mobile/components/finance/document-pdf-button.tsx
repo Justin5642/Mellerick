@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as FileSystem from "expo-file-system/legacy";
 import { colors } from "../../lib/theme";
 import { fetchDocumentPdf, pdfFileName } from "../../lib/invoiceOffice";
 import { PdfPreview } from "./pdf-preview";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // "PDF" on the invoice and quote screens: the same PDF the web's PDF button
 // opens (and the email attaches), from GET /api/{invoices|quotes}/[id]/pdf with
@@ -22,7 +24,7 @@ export function DocumentPdfButton({ kind, id, number, title }: { kind: "invoice"
       await FileSystem.writeAsStringAsync(uri, base64, { encoding: FileSystem.EncodingType.Base64 });
       setPdf({ uri, base64 });
     } catch (e) {
-      Alert.alert("Couldn't open the PDF", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Couldn't open the PDF: ${userMessage(e, "Try again.")}`);
     } finally {
       setLoading(false);
     }

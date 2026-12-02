@@ -96,6 +96,8 @@ import { doneCandidateJobIds, doneDayKeys, doneDaysByBooking, DONE_FOR_DAY, isDo
 import { scheduleActuals, type ActualEntry } from "../../lib/scheduleActuals";
 import { attendanceCandidateJobIds, isMissed, missedTagText, NOT_ATTENDED, notAttendedBookings } from "../../lib/bookingAttendance";
 import { readAllPages } from "../../lib/data/reads/pagedRows";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../../components/Toast";
 
 interface SchedJob {
   id: string;
@@ -684,7 +686,7 @@ export default function ScheduleScreen() {
         // Never queued: put the block back where it was.
         setSaveState(id, null);
         setBookings((cur) => (cur ? cur.map(restore) : cur));
-        showNotice({ tone: "bad", text: `Couldn't save: ${e instanceof Error ? e.message : "please try again."}` });
+        showNotice({ tone: "bad", text: `Couldn't save: ${userMessage(e, "please try again.")}` });
       }
     },
     [schedule, setSaveState, showNotice, staffNames, writeOutcome, load]
@@ -825,7 +827,7 @@ export default function ScheduleScreen() {
           showNotice({ tone: "bad", text: `The server hasn't accepted: ${what}. It will retry — check the sync badge.` });
         }
       } catch (e) {
-        showNotice({ tone: "bad", text: `Couldn't save: ${e instanceof Error ? e.message : "please try again."}` });
+        showNotice({ tone: "bad", text: `Couldn't save: ${userMessage(e, "please try again.")}` });
       }
     },
     [schedule, showNotice, staffNames, writeOutcome, load, setSaveState]
@@ -907,7 +909,7 @@ export default function ScheduleScreen() {
       try {
         ({ id } = await schedule.placeTodo(insert, patch));
       } catch (e) {
-        showNotice({ tone: "bad", text: `Couldn't book ${what}: ${e instanceof Error ? e.message : "please try again."}` });
+        showNotice({ tone: "bad", text: `Couldn't book ${what}: ${userMessage(e, "please try again.")}` });
         return;
       }
       // Drawn at once, tagged until the server has it; off the to-do list.
@@ -1060,7 +1062,7 @@ export default function ScheduleScreen() {
               void loadTodo();
             }
           } catch (e) {
-            showNotice({ tone: "bad", text: `Couldn't change #${job.job_number}: ${e instanceof Error ? e.message : "please try again."}` });
+            showNotice({ tone: "bad", text: `Couldn't change #${job.job_number}: ${userMessage(e, "please try again.")}` });
           }
         },
       },
@@ -1117,7 +1119,7 @@ export default function ScheduleScreen() {
               );
             } catch (e) {
               setTodoJobs((cur) => (cur && !cur.some((j) => j.id === job.id) ? [...cur, job] : cur));
-              showNotice({ tone: "bad", text: `Couldn't take #${job.job_number} off: ${e instanceof Error ? e.message : "please try again."}` });
+              showNotice({ tone: "bad", text: `Couldn't take #${job.job_number} off: ${userMessage(e, "please try again.")}` });
             }
           },
         },
@@ -1245,7 +1247,7 @@ export default function ScheduleScreen() {
       );
       setReassignJob(null);
     } catch (e) {
-      Alert.alert("Couldn't save the crew", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't save the crew: ${userMessage(e, "Please try again.")}`);
     } finally {
       setBusy(false);
     }
@@ -1302,7 +1304,7 @@ export default function ScheduleScreen() {
           .sort((a, b) => a.scheduled_start.localeCompare(b.scheduled_start))
       );
     } catch (e) {
-      Alert.alert("Couldn't reschedule", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't reschedule: ${userMessage(e, "Please try again.")}`);
     } finally {
       setBusy(false);
     }

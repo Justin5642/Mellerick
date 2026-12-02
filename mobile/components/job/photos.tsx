@@ -40,6 +40,8 @@ import {
   type DocumentFolderGroup,
 } from "../../lib/documentFolders";
 import { lastPhotoFolder, rememberPhotoFolder } from "../../lib/photoFolderMemory";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 interface Photo {
   id: string;
@@ -325,7 +327,7 @@ export function JobPhotosTab({
       await photoLibrary.movePhoto({ id: photo.id, folder: next });
     } catch (e) {
       pendingMoves.current.delete(photo.id);
-      Alert.alert("Couldn't move the photo", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't move the photo: ${userMessage(e, "Please try again.")}`);
       void loadPhotos();
     }
   }
@@ -390,7 +392,7 @@ export function JobPhotosTab({
         await addPhotoFromUri(asset.uri, type, folder);
       }
     } catch (e) {
-      Alert.alert("Couldn't add photo", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't add photo: ${userMessage(e, "Please try again.")}`);
     } finally {
       setUploading(false); // always clears, even if staging/queueing throws
     }
@@ -405,7 +407,7 @@ export function JobPhotosTab({
       await addPhotoFromUri(capturedUri, pendingType, folder);
       setPending(null);
     } catch (e) {
-      Alert.alert("Upload failed", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Upload failed: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSaving(false);
     }

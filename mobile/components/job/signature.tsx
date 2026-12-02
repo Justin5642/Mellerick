@@ -22,6 +22,8 @@ import {
   type CompletionPlan,
   type StageBooking,
 } from "../../lib/stageCompletion";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // Most jobs finish with nobody home (Justin, 2 Nov 2026: "9 times out of 10,
 // the customer is not there"), so the technician signing off themselves is the
@@ -170,7 +172,7 @@ export function JobSignatureTab({
       finished(p, result);
       onCompleted?.();
     } catch (e) {
-      Alert.alert("Error", e instanceof Error ? e.message : "Couldn't complete the job");
+      toast.error(userMessage(e, "Couldn't complete the job"));
     } finally {
       setSaving(false);
     }
@@ -197,7 +199,7 @@ export function JobSignatureTab({
       finished(p, result);
       onCompleted?.();
     } catch (e) {
-      Alert.alert("Error", e instanceof Error ? e.message : "Failed to save signature");
+      toast.error(userMessage(e, "Failed to save signature"));
     } finally {
       setSaving(false);
     }

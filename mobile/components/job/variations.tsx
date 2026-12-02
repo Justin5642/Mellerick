@@ -13,6 +13,8 @@ import {
   listActiveVariationTypes,
   listJobVariationsForTechnician,
 } from "../../lib/data/reads/variations";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // Mobile side of CRM spec items "Variations — Auto Approve" and
 // "Variations — Manual Approval". Crew picks a standard variation type
@@ -120,7 +122,7 @@ export function JobVariationsTab({ jobId, currentUserId }: { jobId: string; curr
       // Inline, not a full-screen error: this is a tab inside a job, and
       // blanking it would throw away whatever the technician had half-typed
       // into the form above.
-      setLoadError(e instanceof Error ? e.message : String(e));
+      setLoadError(userMessage(e));
     }
   }, [loadInner]);
 
@@ -203,7 +205,7 @@ export function JobVariationsTab({ jobId, currentUserId }: { jobId: string; curr
       // reported as a failed submission — `load` puts that in the retry box.
       void load();
     } catch (e) {
-      Alert.alert("Error", e instanceof Error ? e.message : "Please try again.");
+      toast.error(userMessage(e, "Please try again."));
     } finally {
       setSaving(false);
     }
@@ -233,7 +235,7 @@ export function JobVariationsTab({ jobId, currentUserId }: { jobId: string; curr
       await varWrites.priceAndApprove({ id: v.id, rate, quantity: qty, approvedBy: currentUserId, notes: d.notes.trim() || null });
       await load();
     } catch (e) {
-      Alert.alert("Couldn't approve", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't approve: ${userMessage(e, "Please try again.")}`);
     } finally {
       setApprovingId(null);
     }
@@ -247,7 +249,7 @@ export function JobVariationsTab({ jobId, currentUserId }: { jobId: string; curr
       await varWrites.reject({ id: v.id, approvedBy: currentUserId, notes: d.notes.trim() || null });
       await load();
     } catch (e) {
-      Alert.alert("Couldn't reject", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't reject: ${userMessage(e, "Please try again.")}`);
     } finally {
       setApprovingId(null);
     }

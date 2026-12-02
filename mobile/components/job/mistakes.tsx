@@ -19,6 +19,7 @@ import {
   myMistakeSummary,
   type RaiseMistakeForm,
 } from "../../lib/mistakeRaise";
+import { userMessage } from "../../lib/userMessage";
 
 const formatTime = formatBusinessTime;
 /** "Tue 25 Nov" — a date key or an instant, in Melbourne. */
@@ -49,7 +50,7 @@ export function JobMistakesTab({ jobId }: { jobId: string }) {
   const reload = useCallback(() => {
     loadMistakes(jobId)
       .then((state) => setStatus({ kind: "ok", state }))
-      .catch((e) => setStatus(isMistakesOffline(e) ? { kind: "offline" } : { kind: "error", message: e instanceof Error ? e.message : "Couldn't load." }));
+      .catch((e) => setStatus(isMistakesOffline(e) ? { kind: "offline" } : { kind: "error", message: userMessage(e, "Couldn't load.") }));
   }, [jobId]);
   useEffect(reload, [reload]);
 
@@ -100,7 +101,7 @@ export function JobMistakesTab({ jobId }: { jobId: string }) {
       setOpen(false);
       Alert.alert("Mistake logged", failed ? `${failed} photo${failed === 1 ? "" : "s"} didn't upload — the mistake is saved.` : "Thanks — the office will cost it.");
     } catch (e) {
-      setFormError(isMistakesOffline(e) ? MISTAKES_OFFLINE : e instanceof Error ? e.message : "Couldn't log the mistake. Try again.");
+      setFormError(isMistakesOffline(e) ? MISTAKES_OFFLINE : userMessage(e, "Couldn't log the mistake. Try again."));
     } finally {
       setSaving(false);
     }

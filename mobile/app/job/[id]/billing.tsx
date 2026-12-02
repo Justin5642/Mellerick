@@ -15,6 +15,8 @@ import { useAuth } from "../../../lib/auth-context";
 import { useIsAdmin } from "../../../design/guards/useRole";
 import type { ExpenseCategory } from "../../../lib/data/repositories/jobBilling";
 import { parseUsageAmounts } from "../../../lib/officeActions";
+import { userMessage } from "../../../lib/userMessage";
+import { toast } from "../../../components/Toast";
 
 interface Draft { name: string; quantity: string; unit_price: string; description: string }
 interface EquipDraft { equipmentId: string; usage_date: string; hours: string; loads: string; notes: string }
@@ -110,7 +112,7 @@ export default function JobBillingScreen() {
       setEquipDraft(null);
       await load();
     } catch (e) {
-      Alert.alert("Couldn't log usage", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't log usage: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSavingEquip(false);
     }
@@ -134,7 +136,7 @@ export default function JobBillingScreen() {
       setDraft(null);
       await load();
     } catch (e) {
-      Alert.alert("Couldn't add line item", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't add line item: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSaving(false);
     }
@@ -181,7 +183,7 @@ export default function JobBillingScreen() {
       setExpense(null);
       await load();
     } catch (e) {
-      Alert.alert("Couldn't save expense", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't save expense: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSavingExpense(false);
     }
@@ -206,7 +208,7 @@ export default function JobBillingScreen() {
     try {
       const url = await getReceiptSignedUrl(e.receipt_storage_path);
       if (url) void openExternalUrl(url, "the receipt");
-      else Alert.alert("Receipt unavailable", "The receipt can't be opened right now (it may still be uploading, or you're offline).");
+      else toast.error("The receipt can't be opened right now — it may still be uploading, or you're offline.");
     } catch (err) {
       Alert.alert("Receipt unavailable", err instanceof Error && err.message ? err.message : "Please try again.");
     }

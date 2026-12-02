@@ -5,6 +5,7 @@ import { colors } from "../../lib/theme";
 import { useVoiceReport } from "../../lib/data/hooks/useVoiceReport";
 import { useDictation, type DictationResult } from "../../lib/dictation";
 import { netInfoConnectivity } from "../../lib/data/net/connectivity";
+import { userMessage } from "../../lib/userMessage";
 
 // CRM spec item "Job Completion and Voice Report": a tech speaks a short
 // summary of the job so the office gets a readable record. The words are
@@ -56,7 +57,7 @@ export function VoiceReportRecorder({
       setSaved({ transcript: draft.text.trim(), synced });
       setDraft(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to save the voice report.");
+      setError(userMessage(e, "Failed to save the voice report."));
     } finally {
       setSaving(false);
     }

@@ -20,6 +20,8 @@ import {
 import { pickPhoto } from "../../lib/pickPhoto";
 import { documentPickerAvailable, isPickedImage, isPickedPdf, pickedBaseName } from "../../lib/documentPicker";
 import { loadSitePlans, pickJobDocument, prepareDocument, uploadJobDocumentFile, type SitePlan } from "../../lib/jobDocumentUpload";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 interface Document {
   id: string;
@@ -138,7 +140,7 @@ export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; c
       }
       void openExternalUrl(data.signedUrl, "this document");
     } catch (e) {
-      Alert.alert("Couldn't open document", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't open document: ${userMessage(e, "Please try again.")}`);
     } finally {
       setOpeningId(null);
     }
@@ -189,10 +191,10 @@ export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; c
       setUpload(null);
       await loadDocuments();
       if (folder && res.folder === null) {
-        Alert.alert("Uploaded", `Saved under Other — the ${documentFolderLabel(upload.folder)} folder isn't switched on yet.`);
+        toast.info(`Uploaded under Other — the ${documentFolderLabel(upload.folder)} folder isn't switched on yet.`);
       }
     } catch (e) {
-      Alert.alert("Not uploaded", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Not uploaded: ${userMessage(e, "Try again.")}`);
     } finally {
       setUploading(false);
       setProgress(null);
@@ -205,7 +207,7 @@ export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; c
       const { officeOnly } = await setJobDocumentOfficeOnly(jobId, doc.id, !doc.office_only);
       setDocuments((prev) => prev.map((d) => (d.id === doc.id ? { ...d, office_only: officeOnly } : d)));
     } catch (e) {
-      Alert.alert("Not changed", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Not changed: ${userMessage(e, "Try again.")}`);
     } finally {
       setBusyId(null);
     }
@@ -219,7 +221,7 @@ export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; c
       const { folder } = await setJobDocumentFolder(jobId, doc.id, group === "other" ? null : group);
       setDocuments((prev) => prev.map((d) => (d.id === doc.id ? { ...d, folder } : d)));
     } catch (e) {
-      Alert.alert("Not moved", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Not moved: ${userMessage(e, "Try again.")}`);
     } finally {
       setBusyId(null);
     }
@@ -245,9 +247,9 @@ export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; c
           try {
             const res = await deleteJobDocument(jobId, doc.id);
             setDocuments((prev) => prev.filter((d) => d.id !== doc.id));
-            if (res.warning) Alert.alert("Deleted", res.warning);
+            if (res.warning) toast.info(`Deleted. ${res.warning}`);
           } catch (e) {
-            Alert.alert("Not deleted", e instanceof Error ? e.message : "Try again.");
+            toast.error(`Not deleted: ${userMessage(e, "Try again.")}`);
           } finally {
             setBusyId(null);
           }

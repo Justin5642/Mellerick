@@ -36,6 +36,8 @@ import {
   type PoFormInput,
   type PoSupplierOrder,
 } from "../../lib/jobPurchaseOrders";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // The job's Purchase Orders tab on the phone — office/admin only (Nov 2026),
 // the web PO tab (components/job/job-po.tsx) brought across: the builder's
@@ -112,7 +114,7 @@ function PurchaseOrders({ jobId }: { jobId: string }) {
       setStatus({ kind: "ok", view: await loadJobPurchaseOrders(jobId) });
     } catch (e) {
       if (isOfflineError(e)) setStatus({ kind: "offline" });
-      else setStatus({ kind: "error", message: e instanceof Error ? e.message : "Couldn't load the purchase orders." });
+      else setStatus({ kind: "error", message: userMessage(e, "Couldn't load the purchase orders.") });
     }
   }, [jobId]);
 
@@ -130,7 +132,7 @@ function PurchaseOrders({ jobId }: { jobId: string }) {
     try {
       show(await action(), done);
     } catch (e) {
-      Alert.alert(failTitle, e instanceof Error ? e.message : "Try again.");
+      toast.error(`${failTitle}: ${userMessage(e, "Try again.")}`);
     } finally {
       setBusyId(null);
     }
@@ -208,7 +210,7 @@ function PurchaseOrders({ jobId }: { jobId: string }) {
       setDraft(null);
       show(res, draft.poId ? "PO updated" : "Purchase order saved");
     } catch (e) {
-      Alert.alert("Not saved", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Not saved: ${userMessage(e, "Try again.")}`);
     } finally {
       setSaving(false);
     }
@@ -307,7 +309,7 @@ function PurchaseOrders({ jobId }: { jobId: string }) {
       setInvoice(null);
       show(res, `Invoice saved on ${invoice.order.po_number}`);
     } catch (e) {
-      Alert.alert("Not saved", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Not saved: ${userMessage(e, "Try again.")}`);
     } finally {
       setSaving(false);
     }
@@ -323,9 +325,9 @@ function PurchaseOrders({ jobId }: { jobId: string }) {
           try {
             await sendSupplierInvoiceToXero(o.id);
             show(await loadJobPurchaseOrders(jobId));
-            Alert.alert("Sent", `${o.po_number} is now a bill in Xero.`);
+            toast.success(`${o.po_number} is now a bill in Xero.`);
           } catch (e) {
-            Alert.alert("Not sent", e instanceof Error ? e.message : "Try again.");
+            toast.error(`Not sent: ${userMessage(e, "Try again.")}`);
           } finally {
             setBusyId(null);
           }
@@ -339,7 +341,7 @@ function PurchaseOrders({ jobId }: { jobId: string }) {
     try {
       void openExternalUrl(await supplierInvoiceUrl(o.invoice_storage_path), "the invoice");
     } catch (e) {
-      Alert.alert("Couldn't open it", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Couldn't open it: ${userMessage(e, "Try again.")}`);
     }
   }
 

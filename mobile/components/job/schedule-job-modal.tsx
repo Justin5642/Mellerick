@@ -31,6 +31,8 @@ import { bookingLeaveConflicts, describeLeaveConflicts, type ScheduleLeave } fro
 import { bookingCostCentreProblem, defaultBookingCostCentre, type BookingLineOption, type CompanyCostCentreOption } from "../../lib/bookingCostCentre";
 import { loadCompanyCostCentres } from "../../lib/bookingCostCentreOptions";
 import { CostCentrePicker } from "../schedule/CostCentrePicker";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 interface Props {
   visible: boolean;
@@ -427,7 +429,7 @@ export function ScheduleJobModal({
       }
     } catch (e) {
       setSaving(false);
-      Alert.alert("Couldn't save the booking", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't save the booking: ${userMessage(e, "Please try again.")}`);
       return;
     }
     // The note also goes to the job's Notes & Activity as history (job_notes,
@@ -462,7 +464,7 @@ export function ScheduleJobModal({
               await deleteBooking(jobId, b.id);
               onBookingsChanged?.(bookings.filter((x) => x.id !== b.id));
             } catch (e) {
-              Alert.alert("Couldn't delete the booking", e instanceof Error ? e.message : "Please try again.");
+              toast.error(`Couldn't delete the booking: ${userMessage(e, "Please try again.")}`);
             }
           },
         },
@@ -478,7 +480,7 @@ export function ScheduleJobModal({
       await schedule(jobId, technicianIds, columns, costCenterId);
     } catch (e) {
       setSaving(false);
-      Alert.alert("Couldn't schedule", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't schedule: ${userMessage(e, "Please try again.")}`);
       return;
     }
 

@@ -12,6 +12,8 @@ import {
   type RateMode,
   type RateSource,
 } from "../../lib/invoiceOffice";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // "Hours from the job" and "Apply hourly rate" on the phone's invoice screen —
 // the web card (components/invoice/invoice-hours.tsx) over the same route
@@ -62,7 +64,7 @@ export function InvoiceHours({
         setByCostCentre(Object.fromEntries(Object.entries(v.defaults.byCostCentre).map(([k, d]) => [k, String(d.rate)])));
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load the job's hours");
+      setError(userMessage(e, "Could not load the job's hours"));
     }
   }, [invoiceId, onUnpricedChange]);
 
@@ -87,7 +89,7 @@ export function InvoiceHours({
           { text: "Add anyway", onPress: () => void apply(true) },
         ]);
       } else {
-        Alert.alert("Not applied", e instanceof Error ? e.message : "The hours could not be applied");
+        toast.error(`Not applied: ${userMessage(e, "The hours could not be applied")}`);
       }
     } finally {
       setApplying(false);

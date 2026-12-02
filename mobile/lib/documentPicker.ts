@@ -1,5 +1,6 @@
 import * as FileSystem from "expo-file-system/legacy";
 import { prepareImage } from "./imageUpload";
+import { userMessage } from "./userMessage";
 
 // Files from the phone (Files / iCloud Drive / Downloads / Google Drive) for
 // the office's uploads: job documents, a supplier invoice on the PO tab, a
@@ -243,7 +244,7 @@ export async function pickUploadFile(max = MAX_PICKED_UPLOAD_BYTES): Promise<{ o
   try {
     files = await pickDocuments({ types: UPLOAD_PICKER_TYPES });
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Couldn't open your files." };
+    return { ok: false, error: userMessage(e, "Couldn't open your files.") };
   }
   if (!files) return null;
   return readPickedForUpload(files[0], max);

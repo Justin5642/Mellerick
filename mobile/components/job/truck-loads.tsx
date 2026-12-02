@@ -26,6 +26,8 @@ import {
 } from "../../lib/truckLoads";
 import { SignLoadsScreen, TruckLoadSheet, takePhoto, truckLoadStyles as styles, uploadDocketPhoto } from "./truck-load-forms";
 import { LoadOfficePanel, QuarryDefaultPicker, VoidReasonSheet } from "./day-works-office";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // Truck loads on the phone (migration 0111, drafted — not applied yet), in the
 // job's Day Works tab. The driver logs each trip as it happens: "+ Material in"
@@ -88,7 +90,7 @@ export function TruckLoadsSection({ jobId, onLoaded, reloadKey = 0 }: {
       show(await loadTruckLoads(jobId));
     } catch (e) {
       if (isTruckLoadsOffline(e)) setStatus({ kind: "offline" });
-      else setStatus({ kind: "error", message: e instanceof Error ? e.message : "Couldn't load the truck loads." });
+      else setStatus({ kind: "error", message: userMessage(e, "Couldn't load the truck loads.") });
     }
   }, [jobId, show]);
 
@@ -100,7 +102,7 @@ export function TruckLoadsSection({ jobId, onLoaded, reloadKey = 0 }: {
     try {
       show(await setQuarryDefault(jobId, next));
     } catch (e) {
-      Alert.alert("Not changed", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Not changed: ${userMessage(e, "Try again.")}`);
     }
   }
 
@@ -111,7 +113,7 @@ export function TruckLoadsSection({ jobId, onLoaded, reloadKey = 0 }: {
     try {
       show(await uploadDocketPhoto(jobId, l.id, uri));
     } catch (e) {
-      Alert.alert("Docket photo not saved", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Docket photo not saved: ${userMessage(e, "Try again.")}`);
     } finally {
       setBusyId(null);
     }
@@ -128,7 +130,7 @@ export function TruckLoadsSection({ jobId, onLoaded, reloadKey = 0 }: {
           try {
             show(await deleteTruckLoad(jobId, l.id));
           } catch (err) {
-            Alert.alert("Not deleted", err instanceof Error ? err.message : "Try again.");
+            toast.error(`Not deleted: ${userMessage(err, "Try again.")}`);
           } finally {
             setBusyId(null);
           }
@@ -303,7 +305,7 @@ export function TruckLoadsSection({ jobId, onLoaded, reloadKey = 0 }: {
           onSigned={(res) => {
             setSigning(null);
             show(res);
-            Alert.alert("Signed off", "These loads are now locked.");
+            toast.success("Signed off. These loads are now locked.");
           }}
         />
       )}

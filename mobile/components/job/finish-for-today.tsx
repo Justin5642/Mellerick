@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert } from "react-native";
+import { View, Text, StyleSheet, TextInput, TouchableOpacity } from "react-native";
 import { colors } from "../../lib/theme";
 import { useSignoff } from "../../lib/data/hooks/useSignoff";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // End of a day on a multi-day job (Justin, 4 Nov 2026: "how do we have a sign
 // off for multi day jobs rather than signing the job as complete"). A short
@@ -32,7 +34,7 @@ export function FinishForToday({
       setDone({ clockedOut: result.clockedOut });
       onFinished?.();
     } catch (e) {
-      Alert.alert("Not saved", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Not saved: ${userMessage(e, "Try again.")}`);
     } finally {
       setSaving(false);
     }

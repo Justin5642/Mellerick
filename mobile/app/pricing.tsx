@@ -8,6 +8,8 @@ import { ScreenError } from "../design/components/ScreenError";
 import { listPricing, listInactivePricing, type PricingItem } from "../lib/data/reads/finance";
 import { useFinance } from "../lib/data/hooks/useFinance";
 import { useWriteOutcome } from "../lib/data/hooks/useWriteOutcome";
+import { userMessage } from "../lib/userMessage";
+import { toast } from "../components/Toast";
 
 const PRICING_TYPES = ["flat_rate", "hourly", "material"] as const;
 // Fixed category taxonomy, matching the web pricing form.
@@ -127,7 +129,7 @@ export default function PricingScreen() {
         }
       }
     } catch (e) {
-      Alert.alert("Couldn't save the item", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't save the item: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSaving(false);
     }

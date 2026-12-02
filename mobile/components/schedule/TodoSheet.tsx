@@ -21,6 +21,7 @@ import { KeyboardSheet, KEYBOARD_SHEET_INPUT_FONT_SIZE } from "../KeyboardSheet"
 import { colors } from "../../lib/theme";
 import { daysOnList, fitsGap, formatHours, MAX_ESTIMATED_HOURS, parseEstimatedHours, parseGapHours, sortTodoJobs, todoHours } from "../../lib/todoList";
 import { isSearchable, searchTodoCandidates, type TodoCandidate, type TodoJob } from "../../lib/data/reads/todo";
+import { userMessage } from "../../lib/userMessage";
 
 const PRIORITY: Record<string, { bg: string; text: string }> = {
   urgent: { bg: colors.red100, text: colors.red600 },
@@ -121,7 +122,7 @@ export function TodoSheet({ visible, onClose, jobs, loadError, onRetry, gapInput
       setAdding(null);
       setQuery("");
     } catch (e) {
-      setHoursError(e instanceof Error ? e.message : "Couldn't add the job. Please try again.");
+      setHoursError(userMessage(e, "Couldn't add the job. Please try again."));
     } finally {
       setSaving(false);
     }

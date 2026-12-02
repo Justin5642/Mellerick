@@ -31,6 +31,8 @@ import {
   type JobReportRequest,
   type PhoneAttachment,
 } from "../../../lib/invoiceSend";
+import { userMessage } from "../../../lib/userMessage";
+import { toast } from "../../../components/Toast";
 
 // Send Invoice on the phone — the web dialog's options (send to, a personal
 // note, attached files, "Include job report and photos") over the same
@@ -124,7 +126,7 @@ function SendInvoice() {
           { text: "Send anyway", onPress: () => void send(true) },
         ]);
       } else {
-        Alert.alert("Not sent", e instanceof Error ? e.message : "Failed to send invoice");
+        toast.error(`Not sent: ${userMessage(e, "Failed to send invoice")}`);
       }
     } finally {
       setSending(false);

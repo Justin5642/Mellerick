@@ -12,6 +12,8 @@ import type { JobBooking } from "../../lib/data/reads/bookings";
 import { dateRangeLabel } from "../../lib/scheduleDisplay";
 import { scheduleDays } from "../../lib/scheduling";
 import { SheetCancelButton } from "../ModalClose";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 
@@ -178,7 +180,7 @@ export function JobOverviewTab({
       await jobEdit.updateFields(job.id, { status, priority, description, notes });
     } catch (e) {
       setSaving(false);
-      Alert.alert("Error", e instanceof Error ? e.message : String(e));
+      toast.error(userMessage(e));
       return;
     }
     setSaving(false);
@@ -204,7 +206,7 @@ export function JobOverviewTab({
         })
         .catch(() => {});
     }
-    Alert.alert("Saved", "Job updated");
+    toast.success("Job updated.");
   }
 
   function openWaze() {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, Modal, Platform, Alert, ScrollView } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, Modal, Platform, ScrollView } from "react-native";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../../lib/supabase";
@@ -24,6 +24,8 @@ import { useRole } from "../../design/guards/useRole";
 import { clockPlace } from "../../lib/clockLocation";
 import { RATE_CHOICES, canEditEntry, rateOverrideFor, type RateChoice } from "../../lib/timeEntryOffice";
 import { SheetCancelButton } from "../ModalClose";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 interface TimeEntry {
   id: string;
@@ -679,7 +681,7 @@ export function JobTimeTab({
       await timeClock.clockOut({ entryId: open.id, clockInIso: open.clock_in, fix: await currentFix(3000) });
     } catch (e) {
       setLoading(false);
-      Alert.alert("Can't clock off like this", e instanceof Error ? e.message : "The clock-off couldn't be saved.");
+      toast.error(`Can't clock off like this: ${userMessage(e, "The clock-off couldn't be saved.")}`);
       return;
     }
     const clockOutIso = new Date().toISOString();
@@ -715,7 +717,7 @@ export function JobTimeTab({
         ...prev.map((e) => (e.id === open.id ? { ...e, clock_out: plan.clockOutIso, hours } : e)),
       ]);
     } catch (e) {
-      Alert.alert("Can't switch like this", e instanceof Error ? e.message : "The switch couldn't be saved.");
+      toast.error(`Can't switch like this: ${userMessage(e, "The switch couldn't be saved.")}`);
     } finally {
       setLoading(false);
     }

@@ -16,6 +16,8 @@ import { reconcileRows } from "../../lib/data/reconcile";
 import { joinSegments, useDictation } from "../../lib/dictation";
 import { canChangeStageNote, mergeStageNotes, validateStageNoteEdit } from "../../lib/stageNoteEdits";
 import { KeyboardSheet, KEYBOARD_SHEET_INPUT_FONT_SIZE } from "../KeyboardSheet";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // The "office server": /api/ai/polish-note on the web app cleans up grammar
 // and voice-to-text artifacts with Claude.
@@ -209,7 +211,7 @@ export function JobNotesTab({
       if (outcome === "failed") Alert.alert("Note not updated", REFUSED_STAGE_NOTE);
     } catch (e) {
       setStageNotes((prev) => prev.map((n) => (n.id === note.id ? { ...n, content: previous } : n)));
-      Alert.alert("Note not updated", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Note not updated: ${userMessage(e, "Try again.")}`);
     } finally {
       setStageBusy(false);
     }
@@ -236,7 +238,7 @@ export function JobNotesTab({
     } catch (e) {
       removedStageIds.current.delete(note.id);
       setStageNotes((prev) => (prev.some((n) => n.id === note.id) ? prev : [note, ...prev]));
-      Alert.alert("Note not deleted", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Note not deleted: ${userMessage(e, "Try again.")}`);
     } finally {
       setStageBusy(false);
     }
@@ -359,7 +361,7 @@ export function JobNotesTab({
     try {
       setContent(await polishOnServer(content));
     } catch (e) {
-      Alert.alert("Polish failed", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Polish failed: ${userMessage(e, "Try again.")}`);
     } finally {
       setPolishing(false);
     }
