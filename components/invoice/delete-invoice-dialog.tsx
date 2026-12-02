@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Trash2 } from "lucide-react";
+import { AlertTriangle, Trash2 } from "lucide-react";
 import { formatInvoiceNumber } from "@/lib/utils";
 import { DELETE_IN_XERO_WARNING, deleteInvoiceMessage } from "@/lib/invoice-actions";
 
@@ -20,7 +20,7 @@ interface Props {
   onOpenChange: (open: boolean) => void;
 }
 
-// Admin only: DELETE /api/invoices/[id] (requireAdmin; the phone uses it too).
+// Office/admin: DELETE /api/invoices/[id] (requireOfficeOrAdmin; the phone uses it too).
 // Deleting an invoice cascades (at the database level) to its invoice_items
 // (invoice_items.invoice_id is "on delete cascade"). Any job variation linked
 // to this invoice has its invoice_id set back to null (migration 0011 uses
@@ -49,16 +49,18 @@ export function DeleteInvoiceDialog({ invoiceId, invoiceNumber, invoiceTitle, in
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Delete invoice {formatInvoiceNumber(invoiceNumber)}?</DialogTitle>
-          <DialogDescription>
-            {deleteInvoiceMessage(invoiceTitle, false)}
-            {inXero && (
-              <>
-                {" "}
-                <span className="text-amber-700 font-medium">{DELETE_IN_XERO_WARNING}</span>
-              </>
-            )}
-          </DialogDescription>
+          <DialogDescription>{deleteInvoiceMessage(invoiceTitle, false)}</DialogDescription>
         </DialogHeader>
+        {/* Said in its own box, not tucked into the sentence (UX audit, Dec 2026):
+            deleting here never touches Xero. */}
+        {inXero ? (
+          <p role="alert" className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">
+            <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+            <span>{DELETE_IN_XERO_WARNING}</span>
+          </p>
+        ) : (
+          <p className="text-sm text-slate-500">This invoice isn&apos;t in Xero, so nothing changes there.</p>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={deleting}>Cancel</Button>
           <Button variant="destructive" className="gap-2" onClick={handleDelete} disabled={deleting}>
