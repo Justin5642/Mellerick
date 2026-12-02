@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { createClient } from "@/lib/supabase/server";
+import { lastSyncedLabel, loadXeroPaymentsLastSynced } from "@/lib/last-synced";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Plus, AlertCircle } from "lucide-react";
@@ -23,7 +24,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const search = await resolveInvoiceSearch(supabase, q, status);
   if (search.error) console.error("invoices page: search lookup failed");
   const filtered = isFiltered(search.filter);
-  const [{ data: invoices, count: invoiceCount, error: listError }, allCount, { data: readyJobs }, { data: unbilledVariations }, owedRes] = await Promise.all([
+  const [{ data: invoices, count: invoiceCount, error: listError }, allCount, { data: readyJobs }, { data: unbilledVariations }, owedRes, xeroSyncedAt] = await Promise.all([
     // First page only, with the total for the header. Every invoice with every
     // column used to load here; the rest now come 50 at a time via Load more
     // (components/invoice/invoice-list.tsx, same columns and order).
@@ -49,7 +50,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       .from("invoices")
       .select("id, invoice_number, title, total, amount_paid, due_date, status, customers(name)")
       .in("status", OWED_STATUSES),
+    loadXeroPaymentsLastSynced(supabase),
   ]);
+  const xeroSynced = lastSyncedLabel(xeroSyncedAt);
+
   if (listError) console.error("invoices page: list unavailable", listError);
   if (owedRes.error) console.error("invoices page: owed summary unavailable", owedRes.error);
   const owed = owedRes.error ? null : summarizeOwed((owedRes.data ?? []) as unknown as OwedInvoice[], dateKeyInBusinessTZ(new Date()));
@@ -81,6 +85,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           <p className="text-slate-500 text-sm mt-1">
             {filtered ? `${matchCount} of ${totalInvoices} invoices` : `${totalInvoices} total invoices`}
           </p>
+          {xeroSynced && <p className="text-xs text-slate-400 mt-0.5">Xero payments · {xeroSynced}</p>}
         </div>
         <Link href="/dashboard/invoices/new">
           <Button className="gap-2"><Plus className="w-4 h-4" />New Invoice</Button>
