@@ -28,6 +28,10 @@ import { SignLoadsScreen, TruckLoadSheet, takePhoto, truckLoadStyles as styles, 
 import { LoadOfficePanel, QuarryDefaultPicker, VoidReasonSheet } from "./day-works-office";
 import { userMessage } from "../../lib/userMessage";
 import { toast } from "../Toast";
+import { useAuth } from "../../lib/auth-context";
+import { useQueuedTruckLoads } from "../../lib/data/hooks/useQueuedTruckLoads";
+import { isQueuedLoad, withQueuedLoads } from "../../lib/truckLoadQueue";
+import { loadLoadsOffline, offlineNote, saveLoadsOffline } from "../../lib/truckLoadsCache";
 
 // Truck loads on the phone (migration 0111, drafted — not applied yet), in the
 // job's Day Works tab. The driver logs each trip as it happens: "+ Material in"
@@ -50,14 +54,23 @@ import { toast } from "../Toast";
 
 export type TruckLoadsLoaded = Extract<TruckLoadsState, { ready: true }>;
 type Loaded = TruckLoadsLoaded;
-type Status = { kind: "loading" } | { kind: "offline" } | { kind: "error"; message: string } | { kind: "not-ready" } | { kind: "ok"; view: Loaded };
+// `offlineAt`: shown from the phone's last copy (lib/truckLoadsCache.ts), no signal now.
+type Status = { kind: "loading" } | { kind: "offline" } | { kind: "error"; message: string } | { kind: "not-ready" } | { kind: "ok"; view: Loaded; offlineAt?: number };
 
 export const LOAD_STATUS_STYLE: Record<string, { bg: string; text: string; label: string }> = {
   draft: { bg: colors.slate100, text: colors.slate700, label: "Draft" },
   signed: { bg: colors.green100, text: colors.green600, label: "Signed" },
   invoiced: { bg: colors.blue100, text: colors.blue600, label: "Invoiced" },
   void: { bg: colors.red100, text: colors.red600, label: "Void" },
+  /** Still in this phone's outbox (UX audit, Dec 2026). */
+  queued: { bg: colors.yellow100, text: colors.yellow700, label: "Waiting to send" },
 };
+
+/** The status pill for a load, a queued one first. */
+export function loadStatusStyle(l: TruckLoad): { bg: string; text: string; label: string } {
+  if (isQueuedLoad(l as TruckLoad & { queued?: unknown })) return LOAD_STATUS_STYLE.queued;
+  return LOAD_STATUS_STYLE[l.status] ?? LOAD_STATUS_STYLE.draft;
+}
 
 export function TruckLoadsSection({ jobId, onLoaded, reloadKey = 0 }: {
   jobId: string;
@@ -71,28 +84,38 @@ export function TruckLoadsSection({ jobId, onLoaded, reloadKey = 0 }: {
   const [draft, setDraft] = useState<TruckLoadDraft | null>(null);
   const [signing, setSigning] = useState<{ date: string; loads: TruckLoad[] } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const { profile } = useAuth();
+  const userId = profile?.id ?? null;
+  // New loads still waiting in this phone's outbox (UX audit, Dec 2026).
+  const { queued } = useQueuedTruckLoads();
 
   const show = useCallback(
     (res: TruckLoadsState) => {
       setStatus(res.ready ? { kind: "ok", view: res } : { kind: "not-ready" });
       onLoaded?.(res.ready ? res : null);
+      if (res.ready && userId) void saveLoadsOffline(userId, jobId, res);
     },
-    [onLoaded]
+    [onLoaded, userId, jobId]
   );
 
   const load = useCallback(async () => {
     setStatus((s) => (s.kind === "ok" ? s : { kind: "loading" }));
+    // No signal: the last copy on this phone, so loads can still be logged.
+    const offline = async () => {
+      const cached = userId ? await loadLoadsOffline(userId, jobId) : null;
+      setStatus(cached ? { kind: "ok", view: cached.value, offlineAt: cached.savedAt } : { kind: "offline" });
+    };
     if (!(await netInfoConnectivity.isOnline().catch(() => true))) {
-      setStatus({ kind: "offline" });
+      await offline();
       return;
     }
     try {
       show(await loadTruckLoads(jobId));
     } catch (e) {
-      if (isTruckLoadsOffline(e)) setStatus({ kind: "offline" });
+      if (isTruckLoadsOffline(e)) await offline();
       else setStatus({ kind: "error", message: userMessage(e, "Couldn't load the truck loads.") });
     }
-  }, [jobId, show]);
+  }, [jobId, show, userId]);
 
   useEffect(() => {
     void load();
@@ -170,7 +193,8 @@ export function TruckLoadsSection({ jobId, onLoaded, reloadKey = 0 }: {
   }
 
   const view = status.view;
-  const groups = groupLoadsByDate(view.loads);
+  // The server's loads plus any still waiting to send from this phone.
+  const groups = groupLoadsByDate(withQueuedLoads(view.loads, queued.get(jobId)) as TruckLoad[]);
   const today = localDateKey(new Date());
   const start = (direction: LoadDirection) => setDraft(newDraft(direction, today, view.defaults, view.trucks));
 
@@ -179,6 +203,7 @@ export function TruckLoadsSection({ jobId, onLoaded, reloadKey = 0 }: {
       <View style={styles.card}>
         <Text style={styles.heading}>Truck loads</Text>
         <Text style={styles.meta}>{"Log each trip as it happens, with the docket. Extras are signed by the builder's rep."}</Text>
+        {status.offlineAt != null && <Text style={styles.warn} maxFontSizeMultiplier={1.4}>{offlineNote(status.offlineAt)}</Text>}
         {view.isOffice && <QuarryDefaultPicker value={view.quarryIncluded} onChange={(next) => void changeQuarry(next)} />}
         {view.trucks.length === 0 ? (
           <Text style={styles.warn}>There are no trucks in the fleet register yet. Ask the office to add them.</Text>
@@ -207,12 +232,14 @@ export function TruckLoadsSection({ jobId, onLoaded, reloadKey = 0 }: {
         <Text style={[styles.meta, { textAlign: "center", marginTop: 8 }]}>No truck loads on this job yet.</Text>
       ) : (
         groups.map((g) => {
-          const toSign = extrasToSign(g.loads, g.date);
+          // A load still waiting to send isn't on the server yet, so it can't be signed.
+          const toSign = extrasToSign(g.loads.filter((l) => !isQueuedLoad(l as TruckLoad & { queued?: unknown })), g.date);
           return (
             <View key={g.date}>
               <Text style={styles.dateHeading}>{formatWorkDate(g.date)} · loads</Text>
               {g.loads.map((l) => {
-                const st = LOAD_STATUS_STYLE[l.status] ?? LOAD_STATUS_STYLE.draft;
+                const st = loadStatusStyle(l);
+                const waiting = isQueuedLoad(l as TruckLoad & { queued?: unknown });
                 const price = view.pricing?.loads[l.id];
                 return (
                   <View key={l.id} style={[styles.card, l.status === "void" && { opacity: 0.6 }]}>
@@ -256,7 +283,8 @@ export function TruckLoadsSection({ jobId, onLoaded, reloadKey = 0 }: {
                         </TouchableOpacity>
                       </RoleGate>
                     )}
-                    {l.status === "draft" && (
+                    {waiting && <Text style={styles.meta} maxFontSizeMultiplier={1.4}>Saved on your phone. Edit, docket photo and signing once it has sent.</Text>}
+                    {l.status === "draft" && !waiting && status.offlineAt == null && (
                       <View style={styles.actions}>
                         {!l.has_docket_photo && (
                           <TouchableOpacity style={styles.secondary} onPress={() => void addPhotoTo(l)} disabled={busyId === l.id} accessibilityRole="button">

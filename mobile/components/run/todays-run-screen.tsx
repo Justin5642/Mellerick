@@ -20,9 +20,14 @@ import {
   type TodaysRunState,
 } from "../../lib/todaysRun";
 import { SignLoadsScreen, TruckLoadSheet, truckLoadStyles as styles } from "../job/truck-load-forms";
-import { LOAD_STATUS_STYLE } from "../job/truck-loads";
+import { loadStatusStyle } from "../job/truck-loads";
 import { userMessage } from "../../lib/userMessage";
 import { toast } from "../Toast";
+import { useAuth } from "../../lib/auth-context";
+import { localDateKey } from "../../lib/date";
+import { useQueuedTruckLoads } from "../../lib/data/hooks/useQueuedTruckLoads";
+import { withQueuedLoads } from "../../lib/truckLoadQueue";
+import { loadRunOffline, offlineNote, saveRunOffline } from "../../lib/truckLoadsCache";
 
 // "Today's run" — the truck driver's run sheet (19 Nov 2026). Every job the
 // signed-in user is carting for today (their own cartage bookings, decided by
@@ -33,7 +38,8 @@ import { toast } from "../Toast";
 // Quantities only — no money on this screen for anyone.
 
 type Run = Extract<TodaysRunState, { ready: true }>;
-type Status = { kind: "loading" } | { kind: "offline" } | { kind: "error"; message: string } | { kind: "not-ready" } | { kind: "ok"; run: Run };
+// `offlineAt`: shown from the phone's last copy of today's run (lib/truckLoadsCache.ts).
+type Status = { kind: "loading" } | { kind: "offline" } | { kind: "error"; message: string } | { kind: "not-ready" } | { kind: "ok"; run: Run; offlineAt?: number };
 
 /** The job the form is open for (a run job, or one picked with "+ Add a job"). */
 type FormJob = { id: string; quarryIncluded: boolean | null; siteLabel: string | null };
@@ -45,21 +51,31 @@ export function TodaysRunScreen() {
   const [form, setForm] = useState<{ job: FormJob; draft: TruckLoadDraft } | null>(null);
   const [signing, setSigning] = useState<{ job: RunJob; loads: TruckLoad[] } | null>(null);
   const [picking, setPicking] = useState(false);
+  const { profile } = useAuth();
+  const userId = profile?.id ?? null;
+  // Loads logged on this phone and still waiting to send (UX audit, Dec 2026).
+  const { queued } = useQueuedTruckLoads();
 
   const load = useCallback(async () => {
     setStatus((s) => (s.kind === "ok" ? s : { kind: "loading" }));
+    // No signal: today's run as last read on this phone, so loads can still be logged.
+    const offline = async () => {
+      const cached = userId ? await loadRunOffline(userId, localDateKey(new Date())) : null;
+      setStatus(cached ? { kind: "ok", run: cached.value, offlineAt: cached.savedAt } : { kind: "offline" });
+    };
     if (!(await netInfoConnectivity.isOnline().catch(() => true))) {
-      setStatus({ kind: "offline" });
+      await offline();
       return;
     }
     try {
       const res = await loadTodaysRun();
       setStatus(res.ready ? { kind: "ok", run: res } : { kind: "not-ready" });
+      if (res.ready && userId) void saveRunOffline(userId, res);
     } catch (e) {
-      if (isRunOffline(e)) setStatus({ kind: "offline" });
+      if (isRunOffline(e)) await offline();
       else setStatus({ kind: "error", message: userMessage(e, "Couldn't load today's run.") });
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     void load();
@@ -124,6 +140,11 @@ export function TodaysRunScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={["bottom"]}>
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />}>
         <Text style={styles.dateHeading}>{formatWorkDate(run.date)}</Text>
+        {status.offlineAt != null && (
+          <Text style={[styles.warn, { marginHorizontal: 16, marginTop: 8 }]} maxFontSizeMultiplier={1.4}>
+            {offlineNote(status.offlineAt)}
+          </Text>
+        )}
         {run.trucks.length === 0 && <Text style={[styles.warn, { marginHorizontal: 16, marginTop: 8 }]}>There are no trucks in the fleet register yet. Ask the office to add them.</Text>}
         {run.jobs.length === 0 && (
           <View style={styles.card}>
@@ -165,18 +186,18 @@ export function TodaysRunScreen() {
                 ) : (
                   <Text style={styles.meta}>No loads yet.</Text>
                 )}
-                {job.loads
+                {(withQueuedLoads(job.loads, queued.get(job.id)) as TruckLoad[])
                   .filter((l) => l.status !== "void")
                   .map((l) => {
-                    const st = LOAD_STATUS_STYLE[l.status] ?? LOAD_STATUS_STYLE.draft;
+                    const st = loadStatusStyle(l);
+                    const summary = `${l.direction === "material_in" ? "In" : "Out"} · ${loadSummary(l, job.siteLabel)}${l.billing === "extra" ? " · extra" : ""}`;
                     return (
-                      <View key={l.id} style={styles.row}>
-                        <Text style={styles.meta} numberOfLines={2}>
-                          {l.direction === "material_in" ? "In" : "Out"} · {loadSummary(l, job.siteLabel)}
-                          {l.billing === "extra" ? " · extra" : ""}
+                      <View key={l.id} style={styles.row} accessible accessibilityLabel={`${summary}. ${st.label}`}>
+                        <Text style={styles.body} numberOfLines={2} maxFontSizeMultiplier={1.3}>
+                          {summary}
                         </Text>
                         <View style={[styles.pill, { backgroundColor: st.bg }]}>
-                          <Text style={[styles.pillText, { color: st.text }]}>{st.label}</Text>
+                          <Text style={[styles.pillText, { color: st.text }]} maxFontSizeMultiplier={1.3}>{st.label}</Text>
                         </View>
                       </View>
                     );

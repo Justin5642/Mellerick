@@ -105,7 +105,11 @@ export type SideEffectKind =
   // their own booking. Server-side because job_bookings is office-written by
   // RLS; flag_booking_missed() is the narrow door. Coalesced per booking, so
   // a flag then an undo queued offline collapses to the undo.
-  | "booking-missed";
+  | "booking-missed"
+  // A truck load logged on the phone (0111; UX audit Dec 2026): POST to the
+  // job's cartage-loads route, idempotent on the phone's load id, so a driver
+  // in a dead zone can keep logging and it lands when there is signal.
+  | "cartage-load";
 
 export interface SideEffectOperation {
   kind: "side_effect";
