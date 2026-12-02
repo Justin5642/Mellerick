@@ -3540,6 +3540,10 @@ everyone's and are warned before anything expires.
   a limited account reads nothing) and fails naming 7 scenarios with the own-rows
   policy loosened to `using (true)`, 3 with the storage own-folder policy loosened
   to the whole bucket, and raises (a red error) with the guard trigger disabled.
+  Supabase refuses direct SQL DELETEs on `storage.objects` (`storage.protect_delete`),
+  so the test probes the photo policy with an UPDATE of the same rows (same USING
+  clause) — re-checked with that guard installed: passes, and fails naming 4
+  scenarios with the own-folder policy loosened.
   Money sweep intact. Tests: `tests/unit/staff-licences.test.ts` (rules, the type
   list pinned to 0129's check, reminders, summary, purge timing, reader clean /
   prefill), `tests/unit/staff-licences-routes.test.ts` (caller-only reads,

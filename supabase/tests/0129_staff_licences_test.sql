@@ -138,12 +138,16 @@ begin
     select count(*) into n from storage.objects where bucket_id = 'staff-licences' and name like adm::text || '/%';
     res := res || format('technician reads the admin''s licence photo|0|%s', n);
     begin
-      delete from storage.objects where bucket_id = 'staff-licences' and name like adm::text || '/%';
+      -- Supabase refuses every direct SQL DELETE on storage.objects
+      -- (storage.protect_delete), so the bucket's FOR ALL policy is probed with
+      -- an UPDATE of the same rows: the same USING clause decides both.
+      update storage.objects set metadata = '{"probe":true}'::jsonb
+        where bucket_id = 'staff-licences' and name like adm::text || '/%';
       get diagnostics n = row_count;
       outcome := case when n = 0 then 'BLOCKED' else 'ALLOWED' end;
     exception when others then outcome := 'BLOCKED';
     end;
-    res := res || format('technician deletes the admin''s licence photo|BLOCKED|%s', outcome);
+    res := res || format('technician changes the admin''s licence photo|BLOCKED|%s', outcome);
 
     update staff_licences set photo_path = tech::text || '/' || tech_lic::text || '/1.jpg' where id = tech_lic;
     select count(*) into n from staff_licences where id = tech_lic and photo_path is not null;
@@ -183,9 +187,10 @@ begin
     select count(*) into n from staff_licences where id = tech_lic and verified_at is null and reminder_days_sent is null;
     res := res || format('the technician''s new expiry clears the check and the reminder|1|%s', n);
 
-    delete from storage.objects where bucket_id = 'staff-licences' and name like tech::text || '/%';
+    update storage.objects set metadata = '{"probe":true}'::jsonb
+      where bucket_id = 'staff-licences' and name like tech::text || '/%';
     get diagnostics n = row_count;
-    res := res || format('technician deletes their own photo|1|%s', n);
+    res := res || format('technician changes their own photo|1|%s', n);
 
     -- ------------------------------------------------------------ office
     if office is not null then
