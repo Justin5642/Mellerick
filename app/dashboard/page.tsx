@@ -72,6 +72,7 @@ export default async function DashboardPage() {
     { data: unbilledVariations },
     { data: yesterdaysJobs },
     { data: runningClocks },
+    { data: onClockNow },
   ] = await Promise.all([
     supabase.from("jobs").select("*", { count: "exact", head: true }),
     supabase.from("jobs").select("*", { count: "exact", head: true }).in("status", ["pending", "scheduled", "in_progress"]),
@@ -121,6 +122,15 @@ export default async function DashboardPage() {
       .is("clock_out", null)
       .eq("entry_type", "work")
       .lt("clock_in", todayStart)
+      .order("clock_in"),
+    // Crew on the clock now (UX review, Dec 2026): open WORK entries clocked on
+    // today — who, which job, since when. Named columns only (never
+    // rate_override); no hours × rate. Older open clocks are in "Needs a look".
+    supabase.from("time_entries")
+      .select("id, clock_in, job_id, jobs!time_entries_job_id_fkey(job_number, title), profiles!time_entries_staff_id_fkey(full_name)")
+      .is("clock_out", null)
+      .eq("entry_type", "work")
+      .gte("clock_in", todayStart)
       .order("clock_in"),
   ]);
 
@@ -204,6 +214,30 @@ export default async function DashboardPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Crew on the clock now — office/admin (the dashboard is office/admin). */}
+      {(viewer?.profile?.role === "office" || viewer?.profile?.role === "admin") && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base font-semibold">Crew on the clock ({(onClockNow ?? []).length})</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0 divide-y">
+            {(onClockNow ?? []).length === 0 ? (
+              <p className="px-6 pb-4 text-sm text-slate-500">Nobody is clocked on right now.</p>
+            ) : (
+              (onClockNow ?? []).map((t: any) => (
+                <Link prefetch={false} key={t.id} href={`/dashboard/jobs/${t.job_id}?tab=time`} className="flex items-center justify-between gap-4 px-6 py-3 hover:bg-slate-50">
+                  <span className="text-sm">
+                    <span className="font-medium text-slate-800">{t.profiles?.full_name ?? "Someone"}</span>
+                    <span className="text-slate-500"> · #{t.jobs?.job_number} — {t.jobs?.title}</span>
+                  </span>
+                  <span className="text-xs text-green-700">On since {formatTime(t.clock_in)}</span>
+                </Link>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Morning list: yesterday's loose ends (Stage 5) */}
       {(unfinishedYesterday.length > 0 || (runningClocks ?? []).length > 0) && (
