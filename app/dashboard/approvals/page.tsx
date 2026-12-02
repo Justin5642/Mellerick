@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import type { UnbilledVariation } from "@/components/approvals/unbilled-variations";
 import { ApprovalsClient, type JobHoursSummary } from "@/components/approvals/approvals-client";
-import { approvalHoursByJob } from "@/lib/invoice-hours";
+import { approvalHoursByJob, pricedPosByJob } from "@/lib/invoice-hours";
 import Link from "next/link";
 
 export default async function ApprovalsPage() {
@@ -46,6 +46,15 @@ export default async function ApprovalsPage() {
   const jobIds = (jobs ?? []).map((j: any) => j.id as string);
   // Same read the phone uses (GET /api/approvals/hours).
   const hoursByJob: Record<string, JobHoursSummary> = await approvalHoursByJob(supabase as any, jobIds);
+  // Jobs with a builder PO already in the system: Approve allocates their work
+  // to it instead of queuing an invoice (2 Dec 2026). A failed read shows the
+  // plain button — the server decides either way.
+  const poByJob: Record<string, string[]> = {};
+  try {
+    for (const [id, pos] of await pricedPosByJob(supabase as any, jobIds)) poByJob[id] = pos;
+  } catch {
+    /* plain label */
+  }
 
   // Mistakes waiting for the office to cost and close (0119, a draft not applied yet) — office/admin.
   // Before 0119 (no status column) or on any error the banner is left out.
@@ -73,6 +82,7 @@ export default async function ApprovalsPage() {
       currentUserId={viewer.user.id}
       jobs={jobs ?? []}
       hoursByJob={hoursByJob}
+      poByJob={poByJob}
       pendingVariations={pendingVariations ?? []}
       unbilledVariations={(unbilledVariations ?? []) as unknown as UnbilledVariation[]}
     />

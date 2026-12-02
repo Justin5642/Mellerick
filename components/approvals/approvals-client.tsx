@@ -35,6 +35,8 @@ interface Props {
   currentUserId: string;
   jobs: any[];
   hoursByJob: Record<string, JobHoursSummary>;
+  /** Priced builder PO numbers per job: Approve allocates to them instead of queuing an invoice. */
+  poByJob?: Record<string, string[]>;
   pendingVariations: any[];
   unbilledVariations: UnbilledVariation[];
 }
@@ -42,7 +44,7 @@ interface Props {
 // The list and both actions. The page (app/dashboard/approvals/page.tsx) loads
 // the rows and the viewer's role on the server and hands them in, so the screen
 // arrives filled instead of fetching after hydration.
-export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, pendingVariations, unbilledVariations }: Props) {
+export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, poByJob = {}, pendingVariations, unbilledVariations }: Props) {
   const supabase = createClient();
   const router = useRouter();
   const [jobs, setJobs] = useState(initialJobs);
@@ -84,8 +86,8 @@ export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, pendingVa
     setJobs((j) => j.filter((job) => job.id !== jobId));
     for (const w of data.warnings ?? []) toast.warning(w);
 
-    const { invoiceId, invoiceCreated, alreadyPushed, unpricedHours, progressClaim } = data as {
-      invoiceId: string | null; invoiceCreated: boolean; alreadyPushed: boolean; unpricedHours: number; progressClaim?: boolean;
+    const { invoiceId, invoiceCreated, alreadyPushed, unpricedHours, progressClaim, allocatedToPo } = data as {
+      invoiceId: string | null; invoiceCreated: boolean; alreadyPushed: boolean; unpricedHours: number; progressClaim?: boolean; allocatedToPo?: string[];
     };
     const openInvoice = invoiceId
       ? { label: "Open invoice", onClick: () => router.push(`/dashboard/invoices/${invoiceId}`) }
@@ -121,6 +123,11 @@ export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, pendingVa
       }
     } else if (invoiceId && alreadyPushed) {
       toast.success("Job approved — invoice already synced to Xero");
+    } else if (allocatedToPo && allocatedToPo.length > 0) {
+      toast.success(
+        `Job approved — its work is allocated to PO ${allocatedToPo.join(", ")}. No invoice queued; invoice the PO from the job's PO tab when it's due.`,
+        { duration: 10000 }
+      );
     } else {
       toast.success("Job approved — moved to invoicing queue (no line items or hours yet, create the invoice manually)");
     }
@@ -309,6 +316,11 @@ export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, pendingVa
                       />
                     </div>
 
+                    {isAdmin && poByJob[job.id]?.length ? (
+                      <p className="text-xs text-slate-500">
+                        This job has PO {poByJob[job.id].join(", ")} in the system, so its hours go against that PO and no invoice is queued. Extras — line items, approved variations, or hours on a $0 PO line — still go on a draft invoice.
+                      </p>
+                    ) : null}
                     {isAdmin ? (
                       <div className="flex gap-3">
                         <Button
@@ -317,7 +329,7 @@ export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, pendingVa
                           className="gap-2 bg-green-600 hover:bg-green-700"
                         >
                           <CheckCircle2 className="w-4 h-4" />
-                          Approve & Queue Invoice
+                          {poByJob[job.id]?.length ? `Approve — allocate to PO ${poByJob[job.id].join(", ")}` : "Approve & Queue Invoice"}
                         </Button>
                         <Button
                           onClick={() => reject(job.id)}

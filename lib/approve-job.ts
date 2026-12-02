@@ -22,7 +22,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveExistingInvoice, INVOICE_GUARD_COLUMNS } from "@/lib/approval-invoice-guard";
 import { moneyTotals } from "@/lib/replace-line-items";
 import { variationLineDescription } from "@/lib/variation-qty";
-import { loadJobHours, unbilledGroups } from "@/lib/invoice-hours";
+import { loadJobHours, pricedPosByJob, unbilledGroups } from "@/lib/invoice-hours";
 import { totalHours, type HoursGroup } from "@/lib/approved-hours";
 
 export interface ApproveJobInput {
@@ -45,6 +45,13 @@ export type ApproveJobResult =
        * (it may already be with the customer or in Xero), so it says so instead.
        */
       unbilledVariations: number;
+      /**
+       * The job's priced builder PO numbers its work was allocated to, when the
+       * approval made no invoice because nothing was billable beyond the PO
+       * (Justin, 2 Dec 2026). The job is NOT put in the Ready-to-Invoice queue —
+       * the PO is invoiced on its own ("Invoice this PO").
+       */
+      allocatedToPo: string[];
       /** Hours on the job not yet priced on any invoice. Xero push is held while > 0. */
       unpricedHours: number;
       hoursGroups: HoursGroup[];
@@ -86,6 +93,13 @@ export async function approveJob(db: SupabaseClient, input: ApproveJobInput): Pr
     hoursGroups = unbilledGroups((await loadJobHours(db, [jobId])).get(jobId) ?? []);
   } catch (e: any) {
     return fail(500, `${e.message}. Approval stopped so the job's hours are not left off the invoice.`);
+  }
+
+  let pricedPos: string[] = [];
+  try {
+    pricedPos = (await pricedPosByJob(db, [jobId])).get(jobId) ?? [];
+  } catch (e: any) {
+    return fail(500, `${e.message}. Approval stopped so the job isn't queued for an invoice its PO already covers.`);
   }
 
   if (!invoiceId) {
@@ -185,11 +199,15 @@ export async function approveJob(db: SupabaseClient, input: ApproveJobInput): Pr
     }
   }
 
+  // Nothing billable beyond a priced builder PO: the work is allocated to that
+  // PO, and the job does NOT go to the Ready-to-Invoice queue.
+  const allocatedToPo = !invoiceId && pricedPos.length > 0 ? pricedPos : [];
+
   // This write is the approval.
   const { error: approveErr, count } = await db
     .from("jobs")
     .update(
-      { admin_status: "approved", admin_notes: input.notes?.trim() || null, ready_to_invoice: !invoiceId },
+      { admin_status: "approved", admin_notes: input.notes?.trim() || null, ready_to_invoice: !invoiceId && allocatedToPo.length === 0 },
       { count: "exact" }
     )
     .eq("id", jobId)
@@ -208,6 +226,7 @@ export async function approveJob(db: SupabaseClient, input: ApproveJobInput): Pr
     invoiceCreated,
     alreadyPushed: guard.alreadyPushed,
     progressClaim: guard.progressClaim,
+    allocatedToPo,
     unbilledVariations,
     unpricedHours: totalHours(hoursGroups),
     hoursGroups,

@@ -69,6 +69,26 @@ export async function poCoveredCostCentres(db: SupabaseClient, costCentreIds: st
 }
 
 /**
+ * The job's builder POs that carry a value (total_value > 0), by job id → PO
+ * numbers. Work on such a job is fixed price: Approve allocates it to the PO
+ * instead of queuing an invoice (Justin, 2 Dec 2026).
+ */
+export async function pricedPosByJob(db: SupabaseClient, jobIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  const ids = [...new Set(jobIds.filter(Boolean))];
+  for (let i = 0; i < ids.length; i += 100) {
+    const res = await db.from("purchase_orders").select("job_id, po_number, total_value").in("job_id", ids.slice(i, i + 100)).order("po_number");
+    for (const r of ((must(res, "Purchase orders") as any[]) ?? [])) {
+      if (!(Number(r.total_value ?? 0) > 0)) continue;
+      const list = out.get(r.job_id) ?? [];
+      list.push(String(r.po_number ?? "").trim() || "PO");
+      out.set(r.job_id, list);
+    }
+  }
+  return out;
+}
+
+/**
  * Closed work entries for each job, keyed by job id. Time against a variation
  * (time_entries.variation_id, 0120 (draft)) is left out: it is billed through its
  * variation, and billing it as hours too would charge it twice. A database
@@ -97,6 +117,10 @@ export async function loadJobHours(db: SupabaseClient, jobIds: string[]): Promis
   ) as Array<{ time_entry_id: string }>;
   const hasLabourLine = new Set((labourRows ?? []).map((r) => r.time_entry_id));
   const onPo = await poCoveredCostCentres(db, (rows ?? []).map((r) => r.cost_center_id).filter(Boolean));
+  // Hours with no cost centre on a job that has a priced builder PO go against
+  // that PO too (Justin, 2 Dec 2026: allocate attendances to the PO we already
+  // have, rather than invoice each one). Hours on a $0 PO line stay billable.
+  const jobPos = await pricedPosByJob(db, [...new Set((rows ?? []).filter((r) => !r.cost_center_id).map((r) => r.job_id as string))]);
 
   for (const r of rows ?? []) {
     const entry: HoursEntry = {
@@ -110,7 +134,7 @@ export async function loadJobHours(db: SupabaseClient, jobIds: string[]): Promis
       clock_out: r.clock_out,
       invoice_id: r.invoice_id ?? null,
       labour_line: hasLabourLine.has(r.id),
-      on_po: r.cost_center_id ? onPo.get(r.cost_center_id) ?? null : null,
+      on_po: r.cost_center_id ? onPo.get(r.cost_center_id) ?? null : jobPos.get(r.job_id)?.join(", ") ?? null,
     };
     const list = byJob.get(r.job_id) ?? [];
     list.push(entry);
