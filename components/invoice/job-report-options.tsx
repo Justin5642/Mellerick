@@ -9,6 +9,7 @@ import { Eye, Loader2 } from "lucide-react";
 import { formatDate } from "@/lib/date";
 import { MAX_REPORT_NOTES_CHARS, MAX_REPORT_PHOTOS, type JobReportRequest } from "@/lib/job-report";
 import type { JobReportDraft } from "@/lib/job-report-data";
+import { DOCUMENT_FOLDER_GROUPS, documentFolderLabel, type DocumentFolderGroup } from "@/lib/document-folders";
 
 // The "Include job report and photos" panel of the Send Invoice dialog.
 // Loads the draft (GET /api/invoices/[id]/job-report), lets the office edit
@@ -28,6 +29,8 @@ export function JobReportOptions({ invoiceId, onChange }: Props) {
   const [notes, setNotes] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [includeSignature, setIncludeSignature] = useState(true);
+  // "photos": photos only — no dates, names, notes or sign-off (rock and soil invoices).
+  const [mode, setMode] = useState<"full" | "photos">("full");
   const [previewing, setPreviewing] = useState(false);
 
   useEffect(() => {
@@ -58,13 +61,21 @@ export function JobReportOptions({ invoiceId, onChange }: Props) {
       onChange(null);
       return;
     }
-    onChange({
-      notes,
-      // In the draft's (report) order, not the order they were ticked.
-      photoIds: draft.photos.filter((p) => selected.has(p.id)).map((p) => p.id),
-      includeSignature: includeSignature && !!draft.signature,
-    });
-  }, [draft, notes, selected, includeSignature, onChange]);
+    onChange(request(draft));
+  }, [draft, notes, selected, includeSignature, mode, onChange]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** What the send / preview routes are given. In the draft's (report) order, not the order ticked. */
+  function request(d: JobReportDraft): JobReportRequest {
+    const photoIds = d.photos.filter((p) => selected.has(p.id)).map((p) => p.id);
+    if (mode === "photos") return { notes: "", photoIds, includeSignature: false, photosOnly: true };
+    return { notes, photoIds, includeSignature: includeSignature && !!d.signature };
+  }
+
+  /** Tick exactly the photos in one folder (e.g. Soil & Rock, R1). */
+  function selectFolder(folder: DocumentFolderGroup) {
+    if (!draft) return;
+    setSelected(new Set(draft.photos.filter((p) => p.folder === folder).map((p) => p.id)));
+  }
 
   function toggle(id: string) {
     setSelected((prev) => {
@@ -84,11 +95,7 @@ export function JobReportOptions({ invoiceId, onChange }: Props) {
       const res = await fetch(`/api/invoices/${invoiceId}/job-report/preview`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          notes,
-          photoIds: draft.photos.filter((p) => selected.has(p.id)).map((p) => p.id),
-          includeSignature: includeSignature && !!draft.signature,
-        }),
+        body: JSON.stringify(request(draft)),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -128,9 +135,31 @@ export function JobReportOptions({ invoiceId, onChange }: Props) {
   }
 
   const selectedCount = draft.photos.filter((p) => selected.has(p.id)).length;
+  const photosOnly = mode === "photos";
+  const folderCounts = new Map<DocumentFolderGroup, number>();
+  for (const p of draft.photos) folderCounts.set(p.folder, (folderCounts.get(p.folder) ?? 0) + 1);
+  const folders = DOCUMENT_FOLDER_GROUPS.filter((f) => folderCounts.has(f));
 
   return (
     <div className="space-y-4 rounded-lg border bg-slate-50/60 p-3">
+      <div className="flex flex-wrap gap-4 text-sm" role="radiogroup" aria-label="What to attach">
+        <label className="flex items-center gap-2">
+          <input type="radio" name="job-report-mode" className="h-4 w-4" checked={photosOnly} onChange={() => setMode("photos")} />
+          Photos only
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="radio" name="job-report-mode" className="h-4 w-4" checked={!photosOnly} onChange={() => setMode("full")} />
+          Full job report (dates, who attended, work notes, sign-off)
+        </label>
+      </div>
+      {photosOnly && (
+        <p className="text-xs text-slate-500">
+          The PDF has the job header and the ticked photos — no dates, names, notes or sign-off.
+        </p>
+      )}
+
+      {!photosOnly && (
+      <>
       <div className="space-y-1">
         <p className="text-xs font-medium uppercase text-slate-500">Dates attended</p>
         {draft.visits.length === 0 ? (
@@ -163,6 +192,8 @@ export function JobReportOptions({ invoiceId, onChange }: Props) {
           Filled in from the stage notes, voice report and completion notes. Edit before sending — the customer sees exactly this.
         </p>
       </div>
+      </>
+      )}
 
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -180,6 +211,21 @@ export function JobReportOptions({ invoiceId, onChange }: Props) {
             </div>
           )}
         </div>
+        {folders.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-slate-500">Tick only:</span>
+            {folders.map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => selectFolder(f)}
+                className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-slate-700 hover:border-blue-400 hover:text-blue-700"
+              >
+                {documentFolderLabel(f)} ({folderCounts.get(f)})
+              </button>
+            ))}
+          </div>
+        )}
         {draft.photos.length === 0 ? (
           <p className="text-sm text-slate-500">No photos on this job.</p>
         ) : (
@@ -222,7 +268,7 @@ export function JobReportOptions({ invoiceId, onChange }: Props) {
         )}
       </div>
 
-      {draft.signature ? (
+      {photosOnly ? null : draft.signature ? (
         <label className="flex items-center gap-3 text-sm">
           <input type="checkbox" className="h-4 w-4" checked={includeSignature} onChange={(e) => setIncludeSignature(e.target.checked)} />
           {draft.signature.url && <img src={draft.signature.url} alt="" className="h-10 w-24 object-contain rounded border bg-white" />}
@@ -239,7 +285,7 @@ export function JobReportOptions({ invoiceId, onChange }: Props) {
 
       <Button type="button" variant="outline" size="sm" className="gap-2" onClick={preview} disabled={previewing}>
         {previewing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Eye className="w-3.5 h-3.5" />}
-        {previewing ? "Making preview…" : "Preview report"}
+        {previewing ? "Making preview…" : photosOnly ? "Preview photos" : "Preview report"}
       </Button>
     </div>
   );

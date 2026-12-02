@@ -14,7 +14,7 @@ import { chunkIds, mergeResults, readAllPages } from "./pagedRows";
 import { unwrapRows, type SupabaseResult } from "./unwrap";
 
 export const OVER_HOURS_PO_COLUMNS = "id, job_id, total_hours";
-export const OVER_HOURS_LINE_COLUMNS = "id, po_id, name, allocated_hours";
+export const OVER_HOURS_LINE_COLUMNS = "id, po_id, name, allocated_hours, completed_at";
 export const OVER_HOURS_ENTRY_COLUMNS = "job_id, cost_center_id, hours, clock_in, clock_out, entry_type";
 /** With 0120 (draft)'s variation_id, so variation time is left out of the allowed hours. Read first; the list above is the fallback. */
 export const OVER_HOURS_ENTRY_COLUMNS_WITH_VARIATION = `${OVER_HOURS_ENTRY_COLUMNS}, variation_id`;
@@ -78,7 +78,7 @@ export async function listJobHours(jobIds: readonly string[], nowMs = Date.now()
       const id = text(l.id);
       const poId = text(l.po_id);
       const jobId = poId ? jobByPo.get(poId) : undefined;
-      if (id && jobId) lines.push({ id, job_id: jobId, name: text(l.name), allocated_hours: hours(l.allocated_hours) });
+      if (id && jobId) lines.push({ id, job_id: jobId, name: text(l.name), allocated_hours: hours(l.allocated_hours), completed_at: text(l.completed_at) });
     }
     const poRows: OverHoursPo[] = pos.flatMap((p) => {
       const jobId = text(p.job_id);

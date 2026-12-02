@@ -2,7 +2,7 @@
 -- Staff licences (2 Dec 2026, the operations manager: "staff load their own
 -- licences and tickets; admins see everyone's and get warned before expiry").
 --
--- STATUS: DRAFT — not applied. Apply (SQL editor), then run
+-- STATUS: applied 2026-12-02 (gate test passed). Was: Apply (SQL editor), then run
 -- supabase/tests/0129_staff_licences_test.sql and trust only "0129 PASSED".
 --
 --   staff_licences      one row per licence / ticket a person holds: type

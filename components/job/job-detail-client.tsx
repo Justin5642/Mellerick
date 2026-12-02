@@ -560,7 +560,7 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
               <JobDocuments jobId={job.id} documents={documents} onUpdate={setDocuments} currentUserId={currentUserId} isOffice={isOffice} readOnly={viewOnly} />
             </TabsContent>
             <TabsContent value="photos" className="m-0 h-full">
-              <JobPhotos jobId={job.id} photos={photos} onUpdate={setPhotos} currentUserId={currentUserId} readOnly={viewOnly} />
+              <JobPhotos jobId={job.id} jobNumber={job.job_number} photos={photos} onUpdate={setPhotos} currentUserId={currentUserId} readOnly={viewOnly} />
             </TabsContent>
             <TabsContent value="items" className="m-0 h-full">
               <JobLineItems jobId={job.id} lineItems={lineItems} pricingItems={pricingItems} onUpdate={setLineItems} />

@@ -6,7 +6,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Image as ImageIcon, Upload, Trash2, X, ZoomIn, ChevronDown, ChevronRight, Folder } from "lucide-react";
+import { Image as ImageIcon, Upload, Trash2, X, ZoomIn, ChevronDown, ChevronRight, Folder, Download, Loader2 } from "lucide-react";
+import { buildZip } from "@/lib/zip-store";
+import { photoFileNames, photoZipName } from "@/lib/photo-download";
 import { formatDate } from "@/lib/date";
 import { photoTagColors } from "@/lib/badge-colors";
 import { resizeImageForUpload } from "@/lib/image-resize";
@@ -37,14 +39,22 @@ interface Props {
   currentUserId: string;
   /** A technician viewing a job they are not assigned to: view only. */
   readOnly?: boolean;
+  /** For download file names (job-123-…). */
+  jobNumber?: number | null;
 }
 
-export function JobPhotos({ jobId, photos, onUpdate, currentUserId, readOnly = false }: Props) {
+// Photos downloaded at once when zipping a folder.
+const DOWNLOAD_CONCURRENCY = 4;
+
+export function JobPhotos({ jobId, photos, onUpdate, currentUserId, readOnly = false, jobNumber = null }: Props) {
   const supabase = createClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [photoType, setPhotoType] = useState<string>("general");
   const [lightbox, setLightbox] = useState<string | null>(null);
+  const [lightboxPhoto, setLightboxPhoto] = useState<any | null>(null);
+  // Which folder is being zipped ("all" for every photo), and how far along.
+  const [zipping, setZipping] = useState<{ key: string; done: number; total: number } | null>(null);
   // Folders (job_photos.folder, 0116, drafted — the same list as Documents,
   // lib/document-folders.ts). Before 0116 the rows have no folder key: no
   // move controls, and an upload is saved without one (under Other).
@@ -264,9 +274,72 @@ export function JobPhotos({ jobId, photos, onUpdate, currentUserId, readOnly = f
     });
   }
 
-  async function openLightbox(path: string) {
-    const url = await getUrl(path);
+  async function openLightbox(photo: any) {
+    const url = await getUrl(photo.storage_path);
+    setLightboxPhoto(photo);
     setLightbox(url);
+  }
+
+  // One photo, full size, saved under a readable name (the browser's
+  // "save image" gives the storage key, and the grid shows thumbnails).
+  async function downloadOne(photo: any) {
+    const name = photoFileNames(jobNumber, photos.filter((p) => p.storage_path)).get(photo.id) ?? "photo.jpg";
+    const { data, error } = await supabase.storage.from("job-photos").createSignedUrl(photo.storage_path, 300, { download: name });
+    if (error || !data?.signedUrl) {
+      toast.error("Couldn't download the photo — try again.");
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = data.signedUrl;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  // A folder's photos (or every photo) as one zip, full size. Built in the
+  // browser from downloads made as the user (Storage RLS applies).
+  async function downloadZip(key: string, list: any[], folderLabel: string | null) {
+    const items = list.filter((p) => p.storage_path);
+    if (items.length === 0 || zipping) return;
+    const names = photoFileNames(jobNumber, items);
+    setZipping({ key, done: 0, total: items.length });
+    const files: { name: string; data: Uint8Array; date: Date }[] = [];
+    let failed = 0;
+    let next = 0;
+    let done = 0;
+    async function worker() {
+      while (next < items.length) {
+        const p = items[next++];
+        const { data, error } = await supabase.storage.from("job-photos").download(p.storage_path);
+        if (error || !data) failed++;
+        else files.push({ name: names.get(p.id)!, data: new Uint8Array(await data.arrayBuffer()), date: new Date(p.created_at) });
+        done++;
+        setZipping({ key, done, total: items.length });
+      }
+    }
+    try {
+      await Promise.all(Array.from({ length: Math.min(DOWNLOAD_CONCURRENCY, items.length) }, worker));
+      if (files.length === 0) {
+        toast.error("Couldn't download the photos — try again.");
+        return;
+      }
+      files.sort((a, b) => a.name.localeCompare(b.name));
+      const blob = new Blob([buildZip(files)], { type: "application/zip" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = photoZipName(jobNumber, folderLabel);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      if (failed > 0) toast.warning(`${failed} photo${failed === 1 ? "" : "s"} couldn't be downloaded and ${failed === 1 ? "is" : "are"} not in the zip.`);
+    } catch {
+      toast.error("Couldn't make the zip — try a smaller folder.");
+    } finally {
+      setZipping(null);
+    }
   }
 
   return (
@@ -285,6 +358,17 @@ export function JobPhotos({ jobId, photos, onUpdate, currentUserId, readOnly = f
           <h2 className="text-base font-semibold text-slate-900">Photos</h2>
           <p className="text-sm text-slate-500">{photos.length} photo{photos.length !== 1 ? "s" : ""}</p>
         </div>
+        {photos.length > 0 && (
+          <Button
+            variant="outline"
+            className="gap-2 h-9"
+            disabled={!!zipping}
+            onClick={() => downloadZip("all", photos, null)}
+          >
+            {zipping?.key === "all" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            {zipping?.key === "all" ? `Downloading ${zipping.done}/${zipping.total}…` : "Download all"}
+          </Button>
+        )}
         {!readOnly && (
         <div className="flex items-center gap-2">
           {foldersReady && (
@@ -333,10 +417,11 @@ export function JobPhotos({ jobId, photos, onUpdate, currentUserId, readOnly = f
             const open = !collapsed.has(section.folder);
             return (
               <div key={section.folder} className="space-y-2">
+                <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => toggleSection(section.folder)}
-                  className="flex w-full items-center gap-2 rounded-md px-1 py-1 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  className="flex flex-1 items-center gap-2 rounded-md px-1 py-1 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   aria-expanded={open}
                 >
                   {open ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
@@ -344,13 +429,25 @@ export function JobPhotos({ jobId, photos, onUpdate, currentUserId, readOnly = f
                   {section.label}
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{section.documents.length}</span>
                 </button>
+                <button
+                  type="button"
+                  disabled={!!zipping}
+                  onClick={() => downloadZip(section.folder, section.documents, section.label)}
+                  className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                  title={`Download the ${section.label} photos as a zip`}
+                >
+                  {zipping?.key === section.folder ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                  {zipping?.key === section.folder ? `${zipping.done}/${zipping.total}` : "Download"}
+                </button>
+                </div>
                 {open && (
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
                     {section.documents.map((photo) => (
                       <PhotoCard
                         key={photo.id}
                         photo={photo}
-                        onOpen={() => openLightbox(photo.storage_path)}
+                        onOpen={() => openLightbox(photo)}
+                        onDownload={() => downloadOne(photo)}
                         onDelete={readOnly ? undefined : () => handleDelete(photo)}
                         onMove={readOnly || !foldersReady ? undefined : (g: DocumentFolderGroup) => handleMove(photo, g)}
                         moving={moving === photo.id}
@@ -366,9 +463,16 @@ export function JobPhotos({ jobId, photos, onUpdate, currentUserId, readOnly = f
         </div>
       )}
 
-      <Dialog open={!!lightbox} onOpenChange={() => setLightbox(null)}>
+      <Dialog open={!!lightbox} onOpenChange={() => { setLightbox(null); setLightboxPhoto(null); }}>
         <DialogContent className="max-w-4xl p-2 bg-black border-0">
           {lightbox && <img src={lightbox} alt="Job photo" className="w-full h-auto max-h-[85vh] object-contain rounded" />}
+          {lightboxPhoto && (
+            <div className="flex justify-end">
+              <Button variant="secondary" size="sm" className="gap-1.5" onClick={() => downloadOne(lightboxPhoto)}>
+                <Download className="w-3.5 h-3.5" /> Download
+              </Button>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
@@ -376,7 +480,7 @@ export function JobPhotos({ jobId, photos, onUpdate, currentUserId, readOnly = f
   );
 }
 
-function PhotoCard({ photo, onOpen, onDelete, onMove, moving, url, tagColors }: any) {
+function PhotoCard({ photo, onOpen, onDownload, onDelete, onMove, moving, url, tagColors }: any) {
   // The URL is the photo's thumbnail when it has one (else the original),
   // signed in one batch by JobPhotos. Lazy + async decode so a long grid only
   // downloads and decodes what is on screen.
@@ -401,6 +505,17 @@ function PhotoCard({ photo, onOpen, onDelete, onMove, moving, url, tagColors }: 
       )}
       <div className="absolute bottom-0 left-0 right-0 flex items-center gap-1 bg-black/50 text-white text-xs p-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
         <span className="flex-1 truncate">{formatDate(photo.created_at)}</span>
+        {onDownload && (
+          <button
+            type="button"
+            aria-label="Download photo"
+            title="Download"
+            onClick={(e) => { e.stopPropagation(); onDownload(); }}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-white/90 text-slate-700 hover:bg-white"
+          >
+            <Download className="w-3.5 h-3.5" />
+          </button>
+        )}
         {onMove && (
           <select
             aria-label="Move photo to folder"

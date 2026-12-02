@@ -12,6 +12,8 @@ export interface OverHoursLine {
   job_id: string;
   name: string | null;
   allocated_hours: number | string | null;
+  /** When the stage was marked complete (0095); time clocked on after it is repairs. */
+  completed_at?: string | null;
 }
 
 /** A builder PO's own hours total (purchase_orders_public.total_hours). */
@@ -33,8 +35,11 @@ export interface OverHoursEntry {
 
 export interface LineHours {
   name: string | null;
+  /** The stage's own hours — repairs after it was finished left out. */
   usedHours: number;
   allowedHours: number;
+  /** Hours clocked on after the stage was marked complete (return visits for repairs). */
+  repairHours?: number;
 }
 
 export interface JobHours {
@@ -83,6 +88,17 @@ export function entryUsedHours(entry: OverHoursEntry, nowMs: number): number {
   return Number.isFinite(live) ? Math.max(0, live) : 0;
 }
 
+/**
+ * Is this entry a return visit to a finished stage? Clocked on at or after the
+ * stage's completed_at (instants compared, not text).
+ */
+export function isRepairEntry(entry: { clock_in: string | null }, completedAt: string | null | undefined): boolean {
+  if (!completedAt || !entry.clock_in) return false;
+  const done = new Date(completedAt).getTime();
+  const on = new Date(entry.clock_in).getTime();
+  return Number.isFinite(done) && Number.isFinite(on) && on >= done;
+}
+
 /** Each job's used and allowed hours, in total and per PO line. */
 export function summariseJobHours(input: {
   pos: readonly OverHoursPo[];
@@ -101,11 +117,13 @@ export function summariseJobHours(input: {
   };
   const poTotals = new Map<string, number>();
   for (const po of input.pos) poTotals.set(po.job_id, (poTotals.get(po.job_id) ?? 0) + Math.max(0, num(po.total_hours)));
+  const completedAt = new Map<string, string | null>();
   for (const line of input.lines) {
     const job = jobFor(line.job_id);
     const allowed = Math.max(0, num(line.allocated_hours));
     job.lines[line.id] = { name: line.name, usedHours: 0, allowedHours: allowed };
     job.allowedHours += allowed;
+    completedAt.set(line.id, line.completed_at ?? null);
   }
   for (const [jobId, total] of poTotals) {
     const job = jobFor(jobId);
@@ -117,7 +135,9 @@ export function summariseJobHours(input: {
     const job = jobFor(entry.job_id);
     job.usedHours += used;
     const line = entry.cost_center_id ? job.lines[entry.cost_center_id] : undefined;
-    if (line) line.usedHours += used;
+    if (!line) continue;
+    if (isRepairEntry(entry, completedAt.get(entry.cost_center_id!))) line.repairHours = (line.repairHours ?? 0) + used;
+    else line.usedHours += used;
   }
   return jobs;
 }

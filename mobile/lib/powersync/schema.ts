@@ -420,6 +420,9 @@ const jobs = new Table({
   // 0122 (applied 2026-11-27): added by hand. tech_jobs streams them (with admin_status).
   sent_back_note: column.text,
   sent_back_at: column.text,
+  // 0130 (DRAFT, not applied): added by hand; office_jobs (jobs.*) carries them, tech_jobs doesn't.
+  site_contact_name: column.text,
+  site_contact_phone: column.text,
 }, {
   indexes: {
     assigned_scheduled: ['assigned_to', 'scheduled_start'],

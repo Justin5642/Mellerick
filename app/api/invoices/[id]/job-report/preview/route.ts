@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireOfficeOrAdmin } from "@/lib/api/guards";
 import { callerClient } from "@/lib/api/caller-client";
 import { buildJobReportPdf, loadJobReportContext } from "@/lib/job-report-data";
-import { parseJobReportRequest } from "@/lib/job-report";
+import { jobReportFileName, parseJobReportRequest } from "@/lib/job-report";
 import { reportError } from "@/lib/monitoring";
 
 // "Preview report" in the Send Invoice dialog: renders exactly what the send
@@ -29,7 +29,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const report = await buildJobReportPdf(supabase, loaded.context, parsed.value);
     const headers: Record<string, string> = {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="job-report-${loaded.context.invoice.invoice_number}.pdf"`,
+      "Content-Disposition": `inline; filename="${jobReportFileName(loaded.context.invoice.invoice_number, parsed.value.photosOnly)}"`,
       "Cache-Control": "no-store",
     };
     // Header values must be plain ASCII.
