@@ -529,7 +529,7 @@ function PhotoCard({ photo, onOpen, onDownload, onDelete, onMove, moving, url, t
             disabled={moving}
             onClick={(e) => e.stopPropagation()}
             onChange={(e) => onMove(e.target.value as DocumentFolderGroup)}
-            className="h-6 max-w-[60%] rounded bg-white/90 px-1 text-[11px] text-slate-700"
+            className="h-8 max-w-[60%] rounded bg-white/90 px-1 text-sm text-slate-700"
           >
             {DOCUMENT_FOLDER_GROUPS.map((g) => (
               <option key={g} value={g}>{documentFolderLabel(g)}</option>

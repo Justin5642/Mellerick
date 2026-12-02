@@ -815,7 +815,8 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
             <select
               value={vo.status}
               onChange={e => updateVendorOrderStatus(vo.id, e.target.value as VendorOrder["status"])}
-              className={`rounded px-1.5 py-0.5 text-[11px] font-medium border-0 ${VENDOR_ORDER_STATUS_COLORS[vo.status]}`}
+              aria-label="Supplier order status"
+              className={`rounded px-1.5 py-1 text-sm font-medium border-0 ${VENDOR_ORDER_STATUS_COLORS[vo.status]}`}
             >
               {(Object.keys(VENDOR_ORDER_STATUS_LABELS) as VendorOrder["status"][]).map(s => (
                 <option key={s} value={s}>{VENDOR_ORDER_STATUS_LABELS[s]}</option>
