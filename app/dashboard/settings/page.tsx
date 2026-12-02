@@ -12,6 +12,8 @@ import { EmailTestButton } from "@/components/settings/email-test-button";
 import { CartageMarginSetting } from "@/components/settings/cartage-margin";
 import { getFromAddress, getReplyTo } from "@/lib/resend";
 import { getViewer } from "@/lib/auth/viewer";
+import { AdminLinkButton } from "@/components/ui/admin-link-button";
+import { ADMIN_ONLY_HINT } from "@/lib/admin-only";
 import { loadLeaveTypeAudience } from "@/lib/staff-leave-data";
 import { LeaveVisibilitySetting } from "@/components/settings/leave-visibility-setting";
 import { GmailInvoiceSetting } from "@/components/settings/gmail-invoice-setting";
@@ -28,6 +30,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     supabase.from("gmail_invoice_settings").select("label_name, gmail_allowed, last_poll_at, last_error").eq("id", true).maybeSingle(),
   ]);
 
+  // Connecting Google / Xero, disconnecting and the test email are admin only
+  // (their routes are requireAdmin): office sees them disabled, "Admin only".
+  const isAdmin = viewer?.profile?.role === "admin";
   const isConnected = !!xeroToken;
   const justConnected = params.xero === "connected";
   const hasError = params.xero === "error" || params.xero === "state_mismatch";
@@ -133,7 +138,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 Change these in Vercel: <code className="bg-slate-100 px-1 rounded">EMAIL_FROM</code> and{" "}
                 <code className="bg-slate-100 px-1 rounded">EMAIL_REPLY_TO</code>, then redeploy.
               </p>
-              <EmailTestButton />
+              {isAdmin ? (
+                <EmailTestButton />
+              ) : (
+                <span title={ADMIN_ONLY_HINT} className="inline-flex">
+                  <Button variant="outline" size="sm" disabled aria-label={`Send test invoice — ${ADMIN_ONLY_HINT}`}>Send test invoice</Button>
+                </span>
+              )}
             </div>
           )}
         </CardContent>
@@ -192,17 +203,21 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   : "Changes made directly in Google Calendar haven't been pulled in yet."}
               </p>
               <div className="flex gap-3">
-                <Link href="/api/google/auth">
-                  <Button variant="outline" size="sm" className="gap-2">
-                    <ExternalLink className="w-3.5 h-3.5" /> Reconnect
-                  </Button>
-                </Link>
+                <AdminLinkButton allowed={isAdmin} href="/api/google/auth" variant="outline" size="sm" className="gap-2">
+                  <ExternalLink className="w-3.5 h-3.5" /> Reconnect
+                </AdminLinkButton>
                 <GoogleCalendarSyncButton />
-                <form action="/api/google/disconnect" method="POST">
-                  <Button variant="outline" size="sm" type="submit" className="text-red-600 hover:text-red-700">
-                    Disconnect
-                  </Button>
-                </form>
+                {isAdmin ? (
+                  <form action="/api/google/disconnect" method="POST">
+                    <Button variant="outline" size="sm" type="submit" className="text-red-600 hover:text-red-700">
+                      Disconnect
+                    </Button>
+                  </form>
+                ) : (
+                  <span title={ADMIN_ONLY_HINT} className="inline-flex">
+                    <Button variant="outline" size="sm" disabled aria-label={`Disconnect — ${ADMIN_ONLY_HINT}`}>Disconnect</Button>
+                  </span>
+                )}
               </div>
               <GmailInvoiceSetting state={gmailState.error ? null : gmailState.data} viewerId={viewer?.user.id ?? null} />
             </div>
@@ -212,11 +227,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 Connect Google Calendar so scheduled jobs automatically appear as events — created, moved, and removed as jobs are scheduled, rescheduled, or completed. Drag or resize an event
                 directly in Google Calendar and it'll sync back to the job too (via the periodic sync or the "Sync now" button). Connecting also lets the app read (never send or change) the supplier invoices in one Gmail label.
               </p>
-              <Link href="/api/google/auth">
-                <Button className="gap-2">
-                  <ExternalLink className="w-4 h-4" /> Connect Google
-                </Button>
-              </Link>
+              <AdminLinkButton allowed={isAdmin} href="/api/google/auth" className="gap-2">
+                <ExternalLink className="w-4 h-4" /> Connect Google
+              </AdminLinkButton>
             </div>
           )}
         </CardContent>
@@ -382,11 +395,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   : "Payment status hasn't been pulled back from Xero yet."}
               </p>
               <div className="flex gap-3">
-                <Link href="/api/xero/auth">
-                  <Button variant="outline" size="sm" className="gap-2">
-                    <ExternalLink className="w-3.5 h-3.5" /> Reconnect Xero
-                  </Button>
-                </Link>
+                <AdminLinkButton allowed={isAdmin} href="/api/xero/auth" variant="outline" size="sm" className="gap-2">
+                  <ExternalLink className="w-3.5 h-3.5" /> Reconnect Xero
+                </AdminLinkButton>
                 <XeroInvoiceSyncButton />
               </div>
               <XeroSalesAccountCode initialValue={xeroToken.default_sales_account_code} />
@@ -397,11 +408,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <p className="text-sm text-slate-500">
                 Connect your Xero account to push invoices with one click. Customers will be automatically created as Xero contacts.
               </p>
-              <Link href="/api/xero/auth">
-                <Button className="gap-2">
-                  <ExternalLink className="w-4 h-4" /> Connect Xero
-                </Button>
-              </Link>
+              <AdminLinkButton allowed={isAdmin} href="/api/xero/auth" className="gap-2">
+                <ExternalLink className="w-4 h-4" /> Connect Xero
+              </AdminLinkButton>
             </div>
           )}
         </CardContent>
