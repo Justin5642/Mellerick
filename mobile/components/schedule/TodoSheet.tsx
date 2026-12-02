@@ -134,7 +134,7 @@ export function TodoSheet({ visible, onClose, jobs, loadError, onRetry, gapInput
         <Text style={styles.btnGhostText}>Back</Text>
       </TouchableOpacity>
       <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={() => void confirmAdd()} disabled={saving}>
-        {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnPrimaryText}>Add to to-do list</Text>}
+        {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnPrimaryText}>Add to Unscheduled</Text>}
       </TouchableOpacity>
     </View>
   ) : (
@@ -151,7 +151,7 @@ export function TodoSheet({ visible, onClose, jobs, loadError, onRetry, gapInput
         <View style={styles.titleRow}>
           <Ionicons name="list" size={18} color="#4f46e5" />
           <Text style={styles.title}>
-            {adding ? `Add #${adding.job_number} to the to-do list` : `To-do list (${jobs?.length ?? 0})`}
+            {adding ? `Add #${adding.job_number} to Unscheduled` : `Unscheduled (${jobs?.length ?? 0})`}
           </Text>
         </View>
       }
@@ -184,7 +184,7 @@ export function TodoSheet({ visible, onClose, jobs, loadError, onRetry, gapInput
       ) : (
         <View>
           <Text style={styles.help}>
-            Tap <Text style={styles.bold}>Place</Text>, then tap a technician&apos;s day on the schedule. To take a booking off the schedule, tap it → &quot;Back to to-do list&quot;.
+            Tap <Text style={styles.bold}>Place</Text>, then tap a technician&apos;s day on the schedule. To take a booking off the schedule, tap it → &quot;Back to Unscheduled&quot;.
           </Text>
 
           <View style={styles.fitsRow}>
@@ -215,7 +215,7 @@ export function TodoSheet({ visible, onClose, jobs, loadError, onRetry, gapInput
             <ActivityIndicator color={colors.blue600} style={{ marginVertical: 16 }} />
           ) : shown.length === 0 ? (
             <Text style={styles.empty}>
-              {rows.length === 0 ? "Nothing on the to-do list." : `No to-do job fits in ${gapHours} h (jobs without hours always show).`}
+              {rows.length === 0 ? "Nothing unscheduled." : `No unscheduled job fits in ${gapHours} h (jobs without hours always show).`}
             </Text>
           ) : (
             shown.map(({ job, hours, source }) => {
@@ -249,7 +249,7 @@ export function TodoSheet({ visible, onClose, jobs, loadError, onRetry, gapInput
                     style={styles.removeBtn}
                     onPress={() => onRemove(job)}
                     hitSlop={6}
-                    accessibilityLabel={`Take #${job.job_number} off the to-do list`}
+                    accessibilityLabel={`Take #${job.job_number} off Unscheduled`}
                   >
                     <Ionicons name="close" size={18} color={colors.slate500} />
                   </TouchableOpacity>
@@ -274,7 +274,7 @@ export function TodoSheet({ visible, onClose, jobs, loadError, onRetry, gapInput
             <Text style={styles.help}>No open, unscheduled job matches.</Text>
           ) : null}
           {results.map((r) => (
-            <TouchableOpacity key={r.id} style={styles.row} onPress={() => startAdd(r)} accessibilityLabel={`Add #${r.job_number} to the to-do list`}>
+            <TouchableOpacity key={r.id} style={styles.row} onPress={() => startAdd(r)} accessibilityLabel={`Add #${r.job_number} to Unscheduled`}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.rowTitle} numberOfLines={1}>
                   #{r.job_number} {r.title}
