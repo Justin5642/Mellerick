@@ -18,27 +18,32 @@
 // customer book, and every job and schedule (baseline:131). Tightening those
 // policies is the durable fix; this stops the app inviting people in meanwhile.
 
-export type NavItem = { href: string; label: string; tech?: boolean; admin?: boolean };
+export type NavGroup = "work" | "sales" | "money" | "admin";
+export type NavItem = { href: string; label: string; tech?: boolean; admin?: boolean; group: NavGroup };
+
+/** The office/admin menu's sections (UX audit, Dec 2026), in order. */
+export const NAV_GROUP_LABELS: Record<NavGroup, string> = { work: "Work", sales: "Sales", money: "Money", admin: "Admin" };
+const GROUP_ORDER: NavGroup[] = ["work", "sales", "money", "admin"];
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/dashboard/jobs", label: "Jobs", tech: true },
-  { href: "/dashboard/my-jobs", label: "My Jobs", tech: true },
-  { href: "/dashboard/approvals", label: "Approvals" },
-  { href: "/dashboard/schedule", label: "Schedule" },
-  { href: "/dashboard/customers", label: "Customers" },
-  { href: "/dashboard/quotes", label: "Quotes" },
-  { href: "/dashboard/invoices", label: "Invoices" },
-  { href: "/dashboard/supplier-pos", label: "Supplier POs" },
-  { href: "/dashboard/pricing", label: "Pricing" },
-  { href: "/dashboard/inventory", label: "Inventory" },
-  { href: "/dashboard/fleet", label: "Fleet" },
-  { href: "/dashboard/backflow", label: "Backflow Testing", tech: true },
-  { href: "/dashboard/my-licences", label: "My Licences", tech: true },
-  { href: "/dashboard/staff", label: "Staff" },
-  { href: "/dashboard/licences", label: "Licences", admin: true },
-  { href: "/dashboard/reports", label: "Reports" },
-  { href: "/dashboard/settings", label: "Settings" },
+  { href: "/dashboard", label: "Dashboard", group: "work" },
+  { href: "/dashboard/jobs", label: "Jobs", tech: true, group: "work" },
+  { href: "/dashboard/my-jobs", label: "My Jobs", tech: true, group: "work" },
+  { href: "/dashboard/approvals", label: "Approvals", group: "money" },
+  { href: "/dashboard/schedule", label: "Schedule", group: "work" },
+  { href: "/dashboard/customers", label: "Customers", group: "sales" },
+  { href: "/dashboard/quotes", label: "Quotes", group: "sales" },
+  { href: "/dashboard/invoices", label: "Invoices", group: "money" },
+  { href: "/dashboard/supplier-pos", label: "Supplier POs", group: "money" },
+  { href: "/dashboard/pricing", label: "Pricing", group: "sales" },
+  { href: "/dashboard/inventory", label: "Inventory", group: "work" },
+  { href: "/dashboard/fleet", label: "Fleet", group: "work" },
+  { href: "/dashboard/backflow", label: "Backflow Testing", tech: true, group: "work" },
+  { href: "/dashboard/my-licences", label: "My Licences", tech: true, group: "admin" },
+  { href: "/dashboard/staff", label: "Staff", group: "admin" },
+  { href: "/dashboard/licences", label: "Licences", admin: true, group: "admin" },
+  { href: "/dashboard/reports", label: "Reports", group: "money" },
+  { href: "/dashboard/settings", label: "Settings", group: "admin" },
 ];
 
 /** The routes one role may see. One definition, so the sidebar and the
@@ -46,6 +51,17 @@ export const NAV_ITEMS: NavItem[] = [
 export function navItemsFor(role: string | undefined): NavItem[] {
   if (role === "technician") return NAV_ITEMS.filter((i) => i.tech);
   return role === "admin" ? NAV_ITEMS : NAV_ITEMS.filter((i) => !i.admin);
+}
+
+/**
+ * The menu as sections for office and admin: Work, Sales, Money, Admin, each
+ * keeping NAV_ITEMS' own order. A technician gets ONE unlabelled section —
+ * their short list, unchanged.
+ */
+export function navSectionsFor(role: string | undefined): { group: NavGroup | null; label: string | null; items: NavItem[] }[] {
+  const items = navItemsFor(role);
+  if (role === "technician") return [{ group: null, label: null, items }];
+  return GROUP_ORDER.map((g) => ({ group: g, label: NAV_GROUP_LABELS[g], items: items.filter((i) => i.group === g) })).filter((x) => x.items.length > 0);
 }
 
 /** Pages under a technician section that are still office-only. Creating a
