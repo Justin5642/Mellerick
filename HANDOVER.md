@@ -3453,6 +3453,23 @@ From the field-app UX audit. No data, money or role logic changed.
   technicians only; re-read on outbox changes, app focus and every 30 s. A clock-on still queued
   offline isn't shown until it syncs.
 
+**Phone UX pass, phase 2 — offline and polish (2 Dec 2026; no migration, no stream change; phone only, NEXT BUILD).**
+- **Truck loads offline:** a new load (Today's run and the job's Truck loads) is a queued side
+  effect to the existing `POST /api/jobs/[id]/cartage-loads` (idempotent on the client id), shown
+  "Waiting to send" until it syncs; queued loads can't be edited, photographed or signed yet and
+  aren't in the day totals. The last loads view and today's run are cached on the phone (office
+  prices stripped before caching — tested). m³ quick picks 4 / 6 / 8 / 10. Edits, deletes, docket
+  photos and signing still need signal. **Not done:** "Load up / Tip off now" — loads have no such
+  time fields (a migration).
+- **Photos:** each queued photo shows Waiting / Uploading n% / failed — will retry (progress in
+  memory only); "N waiting to upload" on the Photos tab, its menu entry and the Today Photo button.
+- **Sign-off:** missing name / signature / stage shown under the field, not in a pop-up; Complete
+  never greyed out while stages load; "Customer not on site — complete as me" from the customer form.
+- **Accessibility:** roles/labels on the job header, run sheet, load form and sign-off; large-text
+  caps (1.3–1.4×) there.
+- **"To-do list" is "Unscheduled"** on the phone's office Schedule tab too (labels only; still
+  office/admin only — technicians never see it).
+
 **Reports → Time log (27 Nov 2026; no migration, no stream change; web only).**
 Office: "Time log – have what time log was for what job type (e.g. Brodie –
 Sewer), date, hours on site. Need all details." `app/dashboard/reports/time-log`
