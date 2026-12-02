@@ -3499,6 +3499,43 @@ From the field-app UX audit. No data, money or role logic changed.
 - **"To-do list" is "Unscheduled"** on the phone's office Schedule tab too (labels only; still
   office/admin only — technicians never see it).
 
+**Website speed, phase 4 (2 Dec 2026; migration `0132` DRAFT — index-only; web only).**
+Profiled on a scratch Postgres 16 (full chain to 0131) seeded with 5k customers, 8k sites, 20k
+jobs, ~34k bookings, 200k time entries, 60k photos, 40k stage notes, 60k notes (EXPLAIN ANALYZE,
+warm, ms). The schema was already indexed for every page's filters; the one slow shape was
+**contains-search** (`ilike '%word%'`), which no btree can serve.
+| Read | Before | After |
+|---|---|---|
+| Jobs list first page / exact count | 0.03 / 5.8 | same |
+| Jobs search, page (selective word) | 44.1 | 0.23 |
+| Jobs search, exact count | 42.2 | 0.23 |
+| Customer name search | 3.0 | 0.13 |
+| Site name / street / suburb search | 7.0 | 0.02 |
+| Schedule: open jobs page / completed window / their bookings | 1.4 / 6.8 / 11.5 | same |
+| Schedule: clocked-on actuals (60 days) | 7.1 | same |
+| Job page: photos / time for one job | 0.02 / 0.04 | same |
+- **Jobs search** (`lib/jobs-list.ts` `jobSearchFilter`, tested): it OR-ed `status.ilike` and
+  `priority.ilike`, which forced a full scan of jobs on every search; the word is now matched
+  against the known statuses / priorities (`status.in.(…)`), same results, indexable.
+- **`0132_speed_indexes.sql`:** `pg_trgm` (in `extensions`, as Supabase ships it) and GIN trigram
+  indexes on the searched columns — jobs title / description, customers name / company, sites
+  name / address_line1 / suburb, invoices title / customer_po, profiles full_name (Ctrl+K,
+  Invoices search, the Jobs list). Not concurrently (SQL editor); asserted. Gate test
+  `supabase/tests/0132_speed_indexes_test.sql` (each index valid GIN trigram on its column; the
+  planner uses it) — passes on the scratch copy twice, fails naming a dropped index.
+- **Bundles** (`next build`, first-load JS): Schedule 327 → 293 kB (its four on-demand dialogs —
+  cost centre, schedule-existing-job, the board's Schedule dialog, Didn't make it — are separate
+  chunks); job page 308 → 304 kB (Supplier bills tab and the Copy / Save-as-template / Delete
+  dialogs load when first opened). The other job tabs were already `next/dynamic`, and the tabs
+  only mount the open panel, so an unopened tab fetches nothing.
+- **Not changed:** the job page still reads every tab's rows on the server in one parallel batch
+  (each by `job_id`, indexed, sub-millisecond) — moving them into the tabs would cost a round trip
+  per tab open for little gain. The Schedule's open-job read has no date bound on purpose (the
+  List tab shows past-dated open work).
+- **Apply:** paste `0132_speed_indexes.sql` → paste its test, trust only `0132 PASSED` → mark
+  applied, ledger row `('0132','speed_indexes')`. No PowerSync redeploy. Web may deploy before
+  (searches just stay as fast as today until the indexes exist).
+
 **Website UX pass, phase 3b-A — plain errors, in-app confirms, password eye (2 Dec 2026; no migration; web only).**
 - `lib/user-message.ts` `userMessage(err, fallback)` (the web twin of the phone's) at every place
   that showed raw error text (78); route sentences pass through, technical text never shows.
@@ -5171,6 +5208,7 @@ a shippable release.
 | **Job templates** | Justin | `0128` applied 2026-12-02 and recorded in the ledger. Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
 | **Staff licences: check it** | Justin | `0129` applied 2026-12-02 and recorded in the ledger. Log in as a technician and confirm My Licences shows only your own and Licences says it is for admins. Check the admins' `profiles.email` (the Monday summary goes there). |
 | **Password minimum 8** | Justin | Supabase dashboard → Authentication → Providers/Policies → Minimum password length = 8 (the website now asks for 8). |
+| **Search speed: apply 0132** | Justin | Paste `0132_speed_indexes.sql`, then its test; trust only `0132 PASSED`. Ledger row `('0132','speed_indexes')`. |
 | **Rework bookings: apply 0131** | Justin | Paste `0131_booking_rework.sql`, then its test; trust only `0131 PASSED`. Ledger row `('0131','booking_rework')`. |
 | **Supervisor on jobs** | — | `0130` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |

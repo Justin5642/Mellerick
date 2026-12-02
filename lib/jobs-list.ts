@@ -41,7 +41,7 @@ export function latestStageByJob(
 // unindexable term in an OR makes the whole OR a full scan of jobs — twice per
 // search (the page and its exact count): ~44 ms each on 20k jobs. Matching the
 // word against the KNOWN statuses / priorities instead finds the same jobs and
-// leaves title / description (trigram indexes, 0132), job number, customer and
+// leaves title / description (trigram indexes, 0132, draft), job number, customer and
 // site ids — all indexed — so the database answers in well under 1 ms.
 // ---------------------------------------------------------------------------
 
