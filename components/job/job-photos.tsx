@@ -11,7 +11,7 @@ import { buildZip } from "@/lib/zip-store";
 import { photoFileNames, photoZipName } from "@/lib/photo-download";
 import { formatDate } from "@/lib/date";
 import { photoTagColors } from "@/lib/badge-colors";
-import { resizeImageForUpload } from "@/lib/image-resize";
+import { HEIC_NOT_CONVERTED, heicNotConverted, resizeImageForUpload } from "@/lib/image-resize";
 import { getCachedSignedUrl, putCachedSignedUrl } from "@/lib/signed-url-cache";
 import { thumbPathFor } from "@/lib/photo-thumbs";
 import { FileDropZone } from "@/components/ui/file-drop-zone";
@@ -152,10 +152,13 @@ export function JobPhotos({ jobId, photos, onUpdate, currentUserId, readOnly = f
     // says otherwise. On a job where photos are the evidence of what was done,
     // the technician has no reason to look again.
     const failed: string[] = [];
+    // An iPhone HEIC this browser couldn't convert to JPEG (told once per batch).
+    let heicKept = false;
     const uploadOne = async (original: File) => {
       // Resized first (lib/image-resize.ts): the original is what made every
       // later view of this photo slow.
       const file = await resizeImageForUpload(original);
+      if (heicNotConverted(original, file)) heicKept = true;
       const path = `${jobId}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
       const { error: uploadError } = await supabase.storage.from("job-photos").upload(path, file);
       if (uploadError) { failed.push(original.name); return; }
@@ -184,6 +187,7 @@ export function JobPhotos({ jobId, photos, onUpdate, currentUserId, readOnly = f
     } else {
       toast.success(files.length === 1 ? "Photo uploaded" : `${files.length} photos uploaded`);
     }
+    if (heicKept) toast.info(HEIC_NOT_CONVERTED);
     setUploading(false);
     if (inputRef.current) inputRef.current.value = "";
   }

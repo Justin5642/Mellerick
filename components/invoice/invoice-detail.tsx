@@ -32,6 +32,7 @@ import type { InvoiceEvent } from "@/lib/invoice-events";
 import { InvoiceLogList } from "./invoice-log";
 import { billingAddressLines } from "@/lib/customer-address";
 import { InvoiceAttachmentsField, fileToBase64, type PickedAttachment } from "./invoice-attachments-field";
+import { formatBytes, MAX_ATTACHMENT_TOTAL_BYTES } from "@/lib/invoice-attachments";
 import { InvoiceHours } from "./invoice-hours";
 import { pushedMessage, pushFailedMessage, pushToXeroLabel, unpricedPushConfirm } from "@/lib/invoice-actions";
 import { ADMIN_ONLY_HINT } from "@/lib/admin-only";
@@ -77,6 +78,14 @@ export function InvoiceDetail({ invoice, jobSite, xeroConnected, canPushXero = t
   async function sendInvoice(confirmUnpriced = false) {
     if (!sendTo.trim()) {
       toast.error("Enter an email address to send to");
+      return;
+    }
+    // Over the email size limit: say so before anything is encoded or sent (UX audit, Dec 2026).
+    const attachedBytes = attachments.reduce((s, a) => s + a.file.size, 0);
+    if (attachedBytes > MAX_ATTACHMENT_TOTAL_BYTES) {
+      toast.error(
+        `The attachments are ${formatBytes(attachedBytes)} — over the ${formatBytes(MAX_ATTACHMENT_TOTAL_BYTES)} email limit. Remove a file and send again.`
+      );
       return;
     }
     if (includeReport && !reportSelection) {
