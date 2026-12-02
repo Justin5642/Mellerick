@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Jobs: a supervisor / site contact.
 --
--- STATUS: DRAFT — not applied. Paste this file into the Supabase SQL editor,
+-- STATUS: applied 2026-12-02 (gate test passed). Was: Paste this file into the Supabase SQL editor,
 -- then supabase/tests/0130_job_site_contact_test.sql, and trust only its final
 -- "0130 PASSED" row. Then change this line to applied, add the ledger row
 -- ('0130','job_site_contact') and regenerate types. No PowerSync redeploy:

@@ -1,4 +1,4 @@
-// A job's supervisor / site contact (jobs.site_contact_name / _phone, 0130 — draft, not applied yet).
+// A job's supervisor / site contact (jobs.site_contact_name / _phone, 0130, applied 2026-12-02).
 // Emma, 1 Dec 2026: Luxton jobs come with a supervisor; the office records it
 // on New Job, and a new invoice for the job takes the name as its Contact /
 // supervisor (0127, printed as "Attn:").

@@ -218,7 +218,7 @@ export default function NewJobPage() {
       customer_po: normalizeCustomerPo(form.customer_po),
       ...built.columns,
     };
-    // Supervisor / site contact (0130, draft): sent only when typed, so a database
+    // Supervisor / site contact (0130): sent only when typed, so a database
     // without the columns still takes a job with none.
     delete payload.site_contact_name;
     delete payload.site_contact_phone;

@@ -1998,7 +1998,7 @@ OFFERS; the office presses the button. Everything else in the import is unchange
   applied, add the ledger row (`('0125','vendor_order_credits')`), regenerate types.
   The web may deploy before or after. No PowerSync redeploy.
 
-**Office requests, 2 Dec 2026: photos-only invoice attachment, photo downloads, a supervisor on jobs (migration `0130` DRAFT — not applied), repairs kept out of a finished stage's hours (no migration).**
+**Office requests, 2 Dec 2026: photos-only invoice attachment, photo downloads, a supervisor on jobs (migration `0130` applied 2026-12-02, gate test passed), repairs kept out of a finished stage's hours (no migration).**
 Emma (1 Dec 2026) and Justin (2 Dec 2026).
 - **Photos only on the invoice email** (web Send Invoice). The panel (now "Include
   photos or a job report") has **Photos only** / **Full job report**. Photos only
@@ -2022,7 +2022,7 @@ Emma (1 Dec 2026) and Justin (2 Dec 2026).
   **Supervisor / site contact** and **Their phone** (Overview: a Call link). A new
   invoice for the job takes the name as its **Contact / supervisor** (0127 —
   prints "Attn:") until the office types their own. Rules `lib/site-contact.ts`.
-  **Migration `0130_job_site_contact.sql` (DRAFT):** `jobs.site_contact_name`
+  **Migration `0130_job_site_contact.sql` (applied 2026-12-02):** `jobs.site_contact_name`
   (≤ 200), `jobs.site_contact_phone` (≤ 50); not money; existing jobs RLS decides
   who writes (office any job, the crew their own); granted explicitly. Gate test
   `supabase/tests/0130_job_site_contact_test.sql` (office sets it, length checks,
@@ -4976,7 +4976,7 @@ a shippable release.
 | **Invoice log and contact** | — | `0127` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Job templates** | Justin | `0128` applied 2026-12-02 and recorded in the ledger. Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
 | **Staff licences: check it** | Justin | `0129` applied 2026-12-02 and recorded in the ledger. Log in as a technician and confirm My Licences shows only your own and Licences says it is for admins. Check the admins' `profiles.email` (the Monday summary goes there). |
-| **Supervisor on jobs: apply 0130** | Justin | Paste `supabase/migrations/0130_job_site_contact.sql` → paste `supabase/tests/0130_job_site_contact_test.sql` → trust only `0130 PASSED` → ledger row: `insert into supabase_migrations.schema_migrations (version,name) values ('0130','job_site_contact') on conflict do nothing;` → change 0130's STATUS line to applied. No PowerSync redeploy. |
+| **Supervisor on jobs** | — | `0130` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |
 
 ### QA fixture — do not delete
