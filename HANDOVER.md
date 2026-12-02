@@ -3400,6 +3400,38 @@ Rework cost centre (tag only); callbacks are a mistake on the original job
   is applied: the PO tab shows the 0115 card, the crew card hides, Log mistake
   says it isn't switched on, the report and ledgers use 0115's amounts.
 
+**Rework bookings: schedule someone to fix a mistake, and their time is its cost (2 Dec 2026; migration `0131` DRAFT; web only; no PowerSync redeploy).**
+Justin: "schedule a mistake so it goes against the job profit to a cost centre … I still
+have the Below Ground cost centre, but the expense is logged against the mistake … for that
+job, to that technician."
+- **Schedule dialog** (office/admin, `components/job/schedule-job-dialog.tsx`): each booking
+  row has **Rework for a mistake?** — No / the job's mistakes (closed ones hidden) / **+ Log a
+  new mistake…** (category + what went wrong, on the booking's cost centre; an admin can say
+  **whose mistake**, `mistake_responsibility`). Picker `components/job/booking-rework-select.tsx`,
+  reads `lib/booking-rework.ts`. The booking keeps its own cost centre (e.g. Below Ground).
+  Shown as "Rework: …" on the row, **Rework ·** on the board's blocks and "Rework for a
+  mistake" in the Overview's bookings list.
+- **Migration `0131_booking_rework.sql`:** `job_bookings.mistake_id` (→ job_mistakes, set null;
+  guard: same job) and `mistake_cost_lines.booking_id` (the booking a link was made for). Trigger
+  `time_entries_link_rework`: a WORK entry on a day inside the technician's rework booking on
+  that job is linked to the booking's mistake as labour (not if already part of a mistake, or
+  the mistake is closed). Trigger `job_bookings_rework_links`: marking / changing / clearing a
+  booking's mistake removes the links IT made and re-links its technician's time in its days
+  (hand-made links are kept). All SECURITY DEFINER, not executable by clients — technicians just
+  clock on as usual (phone unchanged). 0121's touch / derive WHEN clauses also ignore
+  `mistake_id` (no calendar churn, no job re-derive).
+- **How it counts:** unchanged ledger — linked time is labour in its cost centre and shows as
+  the mistake's cost (Job Ledger "Mistakes" column, Reports → Mistakes, by person for admins).
+- **Before 0131:** the picker hides (a probe read fails); writes never name the column, and
+  retry without it (`isMissingReworkColumn`).
+- **Checked** on scratch Postgres 16 (`/var/tmp/pg129`, chain to 0130): applies twice, gate test
+  `supabase/tests/0131_booking_rework_test.sql` passes (17 scenarios) and fails naming 2 with the
+  link trigger off; 0118–0121 tests and the money sweep still pass. Not checked in a browser.
+- **Apply order:** paste 0131 → paste its test, trust only `0131 PASSED` → mark applied, ledger
+  row `('0131','booking_rework')`. Web may deploy before or after.
+- **Not done:** the phone's office Schedule sheet can't mark rework yet (allowed — schedule
+  parity); the "Didn't make it"/hours tools don't treat rework specially.
+
 **Reports → Time log (27 Nov 2026; no migration, no stream change; web only).**
 Office: "Time log – have what time log was for what job type (e.g. Brodie –
 Sewer), date, hours on site. Need all details." `app/dashboard/reports/time-log`
@@ -5032,6 +5064,7 @@ a shippable release.
 | **Invoice log and contact** | — | `0127` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Job templates** | Justin | `0128` applied 2026-12-02 and recorded in the ledger. Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
 | **Staff licences: check it** | Justin | `0129` applied 2026-12-02 and recorded in the ledger. Log in as a technician and confirm My Licences shows only your own and Licences says it is for admins. Check the admins' `profiles.email` (the Monday summary goes there). |
+| **Rework bookings: apply 0131** | Justin | Paste `0131_booking_rework.sql`, then its test; trust only `0131 PASSED`. Ledger row `('0131','booking_rework')`. |
 | **Supervisor on jobs** | — | `0130` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |
 

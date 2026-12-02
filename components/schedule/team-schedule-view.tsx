@@ -543,6 +543,7 @@ function BlockBody({ entry, tag, reassign, over, view }: BlockBodyProps) {
         )}
         <BookingAttendanceTag booking={booking} inline />
         <AddedByTechnicianTag booking={booking} inline />
+        {booking.mistake_id && <span className="font-extrabold text-rose-700" title="Rework for a mistake — time on it counts as the mistake's cost">Rework · </span>}
         {reassign && <span className="font-extrabold text-rose-700" title="This technician is on leave this day">{NEEDS_REASSIGNING} · </span>}
         {over && (
           <span className="font-extrabold text-amber-700" title={over.text} data-over-hours={over.level}>

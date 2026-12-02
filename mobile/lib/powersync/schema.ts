@@ -246,6 +246,9 @@ const job_bookings = new Table({
   missed_by: column.text,
   missed_reason: column.text,
   missed_note: column.text,
+  // 0131 (DRAFT): rework for a mistake — added by hand; office_job_bookings is
+  // job_bookings.*, tech_job_bookings doesn't name it.
+  mistake_id: column.text,
 }, {
   indexes: {
     job_start: ['job_id', 'starts_at'],

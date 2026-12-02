@@ -356,6 +356,7 @@ export function JobOverview({ job, readOnly = false, bookings, bookingsError, le
                         {b.all_day ? " · All day" : ""}
                       </p>
                       {b.note && <p className="text-xs text-amber-800 whitespace-pre-wrap mt-0.5">Note: {b.note}</p>}
+                      {b.mistake_id && <p className="text-xs font-medium text-rose-700 mt-0.5">Rework for a mistake — time on it counts as the mistake&apos;s cost</p>}
                       <BookingAttendanceTag booking={{ ...b, not_attended: notAttendedIds?.has(b.id) }} className="text-xs mt-0.5 whitespace-normal" />
                       {b.missed_note && <p className="text-xs text-red-700 whitespace-pre-wrap">{b.missed_note}</p>}
                       {!readOnly && (() => {
