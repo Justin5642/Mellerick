@@ -41,6 +41,8 @@ import {
   type DayWorksState,
   type DayWorksWriteResult,
 } from "../../lib/dayWorks";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // Day Works / Hire on the phone (Stage 2, Nov 2026). Justin's workflow 1 (wet
 // hire: hours) and 2 (dry hire: days or engine hours): the crew add the day's
@@ -93,7 +95,7 @@ export function JobDayWorksTab({ jobId }: { jobId: string }) {
       show(await loadDayWorks(jobId));
     } catch (e) {
       if (isOfflineError(e)) setStatus({ kind: "offline" });
-      else setStatus({ kind: "error", message: e instanceof Error ? e.message : "Couldn't load Day Works." });
+      else setStatus({ kind: "error", message: userMessage(e, "Couldn't load Day Works.") });
     }
   }, [jobId, show]);
 
@@ -122,7 +124,7 @@ export function JobDayWorksTab({ jobId }: { jobId: string }) {
       setDraft(null);
       afterWrite(res, draft.id ? "Entry updated" : "Entry added");
     } catch (e) {
-      Alert.alert("Not saved", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Not saved: ${userMessage(e, "Try again.")}`);
     } finally {
       setSaving(false);
     }
@@ -139,7 +141,7 @@ export function JobDayWorksTab({ jobId }: { jobId: string }) {
           try {
             show(await deleteDayWorksEntry(jobId, e.id));
           } catch (err) {
-            Alert.alert("Not deleted", err instanceof Error ? err.message : "Try again.");
+            toast.error(`Not deleted: ${userMessage(err, "Try again.")}`);
           } finally {
             setBusyId(null);
           }
@@ -364,7 +366,7 @@ export function JobDayWorksTab({ jobId }: { jobId: string }) {
           onSigned={(res) => {
             setSigning(null);
             show(res);
-            Alert.alert("Signed off", "This entry is now locked.");
+            toast.success("Signed off. This entry is now locked.");
           }}
         />
       )}
@@ -567,7 +569,7 @@ function SignOffScreen({ jobId, entry, onCancel, onSigned }: { jobId: string; en
     try {
       onSigned(await signDayWorksEntry(jobId, entry.id, name.trim(), dataUrl));
     } catch (e) {
-      Alert.alert("Not signed", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Not signed: ${userMessage(e, "Try again.")}`);
     } finally {
       setSaving(false);
     }

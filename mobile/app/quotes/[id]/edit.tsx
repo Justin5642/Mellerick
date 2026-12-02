@@ -11,6 +11,8 @@ import { LineItemsEditor, type EditableItem } from "../../../components/finance/
 import { getQuote, type QuoteDetail } from "../../../lib/data/reads/finance";
 import { ScreenError } from "../../../design/components/ScreenError";
 import { localDateKey } from "../../../lib/date";
+import { userMessage, QUEUED_MESSAGE } from "../../../lib/userMessage";
+import { toast } from "../../../components/Toast";
 
 export default function EditQuoteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -69,7 +71,7 @@ export default function EditQuoteScreen() {
         // The detail is read from the local DB, which the outbox does not touch
         // until the write reaches the server — so it will still show the OLD
         // figures. Say so rather than let that read like a saved edit.
-        Alert.alert("Saved offline", "The changes are queued and will sync when you're back online.");
+        toast.success(QUEUED_MESSAGE);
         router.replace(`/quotes/${id}`);
       } else if ((await writeOutcome(id)) === "failed") {
         // Online but the server rejected the update. Stay on the form with the
@@ -82,7 +84,7 @@ export default function EditQuoteScreen() {
     } catch (e) {
       // A rejected save used to be discarded here: the button went back to
       // "Save changes" and the user stayed on a form they believed had saved.
-      Alert.alert("Couldn't save the quote", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't save the quote: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSaving(false);
     }

@@ -1,5 +1,5 @@
 import { View, Text, StyleSheet, TouchableOpacity, Linking } from "react-native";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { useLocationTracking } from "../../lib/location-tracking";
 import { autoClockMessage } from "../../lib/autoClockMessage";
 
@@ -27,6 +27,6 @@ const styles = StyleSheet.create({
   warn: { backgroundColor: colors.orange100 },
   off: { backgroundColor: colors.slate100 },
   text: { flex: 1, fontSize: 13, color: colors.slate700 },
-  button: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, backgroundColor: "#fff" },
+  button: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, backgroundColor: "#fff", minHeight: MIN_TOUCH, justifyContent: "center" },
   buttonText: { fontSize: 14, fontWeight: "700", color: colors.blue600 },
 });

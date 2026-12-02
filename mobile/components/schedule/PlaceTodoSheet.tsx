@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { KeyboardSheet } from "../KeyboardSheet";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { bookingCostCentreProblem, defaultBookingCostCentre, type BookingLineOption, type CompanyCostCentreOption } from "../../lib/bookingCostCentre";
 import { loadCompanyCostCentres, loadJobLines } from "../../lib/bookingCostCentreOptions";
 import { CostCentrePicker } from "./CostCentrePicker";
@@ -62,10 +62,10 @@ export function PlaceTodoSheet({ request, onCancel, onBook }: Props) {
       title={request?.title ?? ""}
       footer={
         <View style={styles.actions}>
-          <TouchableOpacity style={styles.cancelBtn} onPress={onCancel}>
+          <TouchableOpacity accessibilityRole="button" style={styles.cancelBtn} onPress={onCancel}>
             <Text style={styles.cancelText}>Cancel</Text>
           </TouchableOpacity>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             style={[styles.doneBtn, !!problem && styles.doneBtnDisabled]}
             disabled={!!problem}
             onPress={() => picked && onBook({ id: picked.id, name: picked.name })}
@@ -104,9 +104,9 @@ const styles = StyleSheet.create({
   label: { fontSize: 12, fontWeight: "700", color: colors.slate500, textTransform: "uppercase" },
   hint: { fontSize: 12, color: colors.slate400 },
   actions: { flexDirection: "row", gap: 10 },
-  cancelBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.bg, alignItems: "center", borderWidth: 1, borderColor: colors.border },
+  cancelBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.bg, alignItems: "center", borderWidth: 1, borderColor: colors.border, minHeight: MIN_TOUCH, justifyContent: "center" },
   cancelText: { color: colors.slate700, fontWeight: "600", fontSize: 14 },
-  doneBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.blue600, alignItems: "center" },
+  doneBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.blue600, alignItems: "center", minHeight: MIN_TOUCH, justifyContent: "center" },
   doneBtnDisabled: { opacity: 0.5 },
   doneText: { color: "#fff", fontWeight: "700", fontSize: 14 },
 });

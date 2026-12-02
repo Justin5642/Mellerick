@@ -10,6 +10,8 @@ import { listInventory, type InventoryItem } from "../lib/data/reads/inventory";
 import { lowStockItems } from "../lib/inventoryStock";
 import { useInventory } from "../lib/data/hooks/useInventory";
 import { useWriteOutcome } from "../lib/data/hooks/useWriteOutcome";
+import { userMessage } from "../lib/userMessage";
+import { toast } from "../components/Toast";
 
 interface Draft {
   id: string | null;
@@ -116,7 +118,7 @@ export default function InventoryScreen() {
         }
       }
     } catch (e) {
-      Alert.alert("Couldn't save the item", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't save the item: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSaving(false);
     }

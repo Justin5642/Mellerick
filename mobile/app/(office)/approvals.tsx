@@ -21,6 +21,8 @@ import {
   type UnbilledVariation,
 } from "../../lib/unbilledVariations";
 import { ApplyHourlyRateSheet } from "../../components/approvals/apply-hourly-rate-sheet";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../../components/Toast";
 
 interface ApprovalJob {
   id: string;
@@ -152,7 +154,7 @@ export default function ApprovalsScreen() {
         Alert.alert("Job approved", approvalMessage(result));
       }
     } catch (e) {
-      Alert.alert("Couldn't approve", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't approve: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSavingId(null);
     }
@@ -169,9 +171,9 @@ export default function ApprovalsScreen() {
     try {
       await approvals.sendBackJob({ jobId, note });
       setJobs((j) => j.filter((x) => x.id !== jobId));
-      Alert.alert("Sent back", "The job was reopened — the crew see your note on the job.");
+      toast.success("Sent back. The job was reopened — the crew see your note on the job.");
     } catch (e) {
-      Alert.alert("Couldn't send back", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't send back: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSavingId(null);
     }

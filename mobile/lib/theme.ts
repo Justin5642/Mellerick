@@ -40,3 +40,11 @@ export const statusColors: Record<string, { bg: string; text: string }> = {
   cancelled: { bg: colors.red100, text: colors.red600 },
   on_hold: { bg: colors.slate100, text: colors.slate500 },
 };
+
+// Touch targets (UX audit, Dec 2026). Apple's and Google's minimum is 44 pt /
+// 48 dp; the crew wear gloves, so the main on-site actions (Clock on/off, Add
+// photo, Finish job) are 56. Nothing the crew must act on is smaller than
+// MIN_TOUCH, and nothing they must read to act is smaller than MIN_ACTION_TEXT.
+export const MIN_TOUCH = 44;
+export const MAIN_ACTION_HEIGHT = 56;
+export const MIN_ACTION_TEXT = 14;

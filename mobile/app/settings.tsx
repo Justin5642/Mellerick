@@ -9,6 +9,8 @@ import { ScreenError } from "../design/components/ScreenError";
 import { useSettings } from "../lib/data/hooks/useSettings";
 import { unwrap } from "../lib/data/reads/unwrap";
 import { listVariationTypes, listCostCentreTemplates, type VariationType, type CostCentreTemplate } from "../lib/data/reads/settings";
+import { userMessage } from "../lib/userMessage";
+import { toast } from "../components/Toast";
 
 interface Integrations {
   xero: string | null; // tenant name, or null
@@ -78,7 +80,7 @@ export default function SettingsScreen() {
       setDraft(null);
       await load();
     } catch (e) {
-      Alert.alert("Couldn't save", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't save: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSaving(false);
     }
@@ -89,7 +91,7 @@ export default function SettingsScreen() {
       await settings.setVariationTypeActive(vt.id, !vt.is_active);
       setVTypes((prev) => prev.map((v) => (v.id === vt.id ? { ...v, is_active: !v.is_active } : v)));
     } catch (e) {
-      Alert.alert("Couldn't update", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't update: ${userMessage(e, "Please try again.")}`);
     }
   }
 
@@ -102,7 +104,7 @@ export default function SettingsScreen() {
       setCcDraft(null);
       await load();
     } catch (e) {
-      Alert.alert("Couldn't save", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't save: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSaving(false);
     }
@@ -112,7 +114,7 @@ export default function SettingsScreen() {
       await settings.setCostCentreTemplateActive(cc.id, !cc.is_active);
       setCostCentres((prev) => prev.map((c) => (c.id === cc.id ? { ...c, is_active: !c.is_active } : c)));
     } catch (e) {
-      Alert.alert("Couldn't update", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't update: ${userMessage(e, "Please try again.")}`);
     }
   }
   const ccGroups = Array.from(new Set(costCentres.map((c) => c.group_name)));

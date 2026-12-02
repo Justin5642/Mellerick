@@ -4,6 +4,8 @@ import { supabase } from "./supabase";
 import { postSiteLocation } from "./siteLocation";
 import type { ClockFix } from "./clockFix";
 import { SITE_PIN_MAX_ACCURACY_M } from "./dwellPrompt";
+import { userMessage } from "./userMessage";
+import { toast } from "../components/Toast";
 
 // "This site has no map location — save where you are now?" (Justin's
 // notebook list, 20 Nov 2026). Auto clock-on needs the site's pin
@@ -84,8 +86,8 @@ export async function offerSitePinAfterClockOn(jobId: string, fix: ClockFix | nu
           text: "Save location",
           onPress: () => {
             postSiteLocation(jobId, fix)
-              .then(() => Alert.alert("Site location saved", "Auto clock-on will work at this site from now on."))
-              .catch((e) => Alert.alert("Couldn't save the location", e instanceof Error ? e.message : "Try again from the job's Overview."));
+              .then(() => toast.success("Site location saved. Auto clock-on will work at this site from now on."))
+              .catch((e) => toast.error(`Couldn't save the location: ${userMessage(e, "Try again from the job's Overview.")}`));
           },
         },
       ]

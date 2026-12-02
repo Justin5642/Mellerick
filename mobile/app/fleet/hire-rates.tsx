@@ -8,6 +8,8 @@ import { HireSetupSheet } from "../../components/fleet/HireSetupSheet";
 import { MoneyText } from "../../design/components/MoneyText";
 import { RoleGate } from "../../design/guards/RoleGate";
 import { addHireAttachment, loadHireRates, updateHireAttachment, type HireAttachment, type HireRates } from "../../lib/fleetOffice";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../../components/Toast";
 
 // Fleet → Hire rates on the phone (office/admin; registered only in the office
 // route group). The web's components/fleet/fleet-hire-rates.tsx and
@@ -31,7 +33,7 @@ export default function HireRatesScreen() {
       setError(null);
       setData(await loadHireRates());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't load the hire rates.");
+      setError(userMessage(e, "Couldn't load the hire rates."));
     } finally {
       setRefreshing(false);
     }
@@ -50,7 +52,7 @@ export default function HireRatesScreen() {
       setNewRate("");
       await load();
     } catch (e) {
-      Alert.alert("Couldn't add the attachment", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't add the attachment: ${userMessage(e, "Please try again.")}`);
     } finally {
       setBusy(false);
     }
@@ -66,7 +68,7 @@ export default function HireRatesScreen() {
       setEditing(null);
       await load();
     } catch (e) {
-      Alert.alert("Couldn't save the attachment", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't save the attachment: ${userMessage(e, "Please try again.")}`);
     } finally {
       setBusy(false);
     }

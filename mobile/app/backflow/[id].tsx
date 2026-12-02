@@ -21,6 +21,8 @@ import {
   DUE_STATUS_LABELS,
   DUE_STATUS_COLORS,
 } from "../../lib/backflow";
+import { userMessage, QUEUED_MESSAGE } from "../../lib/userMessage";
+import { toast } from "../../components/Toast";
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 
@@ -105,11 +107,11 @@ export default function BackflowDeviceScreen() {
             setRemoving(true);
             try {
               const { synced } = await backflow.deactivateDevice(device.id);
-              if (!synced) Alert.alert("Saved on this phone", "The device comes off the register when the phone is back online.");
+              if (!synced) toast.success(QUEUED_MESSAGE);
               if (router.canGoBack()) router.back();
               else router.replace("/backflow/list");
             } catch (e) {
-              Alert.alert("Couldn't delete the device", e instanceof Error ? e.message : "Please try again.");
+              toast.error(`Couldn't delete the device: ${userMessage(e, "Please try again.")}`);
             } finally {
               setRemoving(false);
             }

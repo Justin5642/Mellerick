@@ -30,6 +30,7 @@ import { SyncStatusPill } from "../design/components/SyncStatusPill";
 import { ScreenError } from "../design/components/ScreenError";
 import { ScreenBackButton } from "../components/ScreenBackButton";
 import { colors } from "../lib/theme";
+import { ToastHost } from "../components/Toast";
 
 // Floating, app-wide sync indicator: invisible when synced, "Syncing N…" while
 // writes are in flight, and a tappable "N not synced · Retry" when writes have
@@ -220,6 +221,7 @@ function RootLayout() {
               <StatusBar style="dark" />
               <RootNavigation />
               <SyncStatusOverlay />
+              <ToastHost />
             </LocationTrackingProvider>
           </PowerSyncProvider>
         </DataProvider>

@@ -7,6 +7,8 @@ import { RoleGate } from "../../design/guards/RoleGate";
 import { useCustomers } from "../../lib/data/hooks/useCustomers";
 import { openExternalUrl } from "../../lib/open-external-url";
 import { formatPin, geocodeSiteAddress, pinFixProblem, siteAddress, type SiteAddressParts } from "../../lib/officeActions";
+import { userMessage, QUEUED_MESSAGE } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // "Set pin" on a site (office/admin) — the phone's version of the web's
 // SitePinButton / SiteLocationDialog. The binary has no map module
@@ -58,9 +60,9 @@ function SitePinButtonInner({ site, onSaved }: { site: PinnableSite; onSaved: (l
             try {
               const { synced } = await writes.setSitePin(site.id, lat, lng);
               onSaved(lat, lng);
-              if (!synced) Alert.alert("Saved on this phone", "The pin reaches the office when the phone is back online.");
+              if (!synced) toast.success(QUEUED_MESSAGE);
             } catch (e) {
-              Alert.alert("Couldn't save the pin", e instanceof Error ? e.message : "Please try again.");
+              toast.error(`Couldn't save the pin: ${userMessage(e, "Please try again.")}`);
             }
           },
         },
@@ -79,7 +81,7 @@ function SitePinButtonInner({ site, onSaved }: { site: PinnableSite; onSaved: (l
       const found = await geocodeSiteAddress(address);
       askToSave(found.lat, found.lng, found.display ?? address);
     } catch (e) {
-      const why = e instanceof Error ? e.message : "Please try again.";
+      const why = userMessage(e, "Please try again.");
       Alert.alert("Couldn't place the address", `${why}\n\nNew estate streets often aren't mapped house by house yet — stand on site and use "Where I am now", or drop the pin on the website's map.`);
     } finally {
       setBusy(null);

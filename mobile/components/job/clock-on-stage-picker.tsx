@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from "reac
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { KeyboardSheet } from "../KeyboardSheet";
 import { manualClockOnCostCentre, type BookingWindow } from "../../lib/bookings";
 import { listJobClockStages, type ClockStage } from "../../lib/data/reads/clockStages";
@@ -329,7 +329,7 @@ export function useClockOnTarget(
             multiline
           />
           <View style={styles.photoRow}>
-            <TouchableOpacity style={styles.photoBtn} onPress={() => void takePhoto()} accessibilityLabel="Take a photo">
+            <TouchableOpacity accessibilityRole="button" style={styles.photoBtn} onPress={() => void takePhoto()} accessibilityLabel="Take a photo">
               <Ionicons name="camera-outline" size={18} color={colors.blue600} />
               <Text style={styles.photoBtnText}>{newPhoto ? "Retake photo" : "Take a photo"}</Text>
             </TouchableOpacity>
@@ -356,7 +356,7 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, fontSize: 16, color: colors.slate900, backgroundColor: "#fff" },
   inputMulti: { minHeight: 70, textAlignVertical: "top" },
   photoRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  photoBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: colors.slate100 },
+  photoBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: colors.slate100, minHeight: MIN_TOUCH, justifyContent: "center" },
   photoBtnText: { fontSize: 15, fontWeight: "600", color: colors.blue600 },
   thumb: { width: 48, height: 48, borderRadius: 6 },
   footer: { flexDirection: "row", gap: 10 },

@@ -8,6 +8,8 @@ import { KeyboardSheet, KEYBOARD_SHEET_INPUT_FONT_SIZE } from "../KeyboardSheet"
 import { dateKeyInBusinessTZ } from "../../lib/date";
 import { PAYMENT_METHODS, canRecordPayment, parsePayment, paymentMethodLabel } from "../../lib/invoicePayments";
 import { recordInvoicePayment, removeInvoicePayment, type InvoicePaymentRow, type InvoicePaymentsState } from "../../lib/invoiceOffice";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // The invoice's Payments card on the phone — the web's (components/invoice/
 // invoice-payments.tsx) over the same routes. Online only: invoice_payments is
@@ -66,7 +68,7 @@ export function InvoicePayments({
       Alert.alert("Payment recorded", r.status === "paid" ? "The invoice is paid in full." : "The balance below is what's still owing.");
       onChanged();
     } catch (e) {
-      Alert.alert("Not saved", e instanceof Error ? e.message : "The payment could not be saved. Please try again.");
+      toast.error(`Not saved: ${userMessage(e, "The payment could not be saved. Please try again.")}`);
     } finally {
       setSaving(false);
     }
@@ -83,7 +85,7 @@ export function InvoicePayments({
             await removeInvoicePayment(invoiceId, p.id);
             onChanged();
           } catch (e) {
-            Alert.alert("Not removed", e instanceof Error ? e.message : "That payment could not be removed.");
+            toast.error(`Not removed: ${userMessage(e, "That payment could not be removed.")}`);
           }
         },
       },

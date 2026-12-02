@@ -8,6 +8,8 @@ import { useCustomers } from "../lib/data/hooks/useCustomers";
 import { useWriteOutcome } from "../lib/data/hooks/useWriteOutcome";
 import { CustomerFormSheet } from "../components/customer/customer-form";
 import { ScreenError } from "../design/components/ScreenError";
+import { userMessage, QUEUED_MESSAGE } from "../lib/userMessage";
+import { toast } from "../components/Toast";
 
 const PAGE = 50;
 
@@ -109,7 +111,7 @@ export default function CustomersScreen() {
         if (!synced) {
           // Offline: the detail read can't see the queued row yet (D10). Confirm
           // + refresh the list rather than land on a "not found" screen.
-          Alert.alert("Saved offline", "The customer is queued and will appear once you're back online.");
+          toast.success(QUEUED_MESSAGE);
           await search(query);
         } else if ((await writeOutcome(id)) === "failed") {
           Alert.alert("Couldn't save the customer", "The server rejected it — it's queued and will retry. Check the sync status for details.");
@@ -117,7 +119,7 @@ export default function CustomersScreen() {
           router.push(`/customers/${id}`);
         }
       } catch (e) {
-        Alert.alert("Couldn't save the customer", e instanceof Error ? e.message : "Please try again.");
+        toast.error(`Couldn't save the customer: ${userMessage(e, "Please try again.")}`);
       }
     },
     [query, search, writeOutcome, router]

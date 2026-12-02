@@ -12,6 +12,8 @@ import { listAssignableStaff, type AssignableStaff } from "../lib/data/reads/sch
 import { useFleet } from "../lib/data/hooks/useFleet";
 import { useWriteOutcome } from "../lib/data/hooks/useWriteOutcome";
 import { useIsAdmin, useIsOfficeOrAdmin } from "../design/guards/useRole";
+import { userMessage } from "../lib/userMessage";
+import { toast } from "../components/Toast";
 
 const CATEGORIES = ["vehicle", "machinery", "tool", "other"] as const;
 
@@ -104,7 +106,7 @@ export default function FleetScreen() {
       setInactive((prev) => prev.filter((it) => it.id !== item.id));
       await load();
     } catch (e) {
-      Alert.alert("Couldn't reactivate", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't reactivate: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSaving(false);
     }
@@ -122,7 +124,7 @@ export default function FleetScreen() {
       setAssignFor(null);
       await load();
     } catch (e) {
-      Alert.alert("Couldn't assign", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't assign: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSaving(false);
     }

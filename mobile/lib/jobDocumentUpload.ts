@@ -3,6 +3,7 @@ import { OfficeApiError, officeApi } from "./officeApi";
 import { prepareImage } from "./imageUpload";
 import { pickDocuments, isPickedImage, formatPickedBytes, type PickedFile } from "./documentPicker";
 import type { DocumentFolder } from "./documentFolders";
+import { userMessage } from "./userMessage";
 
 // Job documents from the phone — technicians on the job AND office (Dec 2026:
 // Justin wants the crew to upload camera inspection reports "off their phones
@@ -89,7 +90,7 @@ export async function pickJobDocument(): Promise<{ ok: true; file: PickedFile } 
   try {
     files = await pickDocuments({ types: DOCUMENT_PICKER_TYPES });
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Couldn't open your files." };
+    return { ok: false, error: userMessage(e, "Couldn't open your files.") };
   }
   if (!files) return null;
   const problem = documentUploadProblem(files[0]);

@@ -8,6 +8,8 @@ import { RoleGate } from "../../design/guards/RoleGate";
 import { cryptoIdGen } from "../../lib/data/ids";
 import { DEFAULT_COST_CENTRE_BY_TYPE, HIRE_TYPE_LABELS, HIRE_UNITS_BY_TYPE, HIRE_UNIT_LABELS, floatMoveCharge, type HireType } from "../../lib/hireLabels";
 import { blankHireRow, hireFormRow, hireSetupProblem, loadHireSetup, saveHireSetup, withHireType, type HireFormRow } from "../../lib/fleetOffice";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // Fleet → Hire setup for one machine on the phone (office/admin): the web's
 // components/fleet/equipment-hire-dialog.tsx. How the machine is charged as
@@ -48,7 +50,7 @@ export function HireSetupSheet({
         setCentres(s.costCentres);
         setRows(s.options.length > 0 ? s.options.map(hireFormRow) : [blankHireRow(cryptoIdGen.newId())]);
       })
-      .catch((e) => live && setError(e instanceof Error ? e.message : "Couldn't load the hire setup."));
+      .catch((e) => live && setError(userMessage(e, "Couldn't load the hire setup.")));
     return () => { live = false; };
   }, [visible, equipmentId]);
 
@@ -64,7 +66,7 @@ export function HireSetupSheet({
       onSaved?.();
       onClose();
     } catch (e) {
-      Alert.alert("Couldn't save the hire setup", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't save the hire setup: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSaving(false);
     }

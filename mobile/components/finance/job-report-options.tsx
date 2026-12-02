@@ -15,6 +15,8 @@ import {
   type JobReportDraft,
   type JobReportRequest,
 } from "../../lib/invoiceSend";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // The phone's "Include job report and photos" panel, mirroring the web
 // dialog's (components/invoice/job-report-options.tsx): the draft from
@@ -59,7 +61,7 @@ export function JobReportOptions({
         setSelected(new Set(d.photos.map((p) => p.id)));
         setIncludeSignature(!!d.signature);
       } catch (e) {
-        if (!cancelled) setLoadError(e instanceof Error ? e.message : "Could not load the job report.");
+        if (!cancelled) setLoadError(userMessage(e, "Could not load the job report."));
       }
     })();
     return () => {
@@ -89,7 +91,7 @@ export function JobReportOptions({
       setPreview({ uri, base64 });
       if (notice) Alert.alert("Some photos left out", notice);
     } catch (e) {
-      Alert.alert("Couldn't make the preview", e instanceof Error ? e.message : "The job report could not be made.");
+      toast.error(`Couldn't make the preview: ${userMessage(e, "The job report could not be made.")}`);
     } finally {
       setPreviewing(false);
     }

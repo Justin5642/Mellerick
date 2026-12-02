@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from "react-native";
 import { KeyboardSheet, KEYBOARD_SHEET_INPUT_FONT_SIZE } from "../KeyboardSheet";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import {
   bookedDayKeys,
   canFlagMissed,
@@ -223,8 +223,8 @@ const styles = StyleSheet.create({
   confirm: { backgroundColor: colors.red600, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 20 },
   confirmDisabled: { opacity: 0.5 },
   confirmText: { fontSize: 15, color: colors.white, fontWeight: "700" },
-  button: { alignSelf: "flex-start", borderWidth: 1, borderColor: colors.red600, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 12, marginTop: 8 },
-  buttonText: { fontSize: 13, color: colors.red600, fontWeight: "700" },
+  button: { alignSelf: "flex-start", borderWidth: 1, borderColor: colors.red600, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 12, marginTop: 8, minHeight: MIN_TOUCH, justifyContent: "center" },
+  buttonText: { fontSize: 14, color: colors.red600, fontWeight: "700" },
   flagged: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 8, backgroundColor: colors.red100, borderRadius: 8, padding: 8 },
   flaggedText: { flex: 1, fontSize: 13, color: colors.red600, fontWeight: "600" },
   undo: { fontSize: 13, color: colors.blue600, fontWeight: "700" },

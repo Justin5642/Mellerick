@@ -21,6 +21,8 @@ import { normalizeCustomerPo } from "../../lib/customerPo";
 import { claimColumns, emptyClaimDraft, type ClaimDraft } from "../../lib/progressClaim";
 import { CustomerPoField } from "../../components/finance/customer-po-field";
 import { ProgressClaimFields } from "../../components/finance/progress-claim-fields";
+import { userMessage, QUEUED_MESSAGE } from "../../lib/userMessage";
+import { toast } from "../../components/Toast";
 
 interface UnbilledVariation { id: string; name: string; description: string; unitPrice: number }
 
@@ -164,7 +166,7 @@ export default function NewInvoiceScreen() {
         reconcile: jobId ? { markVariationIds } : null,
       });
       if (!synced) {
-        Alert.alert("Saved offline", "The draft invoice is queued and will sync when you're back online.");
+        toast.success(QUEUED_MESSAGE);
         router.back();
       } else if ((await writeOutcome(result)) === "failed") {
         // Online but the server rejected the write — don't navigate to a detail
@@ -175,7 +177,7 @@ export default function NewInvoiceScreen() {
         router.replace(`/invoices/${result}`);
       }
     } catch (e) {
-      Alert.alert("Couldn't create invoice", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't create invoice: ${userMessage(e, "Please try again.")}`);
     } finally {
       setSaving(false);
     }

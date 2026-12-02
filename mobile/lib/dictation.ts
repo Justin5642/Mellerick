@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { userMessage } from "./userMessage";
 
 // Speech-to-text on the phone itself (Apple / Google speech recognition — the
 // same engine as keyboard dictation), replacing the old record -> upload ->
@@ -168,7 +169,7 @@ export function useDictation(onDone: (result: DictationResult) => void) {
       } catch (e) {
         activeOwner = null;
         setListening(false);
-        setError(e instanceof Error ? e.message : "Couldn't start dictation.");
+        setError(userMessage(e, "Couldn't start dictation."));
         return false;
       }
       return true;

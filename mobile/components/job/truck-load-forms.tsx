@@ -28,6 +28,8 @@ import {
   type TruckLoadsState,
   type TruckLoadsWriteResult,
 } from "../../lib/truckLoads";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // The truck-load form and the builder's sign-off, shared by the job's Day
 // Works → Truck loads section (./truck-loads.tsx) and the driver's run sheet
@@ -140,11 +142,11 @@ export function TruckLoadSheet({ jobId, draft, setDraft, form, onSaved, onClose 
         try {
           onSaved(await uploadDocketPhoto(jobId, loadId, docket));
         } catch (e) {
-          Alert.alert("Load saved, docket photo not", `${e instanceof Error ? e.message : "Try again."} Use "Add docket photo" on the load.`);
+          toast.error(`Load saved, docket photo not: ${`${userMessage(e, "Try again.")} Use "Add docket photo" on the load.`}`);
         }
       }
     } catch (e) {
-      Alert.alert("Not saved", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Not saved: ${userMessage(e, "Try again.")}`);
     } finally {
       setSaving(false);
     }
@@ -284,7 +286,7 @@ export function SignLoadsScreen({ jobId, date, loads, siteLabel, onCancel, onSig
     try {
       onSigned(await signTruckLoads(jobId, loads.map((l) => l.id), name.trim(), dataUrl));
     } catch (e) {
-      Alert.alert("Not signed", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Not signed: ${userMessage(e, "Try again.")}`);
     } finally {
       setSaving(false);
     }

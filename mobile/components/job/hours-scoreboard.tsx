@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../../lib/supabase";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { describeReadFailure } from "../../design/components/ScreenError";
 import { getJobAllocatedHours, listJobWorkTimeEntries } from "../../lib/data/reads/hoursScoreboard";
 
@@ -199,7 +199,7 @@ export function JobHoursScoreboard({ job, currentUserId }: { job: JobLite; curre
               <Text style={styles.overtimeTitle}>Why did this job go over?</Text>
               <View style={styles.categoryRow}>
                 {CATEGORIES.map((c) => (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     key={c.key}
                     style={[styles.categoryChip, category === c.key && styles.categoryChipActive]}
                     onPress={() => setCategory(c.key)}
@@ -215,14 +215,14 @@ export function JobHoursScoreboard({ job, currentUserId }: { job: JobLite; curre
                 placeholder="Add a bit more detail (optional)..."
                 multiline
               />
-              <TouchableOpacity style={styles.submitButton} onPress={submitReason} disabled={saving}>
+              <TouchableOpacity accessibilityRole="button" style={styles.submitButton} onPress={submitReason} disabled={saving}>
                 <Text style={styles.submitButtonText}>{saving ? "Saving..." : "Log Reason"}</Text>
               </TouchableOpacity>
             </>
           ) : (
             <>
               <Text style={styles.overtimeTitle}>You&apos;ve used all the allocated hours for this job.</Text>
-              <TouchableOpacity style={styles.submitButton} onPress={() => setShowForm(true)}>
+              <TouchableOpacity accessibilityRole="button" style={styles.submitButton} onPress={() => setShowForm(true)}>
                 <Text style={styles.submitButtonText}>Log a reason</Text>
               </TouchableOpacity>
             </>
@@ -261,9 +261,9 @@ const styles = StyleSheet.create({
   overtimeLoggedTitle: { fontSize: 11, fontWeight: "700", color: colors.slate500, textTransform: "uppercase" },
   overtimeLoggedText: { fontSize: 13, color: colors.slate700, marginTop: 4 },
   categoryRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 8 },
-  categoryChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  categoryChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, minHeight: MIN_TOUCH, justifyContent: "center" },
   categoryChipActive: { backgroundColor: colors.blue600, borderColor: colors.blue600 },
-  categoryChipText: { fontSize: 12, fontWeight: "600", color: colors.slate700 },
+  categoryChipText: { fontSize: 14, fontWeight: "600", color: colors.slate700 },
   categoryChipTextActive: { color: "#fff" },
   input: {
     borderWidth: 1,
@@ -278,6 +278,6 @@ const styles = StyleSheet.create({
     textAlignVertical: "top",
     marginBottom: 8,
   },
-  submitButton: { backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 10, alignItems: "center" },
-  submitButtonText: { color: "#fff", fontWeight: "600", fontSize: 13 },
+  submitButton: { backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 10, alignItems: "center", minHeight: MIN_TOUCH, justifyContent: "center" },
+  submitButtonText: { color: "#fff", fontWeight: "600", fontSize: 14 },
 });

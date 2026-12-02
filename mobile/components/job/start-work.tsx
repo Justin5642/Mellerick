@@ -19,6 +19,8 @@ import {
   startWorkQuestion,
   type StartStage,
 } from "../../lib/selfStartBooking";
+import { userMessage } from "../../lib/userMessage";
+import { toast } from "../Toast";
 
 // "Start work on this job" — on a job a technician is NOT on (Justin, 25 Nov
 // 2026): "they can pop in and see a job needs something done … search the
@@ -51,7 +53,7 @@ export function StartWorkButton({
   async function openPicker() {
     if (loading) return;
     if (!(await netInfoConnectivity.isOnline())) {
-      Alert.alert("Starting work needs signal", "Try again when you have signal — the booking is made on the server before you clock on.");
+      toast.error("Starting work needs signal. Try again when you have signal — the booking is made on the server before you clock on.");
       return;
     }
     setLoading(true);
@@ -65,7 +67,7 @@ export function StartWorkButton({
       setPicked(preselectedStartStage(res.stages));
       setOpen(true);
     } catch (e) {
-      Alert.alert("Couldn't load the job's cost centres", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Couldn't load the job's cost centres: ${userMessage(e, "Try again.")}`);
     } finally {
       setLoading(false);
     }
@@ -101,7 +103,7 @@ export function StartWorkButton({
       onStarted(res.booking, startStageLabel(stage));
       void offerSitePinAfterClockOn(jobId, fix);
     } catch (e) {
-      Alert.alert("Couldn't start work", e instanceof Error ? e.message : "Try again.");
+      toast.error(`Couldn't start work: ${userMessage(e, "Try again.")}`);
     } finally {
       setBusy(false);
     }

@@ -13,6 +13,8 @@ import { useJobEdit } from "../../lib/data/hooks/useJobEdit";
 import { useWriteOutcome } from "../../lib/data/hooks/useWriteOutcome";
 import { useAuth } from "../../lib/auth-context";
 import { DocumentPdfButton } from "../../components/finance/document-pdf-button";
+import { userMessage, QUEUED_MESSAGE } from "../../lib/userMessage";
+import { toast } from "../../components/Toast";
 
 function fmtDate(iso: string | null): string {
   return iso ? new Date(iso).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" }) : "—";
@@ -53,7 +55,7 @@ export default function QuoteDetailScreen() {
       await finance.setQuoteStatus(id, status);
       setQuote((q) => (q ? { ...q, status } : q)); // apply once the write is queued/synced
     } catch (e) {
-      Alert.alert("Couldn't update quote", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't update quote: ${userMessage(e, "Please try again.")}`);
     } finally {
       setUpdating(false);
     }
@@ -75,14 +77,14 @@ export default function QuoteDetailScreen() {
       });
       setQuote((q) => (q ? { ...q, job_id: newJobId } : q)); // optimistic
       if (!synced) {
-        Alert.alert("Saved offline", "The job is queued and will sync when you're back online.");
+        toast.success(QUEUED_MESSAGE);
       } else if ((await writeOutcome(newJobId)) === "failed") {
         Alert.alert("Couldn't create the job", "The server rejected it — it's queued and will retry. Check the sync status for details.");
       } else {
         router.push(`/job/${newJobId}`);
       }
     } catch (e) {
-      Alert.alert("Couldn't convert", e instanceof Error ? e.message : "Please try again.");
+      toast.error(`Couldn't convert: ${userMessage(e, "Please try again.")}`);
     } finally {
       setUpdating(false);
     }
