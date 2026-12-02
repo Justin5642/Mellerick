@@ -1841,6 +1841,7 @@ export type Database = {
           missed_at: string | null
           missed_by: string | null
           missed_note: string | null
+          mistake_id: string | null
           missed_reason: string | null
           note: string | null
           staff_id: string | null
@@ -1862,6 +1863,7 @@ export type Database = {
           missed_at?: string | null
           missed_by?: string | null
           missed_note?: string | null
+          mistake_id?: string | null
           missed_reason?: string | null
           note?: string | null
           staff_id?: string | null
@@ -1883,6 +1885,7 @@ export type Database = {
           missed_at?: string | null
           missed_by?: string | null
           missed_note?: string | null
+          mistake_id?: string | null
           missed_reason?: string | null
           note?: string | null
           staff_id?: string | null
@@ -3089,6 +3092,7 @@ export type Database = {
       mistake_cost_lines: {
         Row: {
           amount_ex_gst: number | null
+          booking_id: string | null
           created_at: string
           created_by: string | null
           hours: number | null
@@ -3103,6 +3107,7 @@ export type Database = {
         }
         Insert: {
           amount_ex_gst?: number | null
+          booking_id?: string | null
           created_at?: string
           created_by?: string | null
           hours?: number | null
@@ -3117,6 +3122,7 @@ export type Database = {
         }
         Update: {
           amount_ex_gst?: number | null
+          booking_id?: string | null
           created_at?: string
           created_by?: string | null
           hours?: number | null

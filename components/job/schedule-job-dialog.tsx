@@ -40,6 +40,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { BookingCostCentreSelect } from "./booking-cost-centre-select";
+import { BookingReworkSelect } from "./booking-rework-select";
+import { loadReworkOptions, reworkLabel, type ReworkOptions } from "@/lib/booking-rework";
 import { bookingCostCentreProblem, defaultBookingCostCentre, type BookingLineOption, type CompanyCostCentreOption } from "@/lib/booking-cost-centre";
 import { loadCompanyCostCentres } from "@/lib/booking-cost-centre-client";
 import { Check, ChevronDown, Pencil, Plus, Trash2, User } from "lucide-react";
@@ -109,6 +111,8 @@ function rowFromBooking(b: JobBookingWithNames): Row {
     costCenterId: b.cost_center_id,
     schedule: bookingScheduleInput(b),
     note: b.note ?? "",
+    // undefined = the bookings were read without 0131's column (draft): never written.
+    mistakeId: "mistake_id" in b ? b.mistake_id ?? null : undefined,
     allDayDecided: true,
   };
 }
@@ -141,6 +145,7 @@ function newRow(after: Row | undefined, defaultCostCenterId: string | null): Row
       costCenterId: after.costCenterId ?? defaultCostCenterId,
       schedule: { ...after.schedule, startDateKey: today, endDateKey: today },
       note: after.note ?? "",
+      mistakeId: after.mistakeId === undefined ? undefined : null,
       allDayDecided: true,
     };
   }
@@ -197,6 +202,9 @@ export function ScheduleJobDialog({
   // Staff leave (0112 — a draft, not applied yet) — a booking onto someone's leave day asks first.
   const [leave, setLeave] = useState<ScheduleLeave[]>([]);
   const [leaveConfirm, setLeaveConfirm] = useState(false);
+  // Rework for a mistake (0131, draft): the job's mistakes, once per opening.
+  const [rework, setRework] = useState<ReworkOptions>({ ready: false, mistakes: [], categories: [] });
+  const isAdmin = staff.find((s) => s.id === currentUserId)?.role === "admin";
   const staffById = useMemo(() => new Map(staff.map((s) => [s.id, s])), [staff]);
   // Every booking needs a cost centre (19 Nov 2026): the job's PO lines, plus
   // any added from the picker while this dialog is open, plus the company
@@ -253,6 +261,18 @@ export function ScheduleJobDialog({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !bookingsReady) return;
+    let live = true;
+    void loadReworkOptions(supabaseClient as never, jobId).then((r) => {
+      if (live) setRework(r);
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, jobId, bookingsReady]);
 
   // Leave from last week to a year ahead, read once per opening. [] before
   // 0112 (or on any failure): no warnings, nothing else changes.
@@ -561,6 +581,7 @@ export function ScheduleJobDialog({
                       {!error && row.schedule.allDay ? " · All day" : ""}
                     </p>
                     {row.note?.trim() && <p className="text-xs text-amber-700 truncate">Note: {row.note.trim()}</p>}
+                    {row.mistakeId && <p className="text-xs font-medium text-rose-700 truncate">{reworkLabel(row.mistakeId, rework.mistakes)}</p>}
                     {(leaveWarnings.get(row.key) ?? []).map((line) => (
                       <p key={line} className="text-xs font-medium text-rose-700">{line}</p>
                     ))}
@@ -654,6 +675,28 @@ export function ScheduleJobDialog({
                         clock-on/clock-off.
                       </p>
                     </div>
+
+                    {rework.ready && (
+                      <div className="space-y-2">
+                        <Label htmlFor={`rework-${row.key}`}>Rework for a mistake?</Label>
+                        <BookingReworkSelect
+                          id={`rework-${row.key}`}
+                          jobId={jobId}
+                          value={row.mistakeId ?? null}
+                          mistakes={rework.mistakes}
+                          categories={rework.categories}
+                          costCenterId={row.costCenterId}
+                          staff={staff}
+                          isAdmin={isAdmin}
+                          onChange={(mistakeId) => updateRow(row.key, (r) => ({ ...r, mistakeId }))}
+                          onCreated={(m) => setRework((prev) => ({ ...prev, mistakes: [m, ...prev.mistakes] }))}
+                        />
+                        <p className="text-xs text-slate-400">
+                          Time clocked on this booking stays in its cost centre and is counted as that mistake&apos;s
+                          cost — against the job&apos;s profit. It shows on the PO tab&apos;s Mistakes card.
+                        </p>
+                      </div>
+                    )}
 
                     <ScheduleFields value={row.schedule} onChange={(next) => changeSchedule(row.key, next)}>
                       {Object.entries(conflicts).map(([staffId, n]) =>
