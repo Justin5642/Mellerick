@@ -13,7 +13,9 @@ import Link from "next/link";
 import { UnbilledVariations, type UnbilledVariation } from "./unbilled-variations";
 import { formatDate } from "@/lib/date";
 import { variationQtyText } from "@/lib/variation-qty";
-import type { HoursGroup } from "@/lib/approved-hours";
+import { NO_COST_CENTRE, type HoursGroup } from "@/lib/approved-hours";
+import type { PoLineOption } from "@/lib/invoice-hours";
+import { unallocatedHours } from "@/lib/time-allocation";
 import { userMessage } from "@/lib/user-message";
 
 const OVERTIME_LABELS: Record<string, string> = {
@@ -37,6 +39,8 @@ interface Props {
   hoursByJob: Record<string, JobHoursSummary>;
   /** Priced builder PO numbers per job: Approve allocates to them instead of queuing an invoice. */
   poByJob?: Record<string, string[]>;
+  /** Each job's PO lines ("PO 2542-1 · Sewer") — where unallocated hours can be put. */
+  poLinesByJob?: Record<string, PoLineOption[]>;
   pendingVariations: any[];
   unbilledVariations: UnbilledVariation[];
 }
@@ -44,7 +48,7 @@ interface Props {
 // The list and both actions. The page (app/dashboard/approvals/page.tsx) loads
 // the rows and the viewer's role on the server and hands them in, so the screen
 // arrives filled instead of fetching after hydration.
-export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, poByJob = {}, pendingVariations, unbilledVariations }: Props) {
+export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, poByJob = {}, poLinesByJob = {}, pendingVariations, unbilledVariations }: Props) {
   const supabase = createClient();
   const router = useRouter();
   const [jobs, setJobs] = useState(initialJobs);
@@ -303,7 +307,7 @@ export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, poByJob =
                       </div>
                     )}
 
-                    <JobHoursPanel summary={hoursByJob[job.id]} />
+                    <JobHoursPanel summary={hoursByJob[job.id]} poLines={poLinesByJob[job.id] ?? []} canAllocate={role === "admin" || role === "office"} onAllocated={() => router.refresh()} />
 
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-slate-600">Notes (required if sending back)</label>
@@ -356,7 +360,20 @@ export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, poByJob =
 }
 
 // What approving will carry onto the invoice, by cost centre and technician.
-function JobHoursPanel({ summary }: { summary: JobHoursSummary | undefined }) {
+// Hours logged to no cost centre on a job with PO lines get a picker, so the
+// office puts them against the right PO / cost centre first (2 Dec 2026).
+function JobHoursPanel({
+  summary,
+  poLines,
+  canAllocate,
+  onAllocated,
+}: {
+  summary: JobHoursSummary | undefined;
+  poLines: PoLineOption[];
+  canAllocate: boolean;
+  onAllocated: () => void;
+}) {
+  const [saving, setSaving] = useState<string | null>(null);
   if (summary?.error) {
     return (
       <div className="bg-red-50 border border-red-200 rounded-md px-3 py-2 text-sm text-red-700">
@@ -367,6 +384,23 @@ function JobHoursPanel({ summary }: { summary: JobHoursSummary | undefined }) {
   if (!summary || summary.groups.length === 0) {
     return <p className="text-xs text-slate-400">No clocked hours to invoice on this job.</p>;
   }
+  const picker = canAllocate && poLines.length > 0;
+  const unallocated = unallocatedHours(summary.groups);
+
+  async function allocate(g: HoursGroup, lineId: string) {
+    setSaving(g.key);
+    const supabase = createClient();
+    const { error } = await supabase.from("time_entries").update({ cost_center_id: lineId }).in("id", g.entryIds);
+    setSaving(null);
+    if (error) {
+      toast.error(userMessage(error, "Couldn't allocate those hours."));
+      return;
+    }
+    const line = poLines.find((l) => l.id === lineId);
+    toast.success(`${g.hours.toFixed(2)}h allocated to ${line?.label ?? "that cost centre"}`);
+    onAllocated();
+  }
+
   return (
     <div className="bg-white border rounded-md">
       <div className="flex items-center justify-between px-3 py-2 border-b">
@@ -375,6 +409,11 @@ function JobHoursPanel({ summary }: { summary: JobHoursSummary | undefined }) {
         </p>
         <p className="text-sm font-semibold text-slate-900">{summary.total.toFixed(2)}h</p>
       </div>
+      {picker && unallocated > 0 && (
+        <p className="px-3 py-2 border-b text-xs text-amber-800 bg-amber-50">
+          {unallocated.toFixed(2)}h aren&apos;t allocated to a PO or cost centre. Pick one below — otherwise they go on the draft invoice.
+        </p>
+      )}
       <table className="w-full text-sm">
         <thead>
           <tr className="text-xs text-slate-500">
@@ -386,7 +425,24 @@ function JobHoursPanel({ summary }: { summary: JobHoursSummary | undefined }) {
         <tbody className="divide-y">
           {summary.groups.map((g) => (
             <tr key={g.key}>
-              <td className="px-3 py-1.5 text-slate-700">{g.costCentreName ?? <span className="text-slate-400">No cost centre</span>}</td>
+              <td className="px-3 py-1.5 text-slate-700">
+                {g.costCentreKey === NO_COST_CENTRE && picker ? (
+                  <select
+                    aria-label={`Allocate ${g.staffName}'s ${g.hours.toFixed(2)} hours to a PO or cost centre`}
+                    className="h-9 w-full max-w-xs rounded-md border border-amber-300 bg-white px-2 text-sm"
+                    value=""
+                    disabled={saving === g.key}
+                    onChange={(e) => e.target.value && allocate(g, e.target.value)}
+                  >
+                    <option value="">{saving === g.key ? "Saving…" : "Allocate to PO / cost centre…"}</option>
+                    {poLines.map((l) => (
+                      <option key={l.id} value={l.id}>{l.label}</option>
+                    ))}
+                  </select>
+                ) : (
+                  g.costCentreName ?? <span className="text-slate-400">No cost centre</span>
+                )}
+              </td>
               <td className="px-3 py-1.5 text-slate-700">{g.staffName}</td>
               <td className="px-3 py-1.5 text-right tabular-nums">{g.hours.toFixed(2)}</td>
             </tr>
@@ -394,7 +450,7 @@ function JobHoursPanel({ summary }: { summary: JobHoursSummary | undefined }) {
         </tbody>
       </table>
       <p className="px-3 py-2 border-t text-xs text-slate-500">
-        These hours go onto the job&apos;s draft invoice. Price them there with <span className="font-medium">Apply hourly rate</span>; the invoice is not pushed to Xero until they are.
+        These hours go onto the job&apos;s draft invoice. Price them there with <span className="font-medium">Apply hourly rate</span>; the invoice is not pushed to Xero until they are. Hours put against a PO with a value are covered by that PO and leave this list.
       </p>
     </div>
   );

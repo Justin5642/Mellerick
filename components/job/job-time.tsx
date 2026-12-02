@@ -10,6 +10,7 @@ import { TIME_ENTRY_SELECT_WITH_STAFF } from "@/lib/time-entry-columns";
 import { canEditTimeEntry } from "@/lib/time-entry-access";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { needsAllocation } from "@/lib/time-allocation";
 import { Clock, LogIn, LogOut, Smartphone, Car, Pencil, Plus, Repeat } from "lucide-react";
 import { TimeEntryEditDialog } from "@/components/job/time-entry-edit-dialog";
 import { BUSINESS_TIME_ZONE } from "@/lib/date";
@@ -133,7 +134,7 @@ export function JobTime({ jobId, currentUserId, timeEntries: initial, site, cost
       .single();
     setAssigningId(null);
     if (error || !data) {
-      toast.error("Failed to assign stage");
+      toast.error("Couldn't allocate that time");
       return;
     }
     setEntries((prev) => prev.map((e) => (e.id === entryId ? { ...e, ...(data as unknown as TimeEntry) } : e)));
@@ -436,16 +437,24 @@ export function JobTime({ jobId, currentUserId, timeEntries: initial, site, cost
                       onValueChange={(v) => assignCostCenter(entry.id, v ?? "none")}
                       disabled={!canEdit || assigningId === entry.id}
                     >
-                      <SelectTrigger className="h-7 text-xs w-56 bg-white"><SelectValue placeholder="Assign to stage..." /></SelectTrigger>
+                      <SelectTrigger
+                        aria-label="PO / cost centre for this time"
+                        className={`h-9 text-sm w-64 bg-white ${needsAllocation(entry, costCenters) ? "border-amber-400" : ""}`}
+                      >
+                        <SelectValue placeholder="Allocate to PO / cost centre…" />
+                      </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="none">Unassigned</SelectItem>
+                        <SelectItem value="none">Not allocated</SelectItem>
                         {costCenters.map((cc) => (
                           <SelectItem key={cc.id} value={cc.id}>
-                            {cc.name}{cc.po_number ? ` (PO #${cc.po_number})` : ""}
+                            {cc.po_number ? `PO ${cc.po_number} · ` : ""}{cc.name}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
+                  )}
+                  {!isTravel && costCenters.length > 0 && needsAllocation(entry, costCenters) && (
+                    <p className="text-xs text-amber-700">This job has more than one PO — pick which PO / cost centre this time is for.</p>
                   )}
                   {!isTravel && variationsReady && (variations.length > 0 || entry.variation_id) && (() => {
                     const current = entry.variation_id ? variationById.get(entry.variation_id) : undefined;
