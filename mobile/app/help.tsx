@@ -87,7 +87,7 @@ export default function HelpScreen() {
           <Text style={styles.askText}>{asking ? "Asking…" : "Ask"}</Text>
         </Pressable>
         <Text style={styles.hint} maxFontSizeMultiplier={1.3}>
-          The topics below work with no signal. "Ask" needs signal.
+          The topics below work with no signal. Ask needs signal.
         </Text>
 
         {answer && answer.question === query.trim() ? (
