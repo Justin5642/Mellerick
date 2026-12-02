@@ -94,7 +94,9 @@ import {
 } from "../../lib/scheduleActuals";
 
 /** Week view: the strip under each technician's row that holds the "N h free" pills. */
-const GAP_STRIP = 20;
+const GAP_STRIP = 24;
+/** Top and bottom padding of a name cell (its measured content + this ×2 sets the row's minimum height). */
+const NAME_CELL_PADDING = 6;
 
 const AnimatedGHScrollView = Animated.createAnimatedComponent(GHScrollView);
 
@@ -201,7 +203,7 @@ export function ScheduleGrid(props: ScheduleGridProps) {
     (staffId: string | null, key: string): number | null => {
       if (!staffId || !gapFor) return null;
       const g = gapFor(staffId, key);
-      return g?.kind === "free" && g.hours > 0 ? g.hours : null;
+      return g?.kind === "free" ? g.hours : null;
     },
     [gapFor],
   );
@@ -211,6 +213,15 @@ export function ScheduleGrid(props: ScheduleGridProps) {
     (staffId: string | null, key: string): LeaveDay[] => (staffId ? leaveIndex?.get(staffId)?.get(key) ?? [] : []),
     [leaveIndex],
   );
+
+  // The name column's own content height per row (name, hours, free pill),
+  // measured. A row is never drawn shorter than this, so a long name or a
+  // wrapped "· 7.5 h clocked" line can't spill over the technician above.
+  const [nameNeed, setNameNeed] = useState<Record<string, number>>({});
+  const onNameLayout = useCallback((key: string, e: LayoutChangeEvent) => {
+    const need = Math.ceil(e.nativeEvent.layout.height) + NAME_CELL_PADDING * 2;
+    setNameNeed((prev) => (prev[key] === need ? prev : { ...prev, [key]: need }));
+  }, []);
 
   // Every block's position inside its row (bookings and leave — lib/scheduleGrid.ts
   // layoutDayRow / layoutWeekRow), and each row's height.
@@ -241,10 +252,11 @@ export function ScheduleGrid(props: ScheduleGridProps) {
       unbookedByRow.push(unbooked.items.map((u) => ({ ...u, top: height - ROW_PADDING + u.lane * LANE_HEIGHT })));
       // Week view keeps a strip under each technician's lanes for the
       // "N h free" pills, so they never sit on a booking.
-      heights.push(height + unbooked.lanes * LANE_HEIGHT + (showGaps && view === "week" && row.staffId ? GAP_STRIP : 0));
+      const laid = height + unbooked.lanes * LANE_HEIGHT + (showGaps && view === "week" && row.staffId ? GAP_STRIP : 0);
+      heights.push(Math.max(laid, nameNeed[`${view}:${row.staffId ?? "u"}`] ?? 0));
     }
     return { placedByRow, leaveByRow, unbookedByRow, heights };
-  }, [rows, view, dayKey, dayKeys, dayRange, entriesFor, leaveFor, showGaps, actuals]);
+  }, [rows, view, dayKey, dayKeys, dayRange, entriesFor, leaveFor, showGaps, actuals, nameNeed]);
   const tops = useMemo(() => rowOffsets(heights), [heights]);
   const bodyHeight = tops.length ? tops[tops.length - 1] + heights[heights.length - 1] : 0;
 
@@ -518,22 +530,24 @@ export function ScheduleGrid(props: ScheduleGridProps) {
                     disabled={!placing || view !== "day"}
                     onPress={() => onPlace?.({ staffId: row.staffId, dateKey: dayKey })}
                   >
-                    <Text style={[styles.nameText, !row.staffId && styles.unassignedText]} numberOfLines={2}>
-                      {row.name}
-                    </Text>
-                    {row.staffId ? (
-                      <View style={styles.hoursRow}>
+                    <View onLayout={(e) => onNameLayout(`${view}:${row.staffId ?? "u"}`, e)}>
+                      <Text style={[styles.nameText, !row.staffId && styles.unassignedText]} numberOfLines={2}>
+                        {row.name}
+                      </Text>
+                      {row.staffId ? (
                         <Text style={styles.hoursText}>
                           {formatHours(row.hours)}
                           {view === "day" && clockedHoursFor(actuals, row.staffId, dayKey) > 0 ? (
                             <Text style={styles.actualText}> · {clockedHoursLabel(clockedHoursFor(actuals, row.staffId, dayKey))} clocked</Text>
                           ) : null}
                         </Text>
-                        {free !== null && !placing ? (
+                      ) : null}
+                      {row.staffId && free !== null && !placing ? (
+                        <View style={styles.hoursRow}>
                           <GapPill hours={free} who={row.name} dateKey={dayKey} onPress={onGapPress} disabled={dragging} />
-                        ) : null}
-                      </View>
-                    ) : null}
+                        </View>
+                      ) : null}
+                    </View>
                   </Pressable>
                 );
               })}
@@ -719,17 +733,18 @@ function GapPill({
   onPress?: (hours: number) => void;
   disabled?: boolean;
 }) {
+  const full = hours <= 0;
   return (
     <Pressable
       onPress={() => onPress?.(hours)}
-      disabled={disabled || !onPress}
+      disabled={full || disabled || !onPress}
       hitSlop={8}
-      style={styles.gapPill}
-      accessibilityRole="button"
-      accessibilityLabel={`${who} has ${formatHours(hours)} free on ${shortDayLabel(dateKey)}`}
-      accessibilityHint="Shows the to-do jobs that fit"
+      style={[styles.gapPill, full && styles.gapPillFull]}
+      accessibilityRole={full ? "text" : "button"}
+      accessibilityLabel={full ? `${who} is fully booked on ${shortDayLabel(dateKey)}` : `${who} has ${formatHours(hours)} free on ${shortDayLabel(dateKey)}`}
+      accessibilityHint={full ? undefined : "Shows the to-do jobs that fit"}
     >
-      <Text style={styles.gapText}>{formatHours(hours)} free</Text>
+      <Text style={[styles.gapText, full && styles.gapTextFull]}>{full ? "Full" : `${formatHours(hours)} free`}</Text>
     </Pressable>
   );
 }
@@ -1051,6 +1066,8 @@ const styles = StyleSheet.create({
     borderRightColor: colors.border,
     backgroundColor: colors.card,
     minHeight: MIN_TOUCH,
+    paddingVertical: NAME_CELL_PADDING,
+    overflow: "hidden",
   },
   nameCellHover: { backgroundColor: colors.blue100 },
   nameText: { fontSize: 13, fontWeight: "700", color: colors.slate900 },
@@ -1058,8 +1075,10 @@ const styles = StyleSheet.create({
   hoursText: { fontSize: 11, color: colors.slate500 },
   hoursRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4, marginTop: 2 },
   gapSlot: { position: "absolute", height: GAP_STRIP - 2, justifyContent: "center" },
-  gapPill: { borderRadius: 4, borderWidth: 1, borderColor: "#a7f3d0", backgroundColor: "#ecfdf5", paddingHorizontal: 4 },
-  gapText: { fontSize: 10, lineHeight: 14, fontWeight: "700", color: "#047857" },
+  gapPill: { alignSelf: "flex-start", borderRadius: 4, borderWidth: 1, borderColor: "#6ee7b7", backgroundColor: "#d1fae5", paddingHorizontal: 5 },
+  gapPillFull: { borderColor: colors.border, backgroundColor: colors.slate100 },
+  gapText: { fontSize: 11, lineHeight: 16, fontWeight: "700", color: "#047857" },
+  gapTextFull: { color: colors.slate500 },
   placeLayer: { backgroundColor: "rgba(79,70,229,0.06)", borderWidth: 2, borderColor: "#818cf8", borderStyle: "dashed" },
   rowLine: { position: "absolute", left: 0, borderBottomWidth: 1, borderBottomColor: colors.border },
   colLine: { position: "absolute", top: 0, borderRightWidth: 1, borderRightColor: colors.slate100 },

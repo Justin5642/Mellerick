@@ -1251,6 +1251,21 @@ list. No stream change; nothing written.
   clipboard text above) and the print page, toasts at the bottom on desktop
   and 390 px. Phone not checked on a device.
 
+**Phone office Schedule tab: names no longer spill over the row above; free hours in every box (2 Dec 2026; no migration; phone only, next build).**
+Justin: "the names of the technicians overlapping the technician above, and I'm
+unable to see the amount of hours free in each box." In Day view a name cell
+held the name (2 lines), "8 h · 7.5 h clocked" (wrapping) and the "N h free"
+pill, but the row was only as tall as its bookings (one lane = 64 px), so the
+centred content overflowed up into the row above and the next row painted over
+the pill. Now (`mobile/components/schedule/ScheduleGrid.tsx`): the name cell's
+content is measured (`onLayout`) and a row is never shorter than its name cell
+needs (`nameNeed`, per view and technician; hit-testing and drags use the same
+heights); the cell clips (`overflow: hidden`); the pill sits on its own line.
+Every working day from today on now shows a pill — "N h free" (green, tap → the
+to-do jobs that fit) or "Full" (grey, not tappable) — instead of hiding a fully
+booked day; weekends, past days and leave days still show none. Week view's
+strip under each row is 24 px and the pill text 11 px. Not checked on a device.
+
 **Clock-out backstop: 7 am admin email, Monday email line, morning push (29 Nov 2026; no migration).**
 Justin: every technician signs out at the end of each working day. The phone
 already asks at 17:00 and 19:00 ("Still clocked on", see "Clock prompts for
