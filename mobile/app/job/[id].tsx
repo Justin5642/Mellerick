@@ -479,7 +479,7 @@ export default function JobDetailScreen() {
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
       <ClockedOnBanner />
       <View style={styles.header}>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={1.3}>
           #{job.job_number} — {job.title}
         </Text>
         {isOfficeOrAdmin && (
@@ -489,26 +489,27 @@ export default function JobDetailScreen() {
           <TouchableOpacity
             style={[styles.scheduleBtn, isJobClosedForScheduling(job.status) && styles.scheduleBtnClosed]}
             onPress={() => setScheduleOpen(true)}
+            accessibilityRole="button"
             accessibilityLabel={isJobClosedForScheduling(job.status) ? `Schedule job — not available, the job is ${job.status}` : "Schedule job"}
           >
             <Ionicons name="calendar-outline" size={14} color="#fff" />
-            <Text style={styles.scheduleText}>Schedule</Text>
+            <Text style={styles.scheduleText} maxFontSizeMultiplier={1.3}>Schedule</Text>
           </TouchableOpacity>
         )}
         {isOfficeOrAdmin && (
-          <TouchableOpacity style={styles.billingBtn} onPress={() => router.push(`/job/${id}/billing`)} accessibilityLabel="Job billing">
+          <TouchableOpacity style={styles.billingBtn} onPress={() => router.push(`/job/${id}/billing`)} accessibilityRole="button" accessibilityLabel="Job billing">
             <Ionicons name="cash-outline" size={14} color={colors.blue600} />
-            <Text style={styles.billingText}>Billing</Text>
+            <Text style={styles.billingText} maxFontSizeMultiplier={1.3}>Billing</Text>
           </TouchableOpacity>
         )}
         {isOfficeOrAdmin ? (
-          <TouchableOpacity style={[styles.badge, styles.badgeEditable, { backgroundColor: sc.bg }]} onPress={openEdit} accessibilityLabel="Edit job">
-            <Text style={[styles.badgeText, { color: sc.text }]}>{job.status.replace("_", " ")}</Text>
+          <TouchableOpacity style={[styles.badge, styles.badgeEditable, { backgroundColor: sc.bg }]} onPress={openEdit} accessibilityRole="button" accessibilityLabel="Edit job">
+            <Text style={[styles.badgeText, { color: sc.text }]} maxFontSizeMultiplier={1.3}>{job.status.replace("_", " ")}</Text>
             <Ionicons name="chevron-down" size={11} color={sc.text} />
           </TouchableOpacity>
         ) : (
           <View style={[styles.badge, { backgroundColor: sc.bg }]}>
-            <Text style={[styles.badgeText, { color: sc.text }]}>{job.status.replace("_", " ")}</Text>
+            <Text style={[styles.badgeText, { color: sc.text }]} maxFontSizeMultiplier={1.3}>{job.status.replace("_", " ")}</Text>
           </View>
         )}
         {currentStage && (
@@ -517,7 +518,7 @@ export default function JobDetailScreen() {
           </View>
         )}
       </View>
-      <Text style={styles.subtitle}>
+      <Text style={styles.subtitle} maxFontSizeMultiplier={1.3}>
         {job.customers?.name}
         {job.sites ? ` · ${job.sites.name}, ${job.sites.suburb}` : ""}
       </Text>
@@ -534,7 +535,7 @@ export default function JobDetailScreen() {
               const clash = flagged.get(b.id);
               return (
                 <View key={b.id}>
-                  <Text style={[styles.scheduleSubtitle, mine && styles.myBooking]} numberOfLines={2}>
+                  <Text style={[styles.scheduleSubtitle, mine && styles.myBooking]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
                     {mine ? "You" : (b.staff_name ?? "Unassigned")} · {formatScheduleSummary(bookingWindow(b))}
                     {stage ? ` · ${stage}` : ""}
                   </Text>

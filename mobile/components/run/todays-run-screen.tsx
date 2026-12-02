@@ -159,13 +159,13 @@ export function TodaysRunScreen() {
           const formJob: FormJob = { id: job.id, quarryIncluded: job.quarryIncluded, siteLabel: job.siteLabel };
           return (
             <View key={job.id} style={styles.card}>
-              <Text style={styles.title} numberOfLines={2}>
+              <Text style={styles.title} numberOfLines={2} maxFontSizeMultiplier={1.3}>
                 #{job.jobNumber} — {job.title}
               </Text>
-              {!!job.customer && <Text style={styles.meta}>{job.customer}</Text>}
-              {!!job.siteLabel && <Text style={styles.body}>📍 {job.siteLabel}</Text>}
+              {!!job.customer && <Text style={styles.meta} maxFontSizeMultiplier={1.3}>{job.customer}</Text>}
+              {!!job.siteLabel && <Text style={styles.body} maxFontSizeMultiplier={1.3}>📍 {job.siteLabel}</Text>}
               {job.slots.map((s) => (
-                <Text key={s.bookingId} style={styles.meta}>
+                <Text key={s.bookingId} style={styles.meta} maxFontSizeMultiplier={1.3}>
                   🕐 {slotText(s)}
                 </Text>
               ))}
@@ -207,25 +207,25 @@ export function TodaysRunScreen() {
               {run.trucks.length > 0 && (
                 <View style={styles.actions}>
                   <TouchableOpacity style={styles.primaryHalf} onPress={() => start(formJob, job.defaults, "material_in")} accessibilityRole="button" accessibilityLabel={`Add material in on job ${job.jobNumber}`}>
-                    <Text style={styles.primaryText}>+ Material in</Text>
+                    <Text style={styles.primaryText} maxFontSizeMultiplier={1.3}>+ Material in</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.primaryHalf} onPress={() => start(formJob, job.defaults, "spoil_out")} accessibilityRole="button" accessibilityLabel={`Add spoil out on job ${job.jobNumber}`}>
-                    <Text style={styles.primaryText}>+ Spoil out</Text>
+                    <Text style={styles.primaryText} maxFontSizeMultiplier={1.3}>+ Spoil out</Text>
                   </TouchableOpacity>
                 </View>
               )}
               {extras.length > 0 && (
-                <TouchableOpacity style={[styles.primary, { backgroundColor: colors.orange700 }]} onPress={() => startSign(job)} accessibilityRole="button">
+                <TouchableOpacity style={[styles.primary, { backgroundColor: colors.orange700 }]} onPress={() => startSign(job)} accessibilityRole="button" accessibilityLabel={`Get the builder to sign the extras on job ${job.jobNumber}`}>
                   <Text style={styles.primaryText}>Get builder to sign ({extras.length} extra{extras.length === 1 ? "" : "s"})</Text>
                 </TouchableOpacity>
               )}
               <View style={styles.actions}>
                 {!!job.site && (
-                  <TouchableOpacity style={styles.secondary} onPress={() => void openNavigation(job.site)} accessibilityRole="button">
+                  <TouchableOpacity style={styles.secondary} onPress={() => void openNavigation(job.site)} accessibilityRole="button" accessibilityLabel={`Navigate to job ${job.jobNumber}`}>
                     <Text style={styles.secondaryText}>Navigate</Text>
                   </TouchableOpacity>
                 )}
-                <TouchableOpacity style={styles.secondary} onPress={() => router.push(`/job/${job.id}`)} accessibilityRole="button">
+                <TouchableOpacity style={styles.secondary} onPress={() => router.push(`/job/${job.id}`)} accessibilityRole="button" accessibilityLabel={`Open job ${job.jobNumber}`}>
                   <Text style={styles.secondaryText}>Open job</Text>
                 </TouchableOpacity>
               </View>

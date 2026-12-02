@@ -73,8 +73,8 @@ export async function takePhoto(): Promise<string | null> {
 
 function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
-    <TouchableOpacity style={[styles.chip, active && styles.chipActive]} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: active }}>
-      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
+    <TouchableOpacity style={[styles.chip, active && styles.chipActive]} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active }}>
+      <Text style={[styles.chipText, active && styles.chipTextActive]} maxFontSizeMultiplier={1.3}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -82,7 +82,7 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
 function Field({ label, value, onChange, numeric, placeholder }: { label: string; value: string; onChange: (v: string) => void; numeric?: boolean; placeholder?: string }) {
   return (
     <View style={{ flex: 1, gap: 4 }}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.label} maxFontSizeMultiplier={1.4}>{label}</Text>
       <TextInput
         style={styles.input}
         value={value}
