@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator,
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { prepareImageForUpload } from "../../lib/imageUpload";
 import { usePhotoLibrary } from "../../lib/data/hooks/usePhotoLibrary";
 import { localDateKey } from "../../lib/date";
@@ -293,7 +293,7 @@ export function JobSupplierOrdersTab({ jobId, currentUserId, costCentres: localC
       )}
 
       {state && !formOpen && costCentres.length > 0 && (
-        <TouchableOpacity style={styles.addButton} onPress={openForm} accessibilityLabel="Raise purchase order">
+        <TouchableOpacity accessibilityRole="button" style={styles.addButton} onPress={openForm} accessibilityLabel="Raise purchase order">
           <Text style={styles.addButtonText}>+ Raise Purchase Order</Text>
         </TouchableOpacity>
       )}
@@ -308,7 +308,7 @@ export function JobSupplierOrdersTab({ jobId, currentUserId, costCentres: localC
                 ["email", "Email the supplier"],
               ] as const
             ).map(([m, label]) => (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 key={m}
                 style={[styles.modeBtn, mode === m && styles.modeBtnActive]}
                 onPress={() => setMode(m)}
@@ -327,7 +327,7 @@ export function JobSupplierOrdersTab({ jobId, currentUserId, costCentres: localC
           <Text style={styles.formLabel}>1. Cost centre *</Text>
           <View style={styles.chipRow}>
             {costCentres.map((cc) => (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 key={cc.id}
                 style={[styles.chip, costCentreId === cc.id && styles.chipActive]}
                 onPress={() => {
@@ -477,10 +477,10 @@ export function JobSupplierOrdersTab({ jobId, currentUserId, costCentres: localC
           />
 
           <View style={styles.formButtonRow}>
-            <TouchableOpacity style={styles.cancelButton} onPress={resetForm} disabled={sending}>
+            <TouchableOpacity accessibilityRole="button" style={styles.cancelButton} onPress={resetForm} disabled={sending}>
               <Text style={styles.cancelButtonText}>Cancel</Text>
             </TouchableOpacity>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               style={[styles.submitButton, (sending || !costCentreId) && { opacity: 0.5 }]}
               onPress={send}
               disabled={sending || !costCentreId}
@@ -531,7 +531,7 @@ export function JobSupplierOrdersTab({ jobId, currentUserId, costCentres: localC
                 {(o.docketPhotos ?? 0) > 0 || docketsTaken.has(o.id) ? (
                   <Text style={[styles.meta, { color: colors.green600 }]}>✓ Docket photo saved</Text>
                 ) : (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     style={styles.docketBtn}
                     onPress={() => takeDocket(o.id, o.poNumber)}
                     disabled={savingDocket === o.id}
@@ -543,7 +543,7 @@ export function JobSupplierOrdersTab({ jobId, currentUserId, costCentres: localC
                 )}
               </>
             ) : o.status === "ordered" ? (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 style={styles.deliveredBtn}
                 onPress={() => markDelivered(o.id, o.poNumber)}
                 disabled={delivering === o.id}
@@ -568,22 +568,22 @@ const styles = StyleSheet.create({
   noticeBox: { backgroundColor: colors.orange100, borderRadius: 10, padding: 12 },
   noticeTitle: { fontSize: 14, fontWeight: "600", color: colors.orange700 },
   noticeDetail: { fontSize: 12, color: colors.orange700, marginTop: 4 },
-  addButton: { backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 12, alignItems: "center" },
+  addButton: { backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 12, alignItems: "center", minHeight: MIN_TOUCH, justifyContent: "center" },
   addButtonText: { color: "#fff", fontWeight: "600", fontSize: 14 },
   form: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 14 },
   formLabel: { fontSize: 13, fontWeight: "600", color: colors.slate700, marginBottom: 6, marginTop: 12 },
   hint: { fontSize: 11, color: colors.slate500, marginTop: 4 },
-  deliveredBtn: { marginTop: 8, paddingVertical: 12, borderRadius: 8, alignItems: "center", backgroundColor: colors.green100 },
+  deliveredBtn: { marginTop: 8, paddingVertical: 12, borderRadius: 8, alignItems: "center", backgroundColor: colors.green100, minHeight: MIN_TOUCH, justifyContent: "center" },
   deliveredText: { fontSize: 16, fontWeight: "700", color: colors.green600 },
-  docketBtn: { marginTop: 8, paddingVertical: 12, borderRadius: 8, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6, backgroundColor: "#eff6ff" },
+  docketBtn: { marginTop: 8, paddingVertical: 12, borderRadius: 8, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6, backgroundColor: "#eff6ff", minHeight: MIN_TOUCH },
   docketText: { fontSize: 16, fontWeight: "700", color: colors.blue600 },
   modeRow: { flexDirection: "row", gap: 8 },
-  modeBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, alignItems: "center", backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border },
+  modeBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, alignItems: "center", backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, minHeight: MIN_TOUCH, justifyContent: "center" },
   modeBtnActive: { backgroundColor: colors.blue600, borderColor: colors.blue600 },
   modeText: { fontSize: 14, fontWeight: "700", color: colors.slate700 },
   checkAgain: { marginTop: 10, alignSelf: "flex-start", paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8, backgroundColor: "#fff" },
   checkAgainText: { fontSize: 15, fontWeight: "700", color: colors.blue600 },
-  linkText: { color: colors.blue600, fontSize: 13, paddingVertical: 6 },
+  linkText: { color: colors.blue600, fontSize: 14, paddingVertical: 6 },
   choosePicker: {
     flexDirection: "row",
     alignItems: "center",
@@ -598,12 +598,12 @@ const styles = StyleSheet.create({
   choosePickerText: { flex: 1, fontSize: 16, color: colors.slate500 },
   pickedSupplier: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderRadius: 8, backgroundColor: colors.green100 },
   pickedSupplierName: { flex: 1, fontSize: 16, fontWeight: "700", color: colors.slate700 },
-  changeBtn: { paddingVertical: 6, paddingHorizontal: 10 },
+  changeBtn: { paddingVertical: 6, paddingHorizontal: 10, minHeight: MIN_TOUCH, justifyContent: "center" },
   changeText: { fontSize: 14, fontWeight: "600", color: colors.blue600 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border },
+  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, minHeight: MIN_TOUCH, justifyContent: "center" },
   chipActive: { backgroundColor: colors.blue600, borderColor: colors.blue600 },
-  chipText: { fontSize: 12, fontWeight: "600", color: colors.slate700 },
+  chipText: { fontSize: 14, fontWeight: "600", color: colors.slate700 },
   chipTextActive: { color: "#fff" },
   input: {
     borderWidth: 1,
@@ -623,9 +623,9 @@ const styles = StyleSheet.create({
   addItemText: { color: colors.blue600, fontWeight: "600", fontSize: 13 },
   selector: { flex: 1, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   formButtonRow: { flexDirection: "row", gap: 10, marginTop: 14 },
-  cancelButton: { flex: 1, borderRadius: 10, paddingVertical: 12, alignItems: "center", borderWidth: 1, borderColor: colors.border },
+  cancelButton: { flex: 1, borderRadius: 10, paddingVertical: 12, alignItems: "center", borderWidth: 1, borderColor: colors.border, minHeight: MIN_TOUCH, justifyContent: "center" },
   cancelButtonText: { color: colors.slate700, fontWeight: "600", fontSize: 14 },
-  submitButton: { flex: 1, backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 12, alignItems: "center" },
+  submitButton: { flex: 1, backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 12, alignItems: "center", minHeight: MIN_TOUCH, justifyContent: "center" },
   submitButtonText: { color: "#fff", fontWeight: "600", fontSize: 14 },
   empty: { textAlign: "center", color: colors.slate500, fontSize: 13, marginTop: 12 },
   card: { backgroundColor: colors.card, borderRadius: 10, borderWidth: 1, borderColor: colors.border, padding: 12, gap: 2 },

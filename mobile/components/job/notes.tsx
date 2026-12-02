@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TextInput, TouchableOpacity, FlatList, Activity
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../../lib/supabase";
 import { fetchWithTimeout } from "../../lib/fetchWithTimeout";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { useJobNotes } from "../../lib/data/hooks/useJobNotes";
 import { useJobStageNotes } from "../../lib/data/hooks/useJobStageNotes";
 import { JOB_STAGES, getJobStageLabel, getCurrentStageNote } from "../../lib/job-stages";
@@ -409,7 +409,7 @@ export function JobNotesTab({
         <>
       <View style={styles.chipRow}>
         {JOB_STAGES.map((s) => (
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             key={s.value}
             style={[styles.chip, selectedStage === s.value && styles.chipActive]}
             onPress={() => setSelectedStage(s.value)}
@@ -431,7 +431,7 @@ export function JobNotesTab({
         {stageDictation.error && <Text style={styles.dictationError}>{stageDictation.error}</Text>}
         <View style={styles.buttonRow}>
           {stageDictation.available && (
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               style={[styles.polishButton, stageDictation.listening && styles.recordButtonActive]}
               onPress={stageDictation.listening ? stageDictation.stop : startStageDictation}
               disabled={stageTranscribing}
@@ -450,7 +450,7 @@ export function JobNotesTab({
               </Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             style={styles.addButton}
             onPress={handleAddStageNote}
             disabled={stageSaving || !stageContent.trim() || !selectedStage}
@@ -464,11 +464,11 @@ export function JobNotesTab({
       )}
 
       <View style={styles.chipRow}>
-        <TouchableOpacity style={[styles.chip, stageFilter === null && styles.chipActive]} onPress={() => setStageFilter(null)}>
+        <TouchableOpacity accessibilityRole="button" style={[styles.chip, stageFilter === null && styles.chipActive]} onPress={() => setStageFilter(null)}>
           <Text style={[styles.chipText, stageFilter === null && styles.chipTextActive]}>All stages</Text>
         </TouchableOpacity>
         {JOB_STAGES.map((s) => (
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             key={s.value}
             style={[styles.chip, stageFilter === s.value && styles.chipActive]}
             onPress={() => setStageFilter(s.value)}
@@ -516,10 +516,10 @@ export function JobNotesTab({
         testID="stage-note-edit-sheet"
         footer={
           <View style={styles.buttonRow}>
-            <TouchableOpacity style={styles.polishButton} onPress={() => setEditingStageNote(null)} disabled={stageBusy}>
+            <TouchableOpacity accessibilityRole="button" style={styles.polishButton} onPress={() => setEditingStageNote(null)} disabled={stageBusy}>
               <Text style={styles.polishButtonText}>Cancel</Text>
             </TouchableOpacity>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               style={styles.addButton}
               onPress={() => void saveStageEdit()}
               disabled={stageBusy || !editStageText.trim()}
@@ -556,7 +556,7 @@ export function JobNotesTab({
           multiline
         />
         <View style={styles.buttonRow}>
-          <TouchableOpacity style={styles.polishButton} onPress={handlePolish} disabled={polishing || !content.trim()}>
+          <TouchableOpacity accessibilityRole="button" style={styles.polishButton} onPress={handlePolish} disabled={polishing || !content.trim()}>
             {polishing ? (
               <ActivityIndicator size="small" color={colors.blue600} />
             ) : (
@@ -564,7 +564,7 @@ export function JobNotesTab({
             )}
             <Text style={styles.polishButtonText}>{polishing ? "Polishing..." : "Polish with AI"}</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.addButton} onPress={handleAdd} disabled={saving || !content.trim()}>
+          <TouchableOpacity accessibilityRole="button" style={styles.addButton} onPress={handleAdd} disabled={saving || !content.trim()}>
             <Text style={styles.addButtonText}>{saving ? "..." : "Add"}</Text>
           </TouchableOpacity>
         </View>
@@ -619,11 +619,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 999,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 5,
+    minHeight: MIN_TOUCH,
+    justifyContent: "center",
   },
   chipActive: { backgroundColor: colors.slate900, borderColor: colors.slate900 },
-  chipText: { fontSize: 12, color: colors.slate700 },
+  chipText: { fontSize: 14, color: colors.slate700 },
   chipTextActive: { color: "#fff" },
   currentStageBanner: { backgroundColor: colors.blue100, borderRadius: 10, padding: 10, marginBottom: 12, gap: 4 },
   currentStageBadge: { alignSelf: "flex-start", backgroundColor: colors.blue600, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
@@ -654,12 +656,13 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
+    minHeight: MIN_TOUCH,
   },
-  polishButtonText: { color: colors.slate700, fontWeight: "600", fontSize: 13 },
+  polishButtonText: { color: colors.slate700, fontWeight: "600", fontSize: 14 },
   recordButtonActive: { backgroundColor: colors.red600, borderColor: colors.red600 },
   recordButtonTextActive: { color: "#fff" },
   dictationError: { color: colors.red600, fontSize: 12, marginTop: 6 },
-  addButton: { backgroundColor: colors.blue600, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12 },
+  addButton: { backgroundColor: colors.blue600, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12, minHeight: MIN_TOUCH, justifyContent: "center" },
   addButtonText: { color: "#fff", fontWeight: "600", fontSize: 14 },
   noteCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, marginBottom: 8 },
   noteHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 },

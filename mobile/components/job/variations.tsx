@@ -4,7 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { signJobPhotoUrls } from "../../lib/data/reads/jobPhotos";
 import { prepareImageForUpload } from "../../lib/imageUpload";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { MoneyText } from "../../design/components/MoneyText";
 import { useIsOfficeOrAdmin } from "../../design/guards/useRole";
 import { useVariations } from "../../lib/data/hooks/useVariations";
@@ -270,7 +270,7 @@ export function JobVariationsTab({ jobId, currentUserId }: { jobId: string; curr
         </TouchableOpacity>
       )}
       {!showForm && (
-        <TouchableOpacity style={styles.addButton} onPress={() => setShowForm(true)}>
+        <TouchableOpacity accessibilityRole="button" style={styles.addButton} onPress={() => setShowForm(true)}>
           <Text style={styles.addButtonText}>+ Log Variation</Text>
         </TouchableOpacity>
       )}
@@ -280,7 +280,7 @@ export function JobVariationsTab({ jobId, currentUserId }: { jobId: string; curr
           <Text style={styles.formLabel}>Type</Text>
           <View style={styles.chipRow}>
             {types.map((t) => (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 key={t.id}
                 style={[styles.chip, typeId === t.id && styles.chipActive]}
                 onPress={() => setTypeId(t.id)}
@@ -291,7 +291,7 @@ export function JobVariationsTab({ jobId, currentUserId }: { jobId: string; curr
                 </Text>
               </TouchableOpacity>
             ))}
-            <TouchableOpacity style={[styles.chip, typeId === null && styles.chipActive]} onPress={() => setTypeId(null)}>
+            <TouchableOpacity accessibilityRole="button" style={[styles.chip, typeId === null && styles.chipActive]} onPress={() => setTypeId(null)}>
               <Text style={[styles.chipText, typeId === null && styles.chipTextActive]}>Custom / Other</Text>
             </TouchableOpacity>
           </View>
@@ -320,20 +320,20 @@ export function JobVariationsTab({ jobId, currentUserId }: { jobId: string; curr
           />
 
           <View style={styles.photoButtonRow}>
-            <TouchableOpacity style={[styles.photoButton, styles.photoButtonHalf]} onPress={() => pickPhoto("camera")}>
+            <TouchableOpacity accessibilityRole="button" style={[styles.photoButton, styles.photoButtonHalf]} onPress={() => pickPhoto("camera")}>
               <Text style={styles.photoButtonText}>{photoUri ? "📷 Retake Photo" : "📷 Take Photo"}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.photoButton, styles.photoButtonHalf]} onPress={() => pickPhoto("library")}>
+            <TouchableOpacity accessibilityRole="button" style={[styles.photoButton, styles.photoButtonHalf]} onPress={() => pickPhoto("library")}>
               <Text style={styles.photoButtonText}>🖼️ Choose Existing</Text>
             </TouchableOpacity>
           </View>
           {photoUri && <Image source={{ uri: photoUri }} style={styles.photoPreview} contentFit="cover" cachePolicy="none" />}
 
           <View style={styles.formButtonRow}>
-            <TouchableOpacity style={styles.cancelButton} onPress={() => setShowForm(false)} disabled={saving}>
+            <TouchableOpacity accessibilityRole="button" style={styles.cancelButton} onPress={() => setShowForm(false)} disabled={saving}>
               <Text style={styles.cancelButtonText}>Cancel</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.submitButton} onPress={submit} disabled={saving}>
+            <TouchableOpacity accessibilityRole="button" style={styles.submitButton} onPress={submit} disabled={saving}>
               {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitButtonText}>Submit</Text>}
             </TouchableOpacity>
           </View>
@@ -408,10 +408,10 @@ export function JobVariationsTab({ jobId, currentUserId }: { jobId: string; curr
                   <Text style={styles.priceLabel}>Notes (optional)</Text>
                   <TextInput style={styles.priceInput} value={d.notes} onChangeText={(v) => setDraft(item.id, { notes: v })} placeholder="Admin note" placeholderTextColor={colors.slate400} />
                   <View style={styles.approveActions}>
-                    <TouchableOpacity style={styles.rejectBtn} onPress={() => rejectVariation(item)} disabled={busy}>
+                    <TouchableOpacity accessibilityRole="button" style={styles.rejectBtn} onPress={() => rejectVariation(item)} disabled={busy}>
                       <Text style={styles.rejectBtnText}>Reject</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.approveBtn} onPress={() => approveVariation(item)} disabled={busy}>
+                    <TouchableOpacity accessibilityRole="button" style={styles.approveBtn} onPress={() => approveVariation(item)} disabled={busy}>
                       {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.approveBtnText}>Price &amp; Approve</Text>}
                     </TouchableOpacity>
                   </View>
@@ -435,14 +435,14 @@ const styles = StyleSheet.create({
   loadErrorTitle: { fontSize: 13, fontWeight: "600", color: colors.red600 },
   loadErrorDetail: { fontSize: 11, color: colors.red600, marginTop: 4 },
   container: { padding: 16 },
-  addButton: { backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 12, alignItems: "center" },
+  addButton: { backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 12, alignItems: "center", minHeight: MIN_TOUCH, justifyContent: "center" },
   addButtonText: { color: "#fff", fontWeight: "600", fontSize: 14 },
   form: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 14 },
   formLabel: { fontSize: 13, fontWeight: "600", color: colors.slate700, marginBottom: 6, marginTop: 10 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border },
+  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, minHeight: MIN_TOUCH, justifyContent: "center" },
   chipActive: { backgroundColor: colors.blue600, borderColor: colors.blue600 },
-  chipText: { fontSize: 12, fontWeight: "600", color: colors.slate700 },
+  chipText: { fontSize: 14, fontWeight: "600", color: colors.slate700 },
   chipTextActive: { color: "#fff" },
   input: {
     borderWidth: 1,
@@ -456,14 +456,14 @@ const styles = StyleSheet.create({
   },
   textArea: { minHeight: 60, textAlignVertical: "top" },
   photoButtonRow: { flexDirection: "row", gap: 8, marginTop: 10 },
-  photoButton: { marginTop: 10, backgroundColor: colors.blue100, borderRadius: 10, paddingVertical: 10, alignItems: "center" },
+  photoButton: { marginTop: 10, backgroundColor: colors.blue100, borderRadius: 10, paddingVertical: 10, alignItems: "center", minHeight: MIN_TOUCH, justifyContent: "center" },
   photoButtonHalf: { flex: 1, marginTop: 0 },
-  photoButtonText: { color: colors.blue600, fontWeight: "600", fontSize: 13 },
+  photoButtonText: { color: colors.blue600, fontWeight: "600", fontSize: 14 },
   photoPreview: { width: "100%", height: 160, borderRadius: 10, marginTop: 8 },
   formButtonRow: { flexDirection: "row", gap: 10, marginTop: 14 },
-  cancelButton: { flex: 1, borderRadius: 10, paddingVertical: 12, alignItems: "center", borderWidth: 1, borderColor: colors.border },
+  cancelButton: { flex: 1, borderRadius: 10, paddingVertical: 12, alignItems: "center", borderWidth: 1, borderColor: colors.border, minHeight: MIN_TOUCH, justifyContent: "center" },
   cancelButtonText: { color: colors.slate700, fontWeight: "600", fontSize: 14 },
-  submitButton: { flex: 1, backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 12, alignItems: "center" },
+  submitButton: { flex: 1, backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 12, alignItems: "center", minHeight: MIN_TOUCH, justifyContent: "center" },
   submitButtonText: { color: "#fff", fontWeight: "600", fontSize: 14 },
   card: { backgroundColor: colors.card, borderRadius: 10, borderWidth: 1, borderColor: colors.border, padding: 12 },
   cardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
@@ -483,8 +483,8 @@ const styles = StyleSheet.create({
   priceLabel: { fontSize: 12, fontWeight: "600", color: colors.slate500, marginBottom: 4 },
   priceInput: { borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14, backgroundColor: colors.bg, color: colors.slate900 },
   approveActions: { flexDirection: "row", gap: 10, marginTop: 4 },
-  rejectBtn: { flex: 1, borderRadius: 8, paddingVertical: 10, alignItems: "center", borderWidth: 1, borderColor: colors.red600 },
-  rejectBtnText: { color: colors.red600, fontWeight: "700", fontSize: 13 },
-  approveBtn: { flex: 2, backgroundColor: colors.blue600, borderRadius: 8, paddingVertical: 10, alignItems: "center" },
-  approveBtnText: { color: "#fff", fontWeight: "700", fontSize: 13 },
+  rejectBtn: { flex: 1, borderRadius: 8, paddingVertical: 10, alignItems: "center", borderWidth: 1, borderColor: colors.red600, minHeight: MIN_TOUCH, justifyContent: "center" },
+  rejectBtnText: { color: colors.red600, fontWeight: "700", fontSize: 14 },
+  approveBtn: { flex: 2, backgroundColor: colors.blue600, borderRadius: 8, paddingVertical: 10, alignItems: "center", minHeight: MIN_TOUCH, justifyContent: "center" },
+  approveBtnText: { color: "#fff", fontWeight: "700", fontSize: 14 },
 });

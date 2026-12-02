@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, Alert, Image, ScrollView } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { BUSINESS_TIME_ZONE, dateKeyInBusinessTZ, formatBusinessTime } from "../../lib/date";
 
 import { cryptoIdGen } from "../../lib/data/ids";
@@ -263,9 +263,9 @@ const styles = StyleSheet.create({
   primaryText: { color: colors.white, fontWeight: "600" },
   secondary: { borderColor: colors.border, borderWidth: 1, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14, alignItems: "center" },
   secondaryText: { color: colors.slate700, fontWeight: "500" },
-  chip: { borderColor: colors.border, borderWidth: 1, borderRadius: 16, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: colors.white },
+  chip: { borderColor: colors.border, borderWidth: 1, borderRadius: 16, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: colors.white, minHeight: MIN_TOUCH, justifyContent: "center" },
   chipOn: { backgroundColor: colors.blue600, borderColor: colors.blue600 },
-  chipText: { color: colors.slate700, fontSize: 13 },
+  chipText: { color: colors.slate700, fontSize: 14 },
   thumb: { width: 64, height: 64, borderRadius: 6 },
   entry: { borderColor: colors.border, borderWidth: 1, borderRadius: 8, padding: 8 },
   entryOn: { borderColor: colors.blue600, backgroundColor: colors.blue100 },

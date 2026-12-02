@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { useVoiceReport } from "../../lib/data/hooks/useVoiceReport";
 import { useDictation, type DictationResult } from "../../lib/dictation";
 import { netInfoConnectivity } from "../../lib/data/net/connectivity";
@@ -106,11 +106,11 @@ export function VoiceReportRecorder({
             multiline
           />
           <View style={styles.row}>
-            <TouchableOpacity style={[styles.recordButton, styles.flex]} onPress={startRecording} disabled={saving}>
+            <TouchableOpacity accessibilityRole="button" style={[styles.recordButton, styles.flex]} onPress={startRecording} disabled={saving}>
               <Ionicons name="mic" size={18} color={colors.blue600} />
               <Text style={styles.recordButtonText}>Re-record</Text>
             </TouchableOpacity>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               style={[styles.saveButton, styles.flex]}
               onPress={save}
               disabled={saving || !draft.text.trim()}
@@ -127,7 +127,7 @@ export function VoiceReportRecorder({
               : "Tap Start and talk through the job — the words appear as you speak."}
           </Text>
           {dictation.listening && !!dictation.text && <Text style={styles.live}>{dictation.text}</Text>}
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             style={[styles.recordButton, dictation.listening && styles.recordButtonActive]}
             onPress={dictation.listening ? dictation.stop : startRecording}
           >
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   live: { fontSize: 13, color: colors.slate700, lineHeight: 19, marginBottom: 10 },
   row: { flexDirection: "row", gap: 8 },
   flex: { flex: 1 },
-  saveButton: { backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 12, alignItems: "center", justifyContent: "center" },
+  saveButton: { backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 12, alignItems: "center", justifyContent: "center", minHeight: MIN_TOUCH },
   saveButtonText: { color: "#fff", fontWeight: "600", fontSize: 14 },
   rerecord: { marginTop: 8 },
   rerecordText: { color: colors.blue600, fontSize: 12, fontWeight: "600" },

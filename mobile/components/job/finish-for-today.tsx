@@ -63,7 +63,7 @@ export function FinishForToday({
         multiline
       />
 
-      <TouchableOpacity style={styles.button} onPress={finish} disabled={saving}>
+      <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={finish} disabled={saving}>
         <Text style={styles.buttonText}>{saving ? "Saving..." : "Finish for today"}</Text>
       </TouchableOpacity>
       <Text style={styles.hint}>{"Records today and clocks you off. No stage is marked complete — use Stage / job complete when a stage is finished."}</Text>

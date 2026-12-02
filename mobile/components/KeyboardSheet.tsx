@@ -15,7 +15,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "../lib/theme";
+import { colors, MIN_TOUCH } from "../lib/theme";
 import { useKeyboardVisible } from "../lib/useKeyboardVisible";
 
 /**
@@ -130,6 +130,6 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     backgroundColor: colors.bg,
   },
-  doneBtn: { paddingHorizontal: 8, paddingVertical: 4 },
+  doneBtn: { paddingHorizontal: 8, paddingVertical: 4, minHeight: MIN_TOUCH, justifyContent: "center" },
   doneText: { color: colors.blue600, fontWeight: "700", fontSize: 16 },
 });

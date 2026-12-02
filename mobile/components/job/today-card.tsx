@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { getOpenWorkEntryOnJob } from "../../lib/data/reads/clock";
 import { useTimeClock } from "../../lib/data/hooks/useTimeClock";
 import { onClockChanged } from "../../lib/clockEvents";
@@ -139,7 +139,7 @@ export function JobTodayCard({
               <Text style={styles.detail}>{step.detail}</Text>
             </View>
             {showButton && (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 style={[styles.button, next ? styles.buttonNext : styles.buttonPlain]}
                 onPress={() => press(step)}
                 disabled={step.key === "clock" && clocking}
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 16, fontWeight: "700", color: colors.slate900 },
   titleDone: { color: colors.slate500 },
   detail: { fontSize: 12, color: colors.slate500, marginTop: 1 },
-  button: { minWidth: 92, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 10, alignItems: "center" },
+  button: { minWidth: 92, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 10, alignItems: "center", minHeight: MIN_TOUCH, justifyContent: "center" },
   buttonNext: { backgroundColor: colors.blue600 },
   buttonPlain: { backgroundColor: colors.slate100 },
   buttonText: { fontSize: 15, fontWeight: "700", color: colors.slate700 },

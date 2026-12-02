@@ -3,7 +3,7 @@ import { View, Text, Image, StyleSheet, FlatList, TouchableOpacity, RefreshContr
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { listBackflowDevices, type BackflowRow } from "../../lib/data/reads/backflow";
 import { ScreenError } from "../../design/components/ScreenError";
 import { BackflowDeviceRow } from "../../components/backflow/device-row";
@@ -86,7 +86,7 @@ export default function BackflowScreen() {
             </Text>
           </View>
         </View>
-        <TouchableOpacity style={styles.addButton} onPress={() => router.push("/backflow/new")}>
+        <TouchableOpacity accessibilityRole="button" style={styles.addButton} onPress={() => router.push("/backflow/new")}>
           <Ionicons name="add" size={22} color="#fff" />
         </TouchableOpacity>
       </View>
@@ -117,9 +117,9 @@ const styles = StyleSheet.create({
   headerLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
   headerLogo: { width: 34, height: 34 },
   addButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: MIN_TOUCH,
+    height: MIN_TOUCH,
+    borderRadius: MIN_TOUCH / 2,
     backgroundColor: colors.blue600,
     alignItems: "center",
     justifyContent: "center",

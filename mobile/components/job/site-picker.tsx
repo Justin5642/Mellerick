@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Modal, View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { filterSites, siteDetail } from "../../lib/sitePicker";
 import type { Site } from "../../lib/data/reads/customers";
 
@@ -36,7 +36,7 @@ export function SitePickerSheet({ visible, sites, selectedId, onPick, onAddNew, 
       <SafeAreaView style={styles.screen} edges={Platform.OS === "ios" ? ["bottom"] : ["top", "bottom"]}>
         <View style={styles.header}>
           <Text style={styles.title}>Select site</Text>
-          <TouchableOpacity onPress={onClose} accessibilityLabel="Close site list" style={styles.closeBtn}>
+          <TouchableOpacity accessibilityRole="button" onPress={onClose} accessibilityLabel="Close site list" style={styles.closeBtn}>
             <Text style={styles.closeText}>Cancel</Text>
           </TouchableOpacity>
         </View>
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   title: { fontSize: 17, fontWeight: "700", color: colors.slate900 },
-  closeBtn: { paddingVertical: 6, paddingLeft: 12 },
+  closeBtn: { paddingVertical: 6, paddingLeft: 12, minHeight: MIN_TOUCH, justifyContent: "center" },
   closeText: { fontSize: 16, color: colors.blue600 },
   searchWrap: {
     flexDirection: "row",

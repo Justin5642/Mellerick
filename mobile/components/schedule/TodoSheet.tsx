@@ -237,7 +237,7 @@ export function TodoSheet({ visible, onClose, jobs, loadError, onRetry, gapInput
                       {job.status !== "pending" ? <Text style={styles.meta}>{job.status.replace("_", " ")}</Text> : null}
                     </View>
                   </View>
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     style={styles.placeBtn}
                     onPress={() => onPlace(job)}
                     accessibilityLabel={`Place #${job.job_number} on the schedule`}
@@ -245,7 +245,7 @@ export function TodoSheet({ visible, onClose, jobs, loadError, onRetry, gapInput
                     <Ionicons name="hand-left-outline" size={16} color="#fff" />
                     <Text style={styles.placeText}>Place</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     style={styles.removeBtn}
                     onPress={() => onRemove(job)}
                     hitSlop={6}

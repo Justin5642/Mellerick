@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../../lib/supabase";
 import { setSiteLocationHere } from "../../lib/siteLocation";
 import { useJobEdit } from "../../lib/data/hooks/useJobEdit";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { openExternalUrl, openNavigation } from "../../lib/open-external-url";
 import { JobHoursScoreboard } from "./hours-scoreboard";
 import { ScheduleNoteBanner } from "./schedule-note-banner";
@@ -248,7 +248,7 @@ export function JobOverviewTab({
           placeholder="Notes for the technician..."
         />
 
-        <TouchableOpacity style={styles.saveButton} onPress={save} disabled={saving}>
+        <TouchableOpacity accessibilityRole="button" style={styles.saveButton} onPress={save} disabled={saving}>
           <Text style={styles.saveButtonText}>{saving ? "Saving..." : "Save Changes"}</Text>
         </TouchableOpacity>
       </View>
@@ -294,7 +294,7 @@ export function JobOverviewTab({
               </Text>
             )}
             {!readOnly && (
-              <TouchableOpacity onPress={pinSiteHere} disabled={pinning} style={styles.pinButton} accessibilityLabel="Set site location here">
+              <TouchableOpacity accessibilityRole="button" onPress={pinSiteHere} disabled={pinning} style={styles.pinButton} accessibilityLabel="Set site location here">
                 <Text style={styles.pinButtonText}>
                   {pinning ? "Getting your location…" : job.sites.site_lat == null ? "📍 Set site location here" : "📍 Pin wrong? Set it here"}
                 </Text>
@@ -342,7 +342,7 @@ export function JobOverviewTab({
 }
 
 const styles = StyleSheet.create({
-  pinButton: { marginTop: 10, paddingVertical: 12, borderRadius: 8, alignItems: "center", backgroundColor: colors.slate100 },
+  pinButton: { marginTop: 10, paddingVertical: 12, borderRadius: 8, alignItems: "center", backgroundColor: colors.slate100, minHeight: MIN_TOUCH, justifyContent: "center" },
   pinButtonText: { fontSize: 15, fontWeight: "700", color: colors.slate700 },
   container: { padding: 16 },
   sectionTitle: { fontSize: 13, fontWeight: "700", color: colors.slate500, textTransform: "uppercase", marginBottom: 8, marginTop: 12 },
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
     color: colors.slate900,
   },
   textArea: { minHeight: 70, textAlignVertical: "top" },
-  saveButton: { backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 12, alignItems: "center", marginTop: 16 },
+  saveButton: { backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 12, alignItems: "center", marginTop: 16, minHeight: MIN_TOUCH, justifyContent: "center" },
   saveButtonText: { color: "#fff", fontWeight: "600", fontSize: 14 },
   customerName: { fontSize: 15, fontWeight: "600", color: colors.slate900, marginBottom: 6 },
   link: { color: colors.blue600, fontSize: 13, marginTop: 4 },

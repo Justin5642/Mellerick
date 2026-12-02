@@ -20,7 +20,7 @@ import { Ionicons } from "@expo/vector-icons";
 import ViewShot from "react-native-view-shot";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ModalCloseButton } from "../ModalClose";
-import { colors, photoTagColors, MAIN_ACTION_HEIGHT } from "../../lib/theme";
+import { colors, photoTagColors, MAIN_ACTION_HEIGHT, MIN_TOUCH } from "../../lib/theme";
 import { describeReadFailure } from "../../design/components/ScreenError";
 import { usePhotoLibrary } from "../../lib/data/hooks/usePhotoLibrary";
 import { netInfoConnectivity } from "../../lib/data/net/connectivity";
@@ -486,7 +486,7 @@ export function JobPhotosTab({
       {!readOnly && Platform.OS !== "ios" && (
         <View style={styles.typeRow}>
           {PHOTO_TYPES.map((t) => (
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               key={t}
               style={[styles.typeChip, photoType === t && styles.typeChipActive]}
               onPress={() => setPhotoType(t)}
@@ -616,7 +616,7 @@ export function JobPhotosTab({
             <FolderChips value={folder} onChange={chooseFolder} dark />
             <View style={styles.typeRow}>
               {PHOTO_TYPES.map((t) => (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   key={t}
                   style={[styles.typeChip, pendingType === t && styles.typeChipActive]}
                   onPress={() => setPendingType(t)}
@@ -626,14 +626,14 @@ export function JobPhotosTab({
               ))}
             </View>
             <View style={styles.previewButtonRow}>
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 style={[styles.previewButton, styles.retakeButton]}
                 onPress={() => setPending(null)}
                 disabled={saving}
               >
                 <Text style={styles.retakeButtonText}>Retake</Text>
               </TouchableOpacity>
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 style={[styles.previewButton, styles.useButton]}
                 onPress={confirmPending}
                 disabled={saving}
@@ -692,7 +692,7 @@ export function JobPhotosTab({
               <View style={styles.viewerBottomBar}>
                 <Text style={styles.viewerDate}>{new Date(viewingPhoto.created_at).toLocaleString("en-AU")}</Text>
                 {!readOnly && (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     style={styles.viewerMoveButton}
                     onPress={() => setMoveTarget(viewingPhoto)}
                     accessibilityLabel="Move to another folder"
@@ -702,7 +702,7 @@ export function JobPhotosTab({
                   </TouchableOpacity>
                 )}
                 {!readOnly && (
-                  <TouchableOpacity style={styles.viewerDeleteButton} onPress={() => confirmDelete(viewingPhoto)}>
+                  <TouchableOpacity accessibilityRole="button" style={styles.viewerDeleteButton} onPress={() => confirmDelete(viewingPhoto)}>
                     <Ionicons name="trash-outline" size={18} color="#fff" />
                     <Text style={styles.viewerDeleteText}>Delete</Text>
                   </TouchableOpacity>
@@ -780,9 +780,9 @@ function FolderChips({
 const styles = StyleSheet.create({
   container: { padding: 16 },
   typeRow: { flexDirection: "row", gap: 8, marginBottom: 12 },
-  typeChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  typeChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, minHeight: MIN_TOUCH, justifyContent: "center" },
   typeChipActive: { backgroundColor: colors.blue600, borderColor: colors.blue600 },
-  typeChipText: { fontSize: 12, fontWeight: "600", color: colors.slate700, textTransform: "capitalize" },
+  typeChipText: { fontSize: 14, fontWeight: "600", color: colors.slate700, textTransform: "capitalize" },
   typeChipTextActive: { color: "#fff" },
   actionRow: { flexDirection: "row", gap: 8 },
   actionButton: { flex: 1, backgroundColor: colors.blue100, borderRadius: 12, minHeight: MAIN_ACTION_HEIGHT, alignItems: "center", justifyContent: "center" },
@@ -797,7 +797,7 @@ const styles = StyleSheet.create({
   folderBlock: { marginBottom: 12 },
   folderLabel: { fontSize: 12, fontWeight: "600", color: colors.slate500, marginBottom: 6 },
   folderChips: { gap: 8, paddingRight: 8 },
-  folderChipText: { fontSize: 12, fontWeight: "600", color: colors.slate700 },
+  folderChipText: { fontSize: 14, fontWeight: "600", color: colors.slate700 },
   folderChipDark: { backgroundColor: "rgba(255,255,255,0.1)", borderColor: "rgba(255,255,255,0.25)" },
   folderChipTextDark: { color: "#fff" },
   section: { marginTop: 12, gap: 8 },
@@ -820,6 +820,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
+    minHeight: MIN_TOUCH,
   },
   emptyText: { textAlign: "center", color: colors.slate400, marginTop: 20, fontSize: 13 },
   loadError: { flexDirection: "row", gap: 8, alignItems: "flex-start", backgroundColor: colors.orange100, borderRadius: 10, padding: 10, marginTop: 12 },
@@ -894,6 +895,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
+    minHeight: MIN_TOUCH,
   },
-  viewerDeleteText: { color: "#fff", fontWeight: "600", fontSize: 13 },
+  viewerDeleteText: { color: "#fff", fontWeight: "600", fontSize: 14 },
 });

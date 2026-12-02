@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, FlatList, Modal, Platform, Sc
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../../lib/supabase";
-import { colors, MAIN_ACTION_HEIGHT } from "../../lib/theme";
+import { colors, MAIN_ACTION_HEIGHT, MIN_TOUCH } from "../../lib/theme";
 import { useTimeClock } from "../../lib/data/hooks/useTimeClock";
 import { offerSitePinAfterClockOn } from "../../lib/sitePinOffer";
 import { currentFix } from "../../lib/clockFix";
@@ -419,7 +419,7 @@ function TimeEntryModal({
               <Text style={styles.fieldLabel}>Type</Text>
               <View style={styles.chipRow}>
                 {(["work", "travel"] as const).map((t) => (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     key={t}
                     style={[styles.chip, editing.entryType === t && styles.chipActive]}
                     onPress={() => onChange({ ...editing, entryType: t })}
@@ -466,7 +466,7 @@ function TimeEntryModal({
               <Text style={styles.fieldLabel}>Billing rate</Text>
               <View style={styles.chipRow}>
                 {RATE_CHOICES.filter((c) => !c.editOnly || editing.mode === "edit").map((c) => (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     key={c.value}
                     style={[styles.chip, editing.rate === c.value && styles.chipActive]}
                     onPress={() => onChange({ ...editing, rate: c.value })}
@@ -486,14 +486,14 @@ function TimeEntryModal({
 
           <View style={styles.editActions}>
             {onDelete && (
-              <TouchableOpacity style={styles.deleteButton} onPress={onDelete}>
+              <TouchableOpacity accessibilityRole="button" style={styles.deleteButton} onPress={onDelete}>
                 <Text style={styles.deleteButtonText}>Delete</Text>
               </TouchableOpacity>
             )}
-            <TouchableOpacity style={styles.cancelButton} onPress={onCancel}>
+            <TouchableOpacity accessibilityRole="button" style={styles.cancelButton} onPress={onCancel}>
               <Text style={styles.cancelButtonText}>Cancel</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.saveButton, invalid && styles.saveButtonDisabled]} onPress={onSave} disabled={invalid}>
+            <TouchableOpacity accessibilityRole="button" style={[styles.saveButton, invalid && styles.saveButtonDisabled]} onPress={onSave} disabled={invalid}>
               <Text style={styles.saveButtonText}>Save</Text>
             </TouchableOpacity>
           </View>
@@ -905,7 +905,7 @@ export function JobTimeTab({
               On a variation: {variations?.find((v) => v.id === myOpenEntry.variation_id)?.name ?? "Variation"}
             </Text>
           )}
-          <TouchableOpacity style={styles.switchButton} onPress={() => void switchVariation()} disabled={loading} accessibilityLabel="Switch to a variation">
+          <TouchableOpacity accessibilityRole="button" style={styles.switchButton} onPress={() => void switchVariation()} disabled={loading} accessibilityLabel="Switch to a variation">
             <Ionicons name="swap-horizontal" size={16} color={colors.orange700} />
             <Text style={styles.switchButtonText}>{myOpenEntry.variation_id ? "Switch variation / back to the stage" : "Switch to a variation (e.g. hit rock)"}</Text>
           </TouchableOpacity>
@@ -921,7 +921,7 @@ export function JobTimeTab({
           </Text>
         )}
       </View>
-      <TouchableOpacity style={styles.addManualButton} onPress={openAddManualEntry}>
+      <TouchableOpacity accessibilityRole="button" style={styles.addManualButton} onPress={openAddManualEntry}>
         <Ionicons name="add-circle-outline" size={16} color={colors.blue600} />
         <Text style={styles.addManualButtonText}>Add manual entry</Text>
       </TouchableOpacity>
@@ -1041,7 +1041,7 @@ const styles = StyleSheet.create({
   entryTimeRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   emptyText: { textAlign: "center", color: colors.slate400, marginTop: 20, fontSize: 13 },
   addManualButton: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 },
-  addManualButtonText: { fontSize: 13, fontWeight: "600", color: colors.blue600 },
+  addManualButtonText: { fontSize: 14, fontWeight: "600", color: colors.blue600 },
   addManualHint: { fontSize: 11, color: colors.slate400, marginBottom: 12 },
   stageField: {
     flexDirection: "row",
@@ -1080,23 +1080,23 @@ const styles = StyleSheet.create({
   editHint: { fontSize: 12, color: colors.slate400, marginTop: -4, marginBottom: 16 },
   fieldGroup: { marginBottom: 14 },
   fieldLabel: { fontSize: 11, fontWeight: "700", color: colors.slate500, textTransform: "uppercase", marginBottom: 6 },
-  linkText: { fontSize: 12, color: colors.blue600, fontWeight: "600", marginBottom: 14 },
+  linkText: { fontSize: 14, color: colors.blue600, fontWeight: "600", marginBottom: 14 },
   errorText: { fontSize: 12, color: colors.red600, marginBottom: 10 },
   hoursPreview: { fontSize: 20, fontWeight: "700", color: colors.slate900, marginBottom: 14 },
   editActions: { flexDirection: "row", gap: 10, marginTop: 8 },
-  deleteButton: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.red100, borderWidth: 1, borderColor: colors.red600 },
+  deleteButton: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.red100, borderWidth: 1, borderColor: colors.red600, minHeight: MIN_TOUCH, justifyContent: "center" },
   deleteButtonText: { color: colors.red600, fontWeight: "600", fontSize: 14 },
-  cancelButton: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.bg, alignItems: "center", borderWidth: 1, borderColor: colors.border },
+  cancelButton: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.bg, alignItems: "center", borderWidth: 1, borderColor: colors.border, minHeight: MIN_TOUCH, justifyContent: "center" },
   cancelButtonText: { color: colors.slate700, fontWeight: "600", fontSize: 14 },
-  saveButton: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.blue600, alignItems: "center" },
+  saveButton: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.blue600, alignItems: "center", minHeight: MIN_TOUCH, justifyContent: "center" },
   saveButtonDisabled: { opacity: 0.5 },
   saveButtonText: { color: "#fff", fontWeight: "600", fontSize: 14 },
   editScroll: { maxHeight: 480 },
   editHintSmall: { fontSize: 11, color: colors.slate400, marginTop: 6 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg },
+  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, minHeight: MIN_TOUCH, justifyContent: "center" },
   chipActive: { backgroundColor: colors.blue600, borderColor: colors.blue600 },
-  chipText: { fontSize: 13, fontWeight: "600", color: colors.slate700 },
+  chipText: { fontSize: 14, fontWeight: "600", color: colors.slate700 },
   chipTextActive: { color: "#fff" },
   placeRow: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   placeText: { fontSize: 11, color: colors.slate500 },
@@ -1104,6 +1104,6 @@ const styles = StyleSheet.create({
   variationField: { borderColor: colors.orange700, backgroundColor: colors.orange100 },
   switchRow: { gap: 6, marginTop: -6, marginBottom: 14 },
   onVariation: { fontSize: 13, fontWeight: "700", color: colors.orange700 },
-  switchButton: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10, backgroundColor: colors.orange100 },
+  switchButton: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10, backgroundColor: colors.orange100, minHeight: MIN_TOUCH, justifyContent: "center" },
   switchButtonText: { fontSize: 14, fontWeight: "600", color: colors.orange700 },
 });

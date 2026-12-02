@@ -3,7 +3,7 @@ import type { SchedulePrefill } from "../../lib/scheduleExistingJob";
 import { View, Text, StyleSheet, TouchableOpacity, Alert, Platform, TextInput, Keyboard } from "react-native";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { listAssignableStaff, countOtherScheduledJobs, type AssignableStaff } from "../../lib/data/reads/schedule";
 import { useSchedule } from "../../lib/data/hooks/useSchedule";
 import { useJobNotes } from "../../lib/data/hooks/useJobNotes";
@@ -518,11 +518,11 @@ export function ScheduleJobModal({
   if (jobClosed) {
     footer = (
       <View style={styles.actions}>
-        <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
+        <TouchableOpacity accessibilityRole="button" style={styles.cancelBtn} onPress={onClose}>
           <Text style={styles.cancelText}>Close</Text>
         </TouchableOpacity>
         {onReopen && (
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             style={styles.doneBtn}
             onPress={() => {
               onClose();
@@ -537,10 +537,10 @@ export function ScheduleJobModal({
   } else if (mode.kind === "list") {
     footer = bookings ? (
       <View style={styles.actions}>
-        <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
+        <TouchableOpacity accessibilityRole="button" style={styles.cancelBtn} onPress={onClose}>
           <Text style={styles.cancelText}>Done</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.doneBtn} onPress={() => openForm({ kind: "add" })} disabled={!ready}>
+        <TouchableOpacity accessibilityRole="button" style={styles.doneBtn} onPress={() => openForm({ kind: "add" })} disabled={!ready}>
           <Text style={styles.doneText}>Add booking</Text>
         </TouchableOpacity>
       </View>
@@ -548,7 +548,7 @@ export function ScheduleJobModal({
   } else {
     footer = (
       <View style={styles.actions}>
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button"
           style={styles.cancelBtn}
           onPress={() =>
             step === "technician"
@@ -568,7 +568,7 @@ export function ScheduleJobModal({
           <Text style={styles.cancelText}>{step === "technician" ? "Cancel" : "Back"}</Text>
         </TouchableOpacity>
         {step === "technician" && (
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             style={[styles.doneBtn, needsTechnician && technicianIds.length === 0 && styles.doneBtnDisabled]}
             onPress={() => setStep("time")}
             disabled={needsTechnician && technicianIds.length === 0}
@@ -577,7 +577,7 @@ export function ScheduleJobModal({
           </TouchableOpacity>
         )}
         {step === "time" && (
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             style={[styles.doneBtn, !!windowError && styles.doneBtnDisabled]}
             onPress={() => setStep("stage")}
             disabled={!!windowError}
@@ -586,7 +586,7 @@ export function ScheduleJobModal({
           </TouchableOpacity>
         )}
         {step === "stage" && (
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             style={[styles.doneBtn, !!costCentreProblem && styles.doneBtnDisabled]}
             onPress={() => setStep("notes")}
             disabled={!!costCentreProblem}
@@ -595,7 +595,7 @@ export function ScheduleJobModal({
           </TouchableOpacity>
         )}
         {step === "notes" && (
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             style={styles.doneBtn}
             onPress={() => {
               Keyboard.dismiss();
@@ -606,7 +606,7 @@ export function ScheduleJobModal({
           </TouchableOpacity>
         )}
         {step === "confirm" && (
-          <TouchableOpacity style={styles.doneBtn} onPress={confirmWithLeaveCheck} disabled={saving}>
+          <TouchableOpacity accessibilityRole="button" style={styles.doneBtn} onPress={confirmWithLeaveCheck} disabled={saving}>
             <Text style={styles.doneText}>{saving ? "Saving…" : "Confirm"}</Text>
           </TouchableOpacity>
         )}
@@ -871,9 +871,9 @@ const styles = StyleSheet.create({
   confirmTech: { fontSize: 15, fontWeight: "700", color: colors.slate900 },
   confirmLine: { fontSize: 13, color: colors.slate500 },
   actions: { flexDirection: "row", gap: 10 },
-  cancelBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.bg, alignItems: "center", borderWidth: 1, borderColor: colors.border },
+  cancelBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.bg, alignItems: "center", borderWidth: 1, borderColor: colors.border, minHeight: MIN_TOUCH, justifyContent: "center" },
   cancelText: { color: colors.slate700, fontWeight: "600", fontSize: 14 },
-  doneBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.blue600, alignItems: "center" },
+  doneBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.blue600, alignItems: "center", minHeight: MIN_TOUCH, justifyContent: "center" },
   doneBtnDisabled: { opacity: 0.5 },
   doneText: { color: "#fff", fontWeight: "700", fontSize: 14 },
   bookingRow: { flexDirection: "row", alignItems: "center", gap: 4, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg },

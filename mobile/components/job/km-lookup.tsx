@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { distanceNote, kmFieldText, type TripEnds } from "../../lib/distanceTrip";
 import { lookupDistance, shouldFillKm } from "../../lib/distanceLookup";
 import { userMessage } from "../../lib/userMessage";
@@ -58,7 +58,7 @@ export function KmLookup({ jobId, km, ends, onKm }: {
 }
 
 const styles = StyleSheet.create({
-  button: { alignSelf: "flex-start", borderWidth: 1, borderColor: colors.blue600, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  button: { alignSelf: "flex-start", borderWidth: 1, borderColor: colors.blue600, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, minHeight: MIN_TOUCH, justifyContent: "center" },
   buttonText: { color: colors.blue600, fontWeight: "600", fontSize: 14 },
   note: { fontSize: 13, color: colors.slate500 },
   warn: { color: colors.yellow700 },

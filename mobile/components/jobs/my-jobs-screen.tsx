@@ -18,7 +18,7 @@ import { openNavigation } from "../../lib/open-external-url";
 import { useAuth } from "../../lib/auth-context";
 import { useSignOut } from "../../lib/useSignOut";
 import { LegalLinks } from "../LegalLinks";
-import { colors, statusColors } from "../../lib/theme";
+import { colors, statusColors, MIN_TOUCH } from "../../lib/theme";
 import { BUSINESS_TIME_ZONE } from "../../lib/date";
 import { businessTodayKey, formatScheduleSummary } from "../../lib/scheduleDisplay";
 import { listMyJobBookings } from "../../lib/data/reads/bookings";
@@ -235,7 +235,7 @@ export function MyJobsScreen() {
           />
         ) : null}
         {job.sites && (
-          <TouchableOpacity style={styles.wazeButton} onPress={() => openWaze(job)}>
+          <TouchableOpacity accessibilityRole="button" style={styles.wazeButton} onPress={() => openWaze(job)}>
             <Text style={styles.wazeButtonText}>Navigate</Text>
           </TouchableOpacity>
         )}
@@ -376,8 +376,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
+    minHeight: MIN_TOUCH,
+    justifyContent: "center",
   },
-  wazeButtonText: { color: colors.blue600, fontSize: 12, fontWeight: "600" },
+  wazeButtonText: { color: colors.blue600, fontSize: 14, fontWeight: "600" },
   runCard: { backgroundColor: colors.blue600, borderRadius: 12, padding: 16, marginTop: 4, marginBottom: 6, gap: 4 },
   runCardTitle: { fontSize: 17, fontWeight: "700", color: colors.white },
   runCardMeta: { fontSize: 13, color: colors.blue100 },

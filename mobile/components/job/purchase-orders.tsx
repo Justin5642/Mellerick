@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "../../lib/theme";
+import { colors, MIN_TOUCH } from "../../lib/theme";
 import { cryptoIdGen } from "../../lib/data/ids";
 import { netInfoConnectivity } from "../../lib/data/net/connectivity";
 import { prepareImage } from "../../lib/imageUpload";
@@ -152,7 +152,7 @@ function PurchaseOrders({ jobId }: { jobId: string }) {
           <Ionicons name={status.kind === "offline" ? "cloud-offline-outline" : "alert-circle-outline"} size={20} color={colors.slate500} />
           <Text style={styles.noticeText}>{status.kind === "offline" ? PO_TAB_OFFLINE : status.message}</Text>
         </View>
-        <TouchableOpacity style={styles.secondaryBtn} onPress={() => void load()}>
+        <TouchableOpacity accessibilityRole="button" style={styles.secondaryBtn} onPress={() => void load()}>
           <Text style={styles.secondaryBtnText}>Try again</Text>
         </TouchableOpacity>
       </View>
@@ -463,11 +463,11 @@ function PurchaseOrders({ jobId }: { jobId: string }) {
         ))}
 
         <View style={styles.actions}>
-          <TouchableOpacity style={styles.actionBtn} onPress={() => openEdit(po)} disabled={busy}>
+          <TouchableOpacity accessibilityRole="button" style={styles.actionBtn} onPress={() => openEdit(po)} disabled={busy}>
             <Ionicons name="create-outline" size={15} color={colors.blue600} />
             <Text style={styles.actionText}>Edit</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.actionBtn} onPress={() => openEdit(po, true)} disabled={busy}>
+          <TouchableOpacity accessibilityRole="button" style={styles.actionBtn} onPress={() => openEdit(po, true)} disabled={busy}>
             <Ionicons name="add" size={15} color={colors.blue600} />
             <Text style={styles.actionText}>Add cost centre</Text>
           </TouchableOpacity>
@@ -479,12 +479,12 @@ function PurchaseOrders({ jobId }: { jobId: string }) {
               </Text>
             </View>
           ) : (
-            <TouchableOpacity style={styles.actionBtn} onPress={() => invoicePo(po)} disabled={busy}>
+            <TouchableOpacity accessibilityRole="button" style={styles.actionBtn} onPress={() => invoicePo(po)} disabled={busy}>
               <Ionicons name="document-text-outline" size={15} color={colors.blue600} />
               <Text style={styles.actionText}>{view.poInvoiced?.[po.id]?.status === "part" ? "Invoice next claim" : "Invoice this PO"}</Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity style={styles.actionBtn} onPress={() => confirmDeletePo(po)} disabled={busy} accessibilityLabel={`Remove PO ${po.po_number}`}>
+          <TouchableOpacity accessibilityRole="button" style={styles.actionBtn} onPress={() => confirmDeletePo(po)} disabled={busy} accessibilityLabel={`Remove PO ${po.po_number}`}>
             <Ionicons name="trash-outline" size={15} color={colors.red600} />
           </TouchableOpacity>
         </View>
@@ -498,7 +498,7 @@ function PurchaseOrders({ jobId }: { jobId: string }) {
         <Text style={styles.summary}>
           {view.pos.length} PO{view.pos.length === 1 ? "" : "s"} · <MoneyText amount={totalValue} /> · {totalHours} h
         </Text>
-        <TouchableOpacity style={styles.primaryBtn} onPress={openNew}>
+        <TouchableOpacity accessibilityRole="button" style={styles.primaryBtn} onPress={openNew}>
           <Ionicons name="add" size={16} color={colors.white} />
           <Text style={styles.primaryBtnText}>Add PO</Text>
         </TouchableOpacity>
@@ -579,14 +579,14 @@ function PurchaseOrders({ jobId }: { jobId: string }) {
                     : "Photograph the invoice. PDFs from email are attached on the website."}
           </Text>
           <View style={styles.photoRow}>
-            <TouchableOpacity style={styles.secondaryBtn} onPress={async () => { const uri = await pickPhoto("camera"); if (uri) setInvoice((d) => d && { ...d, photoUri: uri, picked: null }); }}>
+            <TouchableOpacity accessibilityRole="button" style={styles.secondaryBtn} onPress={async () => { const uri = await pickPhoto("camera"); if (uri) setInvoice((d) => d && { ...d, photoUri: uri, picked: null }); }}>
               <Text style={styles.secondaryBtnText}>Take photo</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.secondaryBtn} onPress={async () => { const uri = await pickPhoto("library"); if (uri) setInvoice((d) => d && { ...d, photoUri: uri, picked: null }); }}>
+            <TouchableOpacity accessibilityRole="button" style={styles.secondaryBtn} onPress={async () => { const uri = await pickPhoto("library"); if (uri) setInvoice((d) => d && { ...d, photoUri: uri, picked: null }); }}>
               <Text style={styles.secondaryBtnText}>Choose photo</Text>
             </TouchableOpacity>
             {documentPickerAvailable() && (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 style={styles.secondaryBtn}
                 onPress={async () => {
                   const res = await pickUploadFile();
@@ -705,10 +705,10 @@ function PoSheet({
 function SheetButtons({ onCancel, onSave, saving }: { onCancel: () => void; onSave: () => void; saving: boolean }) {
   return (
     <View style={styles.sheetButtons}>
-      <TouchableOpacity style={[styles.secondaryBtn, styles.flex]} onPress={onCancel} disabled={saving}>
+      <TouchableOpacity accessibilityRole="button" style={[styles.secondaryBtn, styles.flex]} onPress={onCancel} disabled={saving}>
         <Text style={styles.secondaryBtnText}>Cancel</Text>
       </TouchableOpacity>
-      <TouchableOpacity style={[styles.primaryBtn, styles.flex]} onPress={onSave} disabled={saving}>
+      <TouchableOpacity accessibilityRole="button" style={[styles.primaryBtn, styles.flex]} onPress={onSave} disabled={saving}>
         {saving ? <ActivityIndicator color={colors.white} /> : <Text style={styles.primaryBtnText}>Save</Text>}
       </TouchableOpacity>
     </View>
@@ -744,13 +744,13 @@ const styles = StyleSheet.create({
   pillText: { fontSize: 11, fontWeight: "700" },
   link: { fontSize: 13, color: colors.blue600 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
-  actionBtn: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderColor: colors.blue100, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 },
-  actionText: { fontSize: 13, fontWeight: "600", color: colors.blue600 },
+  actionBtn: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderColor: colors.blue100, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, minHeight: MIN_TOUCH, justifyContent: "center" },
+  actionText: { fontSize: 14, fontWeight: "600", color: colors.blue600 },
   invoicedChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 8, backgroundColor: colors.green100 },
   invoicedText: { fontSize: 13, fontWeight: "600", color: colors.green600 },
-  primaryBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: colors.blue600, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 },
+  primaryBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: colors.blue600, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10, minHeight: MIN_TOUCH },
   primaryBtnText: { color: colors.white, fontWeight: "700", fontSize: 14 },
-  secondaryBtn: { alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: colors.card },
+  secondaryBtn: { alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: colors.card, minHeight: MIN_TOUCH },
   secondaryBtnText: { color: colors.slate700, fontWeight: "600", fontSize: 14 },
   sheetButtons: { flexDirection: "row", gap: 10 },
   flex: { flex: 1 },
@@ -768,9 +768,9 @@ const styles = StyleSheet.create({
   },
   formLine: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 10, gap: 8, marginBottom: 10 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: colors.card },
+  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: colors.card, minHeight: MIN_TOUCH, justifyContent: "center" },
   chipActive: { backgroundColor: colors.blue600, borderColor: colors.blue600 },
-  chipText: { fontSize: 13, color: colors.slate700 },
+  chipText: { fontSize: 14, color: colors.slate700 },
   chipTextActive: { color: colors.white, fontWeight: "600" },
   pair: { flexDirection: "row", gap: 8 },
   half: { flex: 1 },

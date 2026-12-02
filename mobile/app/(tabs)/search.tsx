@@ -15,7 +15,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { MIN_SEARCH_LENGTH, searchJobs } from "../../lib/data/reads/jobs";
 import { ScreenError } from "../../design/components/ScreenError";
 import { openNavigation } from "../../lib/open-external-url";
-import { colors, statusColors } from "../../lib/theme";
+import { colors, statusColors, MIN_TOUCH } from "../../lib/theme";
 import { ClockedOnBanner } from "../../components/ClockedOnBanner";
 
 interface Job {
@@ -127,7 +127,7 @@ export default function SearchJobsScreen() {
         {job.customers?.name && <Text style={styles.cardSubtext}>{job.customers.name}</Text>}
         {address && <Text style={styles.cardMeta}>📍 {address}</Text>}
         {job.sites && (
-          <TouchableOpacity style={styles.wazeButton} onPress={() => openWaze(job)}>
+          <TouchableOpacity accessibilityRole="button" style={styles.wazeButton} onPress={() => openWaze(job)}>
             <Text style={styles.wazeButtonText}>Navigate</Text>
           </TouchableOpacity>
         )}
@@ -247,7 +247,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
+    minHeight: MIN_TOUCH,
+    justifyContent: "center",
   },
-  wazeButtonText: { color: colors.blue600, fontSize: 12, fontWeight: "600" },
+  wazeButtonText: { color: colors.blue600, fontSize: 14, fontWeight: "600" },
   emptyText: { textAlign: "center", color: colors.slate400, marginTop: 60, fontSize: 14, paddingHorizontal: 20, lineHeight: 20 },
 });
