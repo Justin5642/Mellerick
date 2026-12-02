@@ -3770,6 +3770,75 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_departures: {
+        Row: {
+          left_at: string
+          staff_id: string
+        }
+        Insert: {
+          left_at?: string
+          staff_id: string
+        }
+        Update: {
+          left_at?: string
+          staff_id?: string
+        }
+        Relationships: []
+      }
+      staff_licences: {
+        Row: {
+          classes: string[]
+          created_at: string
+          created_by: string | null
+          custom_name: string | null
+          expiry_date: string | null
+          id: string
+          licence_number: string | null
+          licence_type: string
+          photo_path: string | null
+          reminder_days_sent: number | null
+          reminder_expiry: string | null
+          staff_id: string
+          updated_at: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        Insert: {
+          classes?: string[]
+          created_at?: string
+          created_by?: string | null
+          custom_name?: string | null
+          expiry_date?: string | null
+          id?: string
+          licence_number?: string | null
+          licence_type: string
+          photo_path?: string | null
+          reminder_days_sent?: number | null
+          reminder_expiry?: string | null
+          staff_id: string
+          updated_at?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          classes?: string[]
+          created_at?: string
+          created_by?: string | null
+          custom_name?: string | null
+          expiry_date?: string | null
+          id?: string
+          licence_number?: string | null
+          licence_type?: string
+          photo_path?: string | null
+          reminder_days_sent?: number | null
+          reminder_expiry?: string | null
+          staff_id?: string
+          updated_at?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: []
+      }
       staff_leave: {
         Row: {
           xero_leave_application_id: string | null

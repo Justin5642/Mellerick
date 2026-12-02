@@ -15,9 +15,11 @@ import { NAV_ITEMS, navItemsFor, mayOpen } from "../../lib/nav-items";
 // route as well. Both read this module, and these tests pin the rule they share.
 
 describe("navItemsFor", () => {
-  it("gives office and admin everything", () => {
-    expect(navItemsFor("office")).toHaveLength(NAV_ITEMS.length);
+  it("gives admin everything, and office everything but the admin-only screens", () => {
     expect(navItemsFor("admin")).toHaveLength(NAV_ITEMS.length);
+    expect(navItemsFor("office").map((i) => i.href)).not.toContain("/dashboard/licences");
+    expect(navItemsFor("office")).toHaveLength(NAV_ITEMS.filter((i) => !i.admin).length);
+    expect(navItemsFor("office").map((i) => i.href)).toContain("/dashboard/my-licences");
   });
 
   it("gives a technician only the screens they work from", () => {
@@ -25,6 +27,7 @@ describe("navItemsFor", () => {
       "/dashboard/backflow",
       "/dashboard/jobs",
       "/dashboard/my-jobs",
+      "/dashboard/my-licences",
     ]);
   });
 
@@ -32,8 +35,8 @@ describe("navItemsFor", () => {
     // Deliberate: the only role that loses access is the one named. A profile
     // row that failed to load must not silently strip an office user's
     // navigation — and it cannot leak money, because RLS is the boundary.
-    expect(navItemsFor(undefined)).toHaveLength(NAV_ITEMS.length);
-    expect(navItemsFor("")).toHaveLength(NAV_ITEMS.length);
+    expect(navItemsFor(undefined)).toHaveLength(NAV_ITEMS.filter((i) => !i.admin).length);
+    expect(navItemsFor("")).toHaveLength(NAV_ITEMS.filter((i) => !i.admin).length);
   });
 });
 
@@ -59,6 +62,8 @@ describe("mayOpen", () => {
     expect(mayOpen("technician", "/dashboard/jobs/abc-123")).toBe(true);
     expect(mayOpen("technician", "/dashboard/my-jobs")).toBe(true);
     expect(mayOpen("technician", "/dashboard/backflow/xyz/test/new")).toBe(true);
+    expect(mayOpen("technician", "/dashboard/my-licences")).toBe(true);
+    expect(mayOpen("technician", "/dashboard/licences")).toBe(false);
   });
 
   it("keeps job creation office-only for technicians (0074)", () => {

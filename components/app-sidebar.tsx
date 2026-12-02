@@ -26,6 +26,8 @@ import {
   X,
   Droplets,
   ShoppingCart,
+  IdCard,
+  BadgeCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -48,7 +50,9 @@ const ICONS: Record<string, typeof LayoutDashboard> = {
   "/dashboard/inventory": Package,
   "/dashboard/fleet": Truck,
   "/dashboard/backflow": Droplets,
+  "/dashboard/my-licences": IdCard,
   "/dashboard/staff": Users,
+  "/dashboard/licences": BadgeCheck,
   "/dashboard/reports": BarChart3,
   "/dashboard/settings": Settings,
 };
