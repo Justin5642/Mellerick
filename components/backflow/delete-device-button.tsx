@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Trash2 } from "lucide-react";
+import { userMessage } from "@/lib/user-message";
 
 export function DeleteDeviceButton({ deviceId, customerName }: { deviceId: string; customerName: string }) {
   const [loading, setLoading] = useState(false);
@@ -19,7 +20,7 @@ export function DeleteDeviceButton({ deviceId, customerName }: { deviceId: strin
     setLoading(true);
     const { error } = await supabase.from("backflow_devices").update({ is_active: false }).eq("id", deviceId);
     if (error) {
-      toast.error(error.message);
+      toast.error(userMessage(error));
       setLoading(false);
       return;
     }

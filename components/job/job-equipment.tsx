@@ -12,6 +12,7 @@ import { Truck, Plus, Trash2 } from "lucide-react";
 import { formatDate } from "@/lib/date";
 import { EQUIPMENT_CATEGORY_LABELS, type EquipmentCostInputs } from "@/lib/equipment-cost";
 import { costPerHourOf } from "@/lib/fleet-costs";
+import { userMessage } from "@/lib/user-message";
 
 interface EquipmentOption extends EquipmentCostInputs {
   id: string;
@@ -134,7 +135,7 @@ export function JobEquipment({ jobId, usage: initialUsage, equipmentOptions, onU
       .eq("id", entry.id);
 
     if (error || count === 0) {
-      toast.error(error?.message ?? "Could not remove this usage entry.");
+      toast.error(userMessage(error, "Could not remove this usage entry."));
       return;
     }
     const updated = usage.filter((u) => u.id !== entry.id);

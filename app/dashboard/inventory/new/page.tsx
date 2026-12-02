@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { userMessage } from "@/lib/user-message";
 
 export default function NewInventoryPage() {
   const router = useRouter();
@@ -37,7 +38,7 @@ export default function NewInventoryPage() {
       sku: form.sku || null,
     });
     if (error) {
-      toast.error(error.message);
+      toast.error(userMessage(error));
       setLoading(false);
     } else {
       toast.success("Inventory item added");

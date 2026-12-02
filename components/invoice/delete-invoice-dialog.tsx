@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { AlertTriangle, Trash2 } from "lucide-react";
 import { formatInvoiceNumber } from "@/lib/utils";
 import { DELETE_IN_XERO_WARNING, deleteInvoiceMessage } from "@/lib/invoice-actions";
+import { userMessage } from "@/lib/user-message";
 
 interface Props {
   invoiceId: string;
@@ -39,7 +40,7 @@ export function DeleteInvoiceDialog({ invoiceId, invoiceNumber, invoiceTitle, in
       toast.success("Invoice deleted");
       router.push("/dashboard/invoices");
     } catch (e: any) {
-      toast.error(e.message ?? "The invoice could not be deleted. Please try again.");
+      toast.error(userMessage(e, "The invoice could not be deleted. Please try again."));
       setDeleting(false);
     }
   }

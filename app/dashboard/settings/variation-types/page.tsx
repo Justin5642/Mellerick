@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { ArrowLeft, Plus, Trash2, Zap, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { ListPageSkeleton } from "@/components/ui/loading-skeletons";
+import { userMessage } from "@/lib/user-message";
 
 interface VariationType {
   id: string;
@@ -54,7 +55,7 @@ export default function VariationTypesPage() {
     });
     setSaving(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(userMessage(error));
       return;
     }
     toast.success("Variation type added");
@@ -73,7 +74,7 @@ export default function VariationTypesPage() {
     failure: string
   ): Promise<boolean> {
     if (result.error || result.count === 0) {
-      toast.error(result.error?.message ?? failure);
+      toast.error(userMessage(result.error, failure));
       return false;
     }
     return true;

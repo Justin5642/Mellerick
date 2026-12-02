@@ -23,6 +23,7 @@ import {
   sortRecords,
   type ServiceRecord,
 } from "@/lib/service-due";
+import { userMessage } from "@/lib/user-message";
 
 const NEW_EXPENSE = "__new__";
 const NO_EXPENSE = "";
@@ -174,7 +175,7 @@ export function EquipmentServiceRecords({
         .single();
       if (error || !data) {
         await dropInvoice();
-        toast.error(`The cost could not be saved (${error?.message ?? "no row returned"}). Nothing was saved.`);
+        toast.error(`The cost could not be saved (${userMessage(error, "no row returned")}). Nothing was saved.`);
         setSaving(false);
         return;
       }
@@ -212,7 +213,7 @@ export function EquipmentServiceRecords({
           : " The cost entered with it was not kept.";
         if (!undoErr) await dropInvoice();
       }
-      toast.error(`The service could not be saved (${recErr?.message ?? "no row returned"}).${note}`);
+      toast.error(`The service could not be saved (${userMessage(recErr, "no row returned")}).${note}`);
       setSaving(false);
       return;
     }
@@ -277,7 +278,7 @@ export function EquipmentServiceRecords({
     if (!window.confirm(`Delete the ${formatDate(r.service_date)} service record? Its cost (if any) stays in the Expenses tab.`)) return;
     const { error, count } = await supabase.from("equipment_service_records").delete({ count: "exact" }).eq("id", r.id);
     if (error || count === 0) {
-      toast.error(error?.message ?? "The service record could not be deleted.");
+      toast.error(userMessage(error, "The service record could not be deleted."));
       return;
     }
     onRecordsChange((records ?? []).filter((x) => x.id !== r.id));

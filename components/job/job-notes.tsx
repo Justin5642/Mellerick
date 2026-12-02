@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatDate, formatTime } from "@/lib/date";
 import { JOB_STAGES, getJobStageLabel, getCurrentStageNote } from "@/lib/job-stages";
 import { useBrowserDictation } from "@/lib/use-browser-dictation";
+import { userMessage } from "@/lib/user-message";
 
 interface Props {
   jobId: string;
@@ -39,7 +40,7 @@ export function JobNotes({ jobId, notes, onUpdate, currentUserId, stageNotes, on
       author_id: currentUserId,
       content: content.trim(),
     });
-    if (error) { toast.error(error.message); setSaving(false); return; }
+    if (error) { toast.error(userMessage(error)); setSaving(false); return; }
     const { data } = await supabase.from("job_notes").select("*, profiles(full_name)").eq("job_id", jobId).order("created_at", { ascending: false });
     onUpdate(data ?? []);
     setContent("");
@@ -116,7 +117,7 @@ export function JobNotes({ jobId, notes, onUpdate, currentUserId, stageNotes, on
       author_id: currentUserId,
       content: stageContent.trim(),
     });
-    if (error) { toast.error(error.message); setStageSaving(false); return; }
+    if (error) { toast.error(userMessage(error)); setStageSaving(false); return; }
     const { data } = await supabase.from("job_stage_notes").select("*, profiles(full_name)").eq("job_id", jobId).order("created_at", { ascending: false });
     onUpdateStageNotes(data ?? []);
     setStageContent("");
@@ -141,7 +142,7 @@ export function JobNotes({ jobId, notes, onUpdate, currentUserId, stageNotes, on
     setStageBusy(true);
     const { data, error } = await supabase.from("job_stage_notes").update({ content: text }).eq("id", id).select("id");
     setStageBusy(false);
-    if (error || !data?.length) { toast.error(error?.message ?? "You can only edit your own notes"); return; }
+    if (error || !data?.length) { toast.error(userMessage(error, "You can only edit your own notes")); return; }
     setEditingStageId(null);
     await reloadStageNotes();
     toast.success("Note updated");
@@ -152,7 +153,7 @@ export function JobNotes({ jobId, notes, onUpdate, currentUserId, stageNotes, on
     setStageBusy(true);
     const { data, error } = await supabase.from("job_stage_notes").delete().eq("id", note.id).select("id");
     setStageBusy(false);
-    if (error || !data?.length) { toast.error(error?.message ?? "You can only delete your own notes"); return; }
+    if (error || !data?.length) { toast.error(userMessage(error, "You can only delete your own notes")); return; }
     if (editingStageId === note.id) setEditingStageId(null);
     await reloadStageNotes();
     toast.success("Note deleted");

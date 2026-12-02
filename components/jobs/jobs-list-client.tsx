@@ -13,6 +13,7 @@ import { ListPageSkeleton } from "@/components/ui/loading-skeletons";
 import { jobStatusColors, jobPriorityColors } from "@/lib/badge-colors";
 import { getJobStageLabel } from "@/lib/job-stages";
 import { BASE_COLUMNS, LIST_COLUMNS, PAGE_SIZE, latestStageByJob, type StageInfo } from "@/lib/jobs-list";
+import { userMessage } from "@/lib/user-message";
 
 // Strip characters that would break a PostgREST or() filter string.
 function cleanQuery(q: string) {
@@ -110,7 +111,7 @@ export function JobsListClient({
       const { data, error: listError, count } = await fetchPage(query, 0);
       if (cancelled) return;
       if (listError) {
-        setError(listError.message);
+        setError(userMessage(listError));
         return;
       }
       setJobs(data ?? []);
@@ -129,7 +130,7 @@ export function JobsListClient({
     const { data, error: moreError } = await fetchPage(query, jobs.length);
     setLoadingMore(false);
     if (moreError) {
-      setError(moreError.message);
+      setError(userMessage(moreError));
       return;
     }
     setJobs([...jobs, ...(data ?? [])]);

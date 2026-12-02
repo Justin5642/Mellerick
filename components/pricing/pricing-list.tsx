@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DollarSign } from "lucide-react";
 import { pricingTypeColors } from "@/lib/badge-colors";
 import { PRICING_LIST_COLUMNS, PRICING_PAGE_SIZE, type PricingListRow } from "@/lib/pricing-list";
+import { userMessage } from "@/lib/user-message";
 
 // Same paging as InvoiceList: the first page arrives server-rendered, later
 // pages are read here under the viewer's own session. Ordered by category then
@@ -34,7 +35,7 @@ export function PricingList({ initialItems, total }: { initialItems: PricingList
       .range(from, from + PRICING_PAGE_SIZE - 1);
     setLoadingMore(false);
     if (moreError) {
-      setError(moreError.message);
+      setError(userMessage(moreError));
       return;
     }
     setItems([...items, ...((data ?? []) as PricingListRow[])]);

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { FileText, Upload, Trash2, Download, File } from "lucide-react";
 import { formatDate } from "@/lib/date";
+import { userMessage } from "@/lib/user-message";
 
 // Mirrors components/job/job-documents.tsx, but scoped to a vehicle/piece
 // of equipment instead of a job -- registration papers, insurance
@@ -97,7 +98,7 @@ export function EquipmentDocuments({ equipmentId, documents, onUpdate, currentUs
     // 0047, so a refusal here is reachable and used to be invisible.
     const { error: rowError } = await supabase.from("equipment_documents").delete().eq("id", doc.id);
     if (rowError) {
-      toast.error(`Could not delete the document: ${rowError.message}`);
+      toast.error(`Could not delete the document: ${userMessage(rowError, "the server didn't say why")}`);
       setDeleting(null);
       return;
     }

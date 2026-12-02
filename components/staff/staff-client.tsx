@@ -15,6 +15,7 @@ import { StaffEditDialog } from "@/components/staff/staff-edit-dialog";
 import { staffRoleColors } from "@/lib/badge-colors";
 import { autoClockEnabled } from "@/lib/auto-clock";
 import { describeAutoClockStatus, type AutoClockStatusRow } from "@/lib/auto-clock-status";
+import { userMessage } from "@/lib/user-message";
 
 const roleIcons: Record<string, any> = {
   admin: Shield,
@@ -137,7 +138,7 @@ export function StaffClient({ role, staff: initialStaff, vehicles, autoClockStat
     });
     setResettingId(null);
     if (error) {
-      toast.error(`Could not send reset email: ${error.message}`);
+      toast.error(`Could not send reset email: ${userMessage(error, "the server didn't say why")}`);
     } else {
       toast.success(`Password reset email sent to ${member.email}`);
     }

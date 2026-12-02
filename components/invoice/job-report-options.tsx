@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/date";
 import { MAX_REPORT_NOTES_CHARS, MAX_REPORT_PHOTOS, type JobReportRequest } from "@/lib/job-report";
 import type { JobReportDraft } from "@/lib/job-report-data";
 import { DOCUMENT_FOLDER_GROUPS, documentFolderLabel, type DocumentFolderGroup } from "@/lib/document-folders";
+import { userMessage } from "@/lib/user-message";
 
 // The "Include job report and photos" panel of the Send Invoice dialog.
 // Loads the draft (GET /api/invoices/[id]/job-report), lets the office edit
@@ -110,7 +111,7 @@ export function JobReportOptions({ invoiceId, onChange }: Props) {
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) {
       win?.close();
-      toast.error(err instanceof Error ? err.message : "The job report could not be made.");
+      toast.error(userMessage(err, "The job report could not be made."));
     }
     setPreviewing(false);
   }

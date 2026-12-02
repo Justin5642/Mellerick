@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Plus, Trash2, List, RefreshCw } from "lucide-react";
+import { userMessage } from "@/lib/user-message";
 
 interface Props {
   jobId: string;
@@ -80,7 +81,7 @@ export function JobLineItems({ jobId, lineItems, pricingItems, onUpdate }: Props
       quantity: parseFloat(form.quantity) || 1,
       unit_price: parseFloat(form.unit_price),
     });
-    if (error) { toast.error(error.message); setSaving(false); return; }
+    if (error) { toast.error(userMessage(error)); setSaving(false); return; }
     const { data } = await supabase.from("job_items").select("*").eq("job_id", jobId).order("created_at");
     onUpdate(data ?? []);
     setForm({ pricing_item_id: "", name: "", description: "", quantity: "1", unit_price: "" });
@@ -96,7 +97,7 @@ export function JobLineItems({ jobId, lineItems, pricingItems, onUpdate }: Props
     const { error, count } = await supabase.from("job_items").delete({ count: "exact" }).eq("id", id);
 
     if (error || count === 0) {
-      toast.error(error?.message ?? "Could not remove this item.");
+      toast.error(userMessage(error, "Could not remove this item."));
       return;
     }
     onUpdate(lineItems.filter((i) => i.id !== id));

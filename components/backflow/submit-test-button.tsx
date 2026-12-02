@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Send, RotateCw } from "lucide-react";
+import { userMessage } from "@/lib/user-message";
 
 // Send / Resend a backflow test report to the water authority (UX audit, Dec
 // 2026). "Test saved, but submission failed — retry from the device page" used
@@ -29,7 +30,7 @@ export function SubmitTestButton({ testId, submitted }: { testId: string; submit
       toast.success(data.sentTo ? `Report emailed to ${data.sentTo}` : "Report sent");
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "The report couldn't be sent. Try again.");
+      toast.error(userMessage(err, "The report couldn't be sent. Try again."));
     } finally {
       setBusy(false);
     }

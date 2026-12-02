@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { CheckCircle2, RotateCcw, Save, Mic, AlertTriangle, Loader2 } from "lucide-react";
+import { userMessage } from "@/lib/user-message";
 
 interface Props {
   jobId: string;
@@ -239,7 +240,7 @@ export function JobSignature({ jobId, currentUserId, existingSignature, voiceRep
     });
 
     if (photoError) {
-      toast.error(`The signature image was uploaded but not recorded: ${photoError.message}. Please sign again.`);
+      toast.error(`The signature image was uploaded but not recorded: ${userMessage(photoError, "the server didn't say why")}. Please sign again.`);
       setSaving(false);
       return;
     }

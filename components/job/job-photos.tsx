@@ -25,6 +25,7 @@ import {
   isFolderNotSwitchedOn,
   type DocumentFolderGroup,
 } from "@/lib/document-folders";
+import { userMessage } from "@/lib/user-message";
 
 const SIGNED_URL_TTL_S = 3600;
 // Uploads run a few at a time rather than strictly one after another.
@@ -215,7 +216,7 @@ export function JobPhotos({ jobId, photos, onUpdate, currentUserId, readOnly = f
       .eq("id", photo.id);
 
     if (rowError) {
-      toast.error(`Could not delete photo: ${rowError.message}`);
+      toast.error(`Could not delete photo: ${userMessage(rowError, "the server didn't say why")}`);
       return;
     }
     if (count === 0) {

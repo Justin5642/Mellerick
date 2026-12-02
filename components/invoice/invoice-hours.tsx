@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NO_COST_CENTRE, type RateMode, type RateSource } from "@/lib/approved-hours";
 import type { InvoiceHoursView } from "@/lib/invoice-hours";
+import { userMessage } from "@/lib/user-message";
 
 const SOURCE_LABEL: Record<RateSource, string> = {
   quote: "from the job's quote",
@@ -97,7 +98,7 @@ export function InvoiceHours({
       await load();
       router.refresh();
     } catch (e: any) {
-      toast.error(e.message ?? "The hours could not be applied");
+      toast.error(userMessage(e, "The hours could not be applied"));
     }
     setApplying(false);
   }

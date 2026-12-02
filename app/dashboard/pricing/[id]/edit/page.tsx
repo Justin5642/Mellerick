@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { FormSkeleton } from "@/components/ui/loading-skeletons";
+import { userMessage } from "@/lib/user-message";
 
 const categories = ["Labour", "Materials", "Call Out", "Inspection", "Drainage", "Hot Water", "Gas", "Backflow", "Stormwater", "Other"];
 
@@ -68,7 +69,7 @@ export default function EditPricingItemPage() {
       is_active: form.is_active,
     }).eq("id", id);
     if (error) {
-      toast.error(error.message);
+      toast.error(userMessage(error));
       setLoading(false);
     } else {
       toast.success("Pricing item updated");

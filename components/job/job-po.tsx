@@ -20,6 +20,7 @@ import { SupplierPicker, OTHER_SUPPLIER } from "@/components/job/supplier-picker
 import { recentSupplierIds } from "@/lib/supplier-picker";
 import { poInvoiceState, type PoInvoiceRef } from "@/lib/po-invoice";
 import { creditTotals, loadOrderCredits, type VendorOrderCredit } from "@/lib/vendor-order-credits";
+import { userMessage } from "@/lib/user-message";
 
 interface CostCenter {
   id: string;
@@ -563,7 +564,7 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
       .delete({ count: "exact" })
       .eq("id", poId);
     if (error || count === 0) {
-      toast.error(error?.message ?? "Could not remove this purchase order.");
+      toast.error(userMessage(error, "Could not remove this purchase order."));
       return;
     }
     const updated = pos.filter(p => p.id !== poId);
@@ -740,7 +741,7 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
 
   async function deleteVendorOrder(id: string) {
     const { error, count } = await supabase.from("vendor_orders").delete({ count: "exact" }).eq("id", id);
-    if (error || count === 0) { toast.error(error?.message ?? "Could not remove this vendor order."); return; }
+    if (error || count === 0) { toast.error(userMessage(error, "Could not remove this vendor order.")); return; }
     const updated = vendorOrders.filter(v => v.id !== id);
     setVendorOrders(updated);
     onVendorOrdersUpdate(updated);

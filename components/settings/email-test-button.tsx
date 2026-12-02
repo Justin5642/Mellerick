@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { userMessage } from "@/lib/user-message";
 
 /** Settings → Email: send a sample invoice email to check delivery and replies. */
 export function EmailTestButton() {
@@ -23,7 +24,7 @@ export function EmailTestButton() {
       if (!res.ok) throw new Error(data.error ?? `Test failed (${res.status})`);
       toast.success(`Test invoice sent to ${data.to}. Check it arrived, then reply to it.`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Test failed");
+      toast.error(userMessage(err, "Test failed"));
     }
     setSending(false);
   }

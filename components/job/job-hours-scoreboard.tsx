@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { computeHoursScoreboard, type ScoreboardTimeEntry, type ScoreboardTone } from "@/lib/hours-scoreboard";
+import { userMessage } from "@/lib/user-message";
 
 // Technician-facing Hours Scoreboard for the web job page (Overview tab).
 //
@@ -103,7 +104,7 @@ export function JobHoursScoreboard({ jobId, currentUserId, allocatedHours, loadE
       .select("id");
     setSaving(false);
     if (error || !data || data.length === 0) {
-      toast.error(error?.message ?? "Could not save the reason for this job.");
+      toast.error(userMessage(error, "Could not save the reason for this job."));
       return;
     }
     setOvertimeCategory(category);

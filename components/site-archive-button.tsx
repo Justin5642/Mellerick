@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Archive, ArchiveRestore } from "lucide-react";
+import { userMessage } from "@/lib/user-message";
 
 // Soft-delete for a customer site. Sites are never hard-deleted: jobs and
 // quotes reference them, so archiving hides the site from pickers while every
@@ -24,7 +25,7 @@ export function SiteArchiveButton({ siteId, siteName, isActive }: { siteId: stri
     const { error, count } = await supabase.from("sites").update({ is_active: !isActive }, { count: "exact" }).eq("id", siteId);
     setLoading(false);
     if (error || count === 0) {
-      toast.error(error?.message ?? "Couldn't update the site");
+      toast.error(userMessage(error, "Couldn't update the site"));
       return;
     }
     toast.success(isActive ? "Site archived" : "Site restored");

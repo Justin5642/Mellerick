@@ -36,6 +36,7 @@ import { formatBytes, MAX_ATTACHMENT_TOTAL_BYTES } from "@/lib/invoice-attachmen
 import { InvoiceHours } from "./invoice-hours";
 import { pushedMessage, pushFailedMessage, pushToXeroLabel, unpricedPushConfirm } from "@/lib/invoice-actions";
 import { ADMIN_ONLY_HINT } from "@/lib/admin-only";
+import { userMessage } from "@/lib/user-message";
 
 interface Props {
   invoice: any;
@@ -127,7 +128,7 @@ export function InvoiceDetail({ invoice, jobSite, xeroConnected, canPushXero = t
       setSendOpen(false);
       router.refresh(); // the log shows the send
     } catch (err: any) {
-      toast.error(err.message ?? "Failed to send invoice");
+      toast.error(userMessage(err, "Failed to send invoice"));
     }
     setSending(false);
   }
@@ -153,7 +154,7 @@ export function InvoiceDetail({ invoice, jobSite, xeroConnected, canPushXero = t
       setPushed(true);
       router.refresh(); // the log shows the push
     } catch (err: any) {
-      toast.error(err.message ?? pushFailedMessage(pushed));
+      toast.error(userMessage(err, pushFailedMessage(pushed)));
     }
     setPushing(false);
   }

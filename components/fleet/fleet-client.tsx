@@ -21,6 +21,7 @@ import { HireAttachments, type HireAttachmentRow } from "@/components/fleet/hire
 import { FleetHireRates } from "@/components/fleet/fleet-hire-rates";
 import { hireOptionLabel } from "@/lib/hire-pricing";
 import { FleetKomtrax, type KomtraxFleetState } from "@/components/fleet/fleet-komtrax";
+import { userMessage } from "@/lib/user-message";
 
 // Radix/shadcn's SelectItem can't take value="", so an explicit "Unassigned"
 // option needs a sentinel value that gets translated back to "" (-> null on
@@ -152,7 +153,7 @@ export function FleetClient({ role, currentUserId, equipment: initialEquipment, 
       .eq("id", id);
 
     if (error || count === 0) {
-      toast.error(error?.message ?? "Could not update this equipment — it may no longer exist.");
+      toast.error(userMessage(error, "Could not update this equipment — it may no longer exist."));
       return;
     }
     setEquipment((eq) => eq.map((e) => (e.id === id ? { ...e, is_active: !current } : e)));

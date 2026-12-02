@@ -27,6 +27,7 @@ import { BuilderPoLines, blankLine, type StageOption } from "@/components/job/bu
 import { hasBuilderPo, isBlankLine, planBuilderPo, type BuilderPoLineInput, type CostCentreOption } from "@/lib/builder-po";
 import { defaultBookingCostCentre, PICK_COST_CENTRE } from "@/lib/booking-cost-centre";
 import { renderTitle, siteLabel, templateLinesToForm, type JobTemplate } from "@/lib/job-templates";
+import { userMessage } from "@/lib/user-message";
 
 // The Site picker's first row, "+ Add new site", opens the "Add New Site"
 // dialog over the form, instead of making staff go create the site somewhere
@@ -234,7 +235,7 @@ export default function NewJobPage() {
       if (!error) toast.warning("Job saved without the supervisor — that isn't switched on yet.");
     }
     if (error) {
-      toast.error(error.message);
+      toast.error(userMessage(error));
       setLoading(false);
       return;
     }

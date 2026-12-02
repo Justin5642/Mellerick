@@ -21,6 +21,7 @@ import { moneyTotals } from "@/lib/replace-line-items";
 import { variationLineDescription } from "@/lib/variation-qty";
 import { CONTACT_NAME_MAX, invoiceContactColumns, isMissingInvoiceContactColumn, withoutContactColumns } from "@/lib/invoice-contact";
 import { ProgressClaimFields, emptyClaimDraft, claimColumns, claimDraftFromInvoice, type ClaimDraft } from "@/components/invoice/progress-claim-fields";
+import { userMessage } from "@/lib/user-message";
 
 interface LineItem { name: string; description: string; quantity: string; unit_price: string; variationId?: string; }
 interface JobOption {
@@ -486,7 +487,7 @@ function NewInvoiceForm() {
       if (!error && contactName.trim()) toast.warning("Saved without the contact / supervisor — that isn't switched on yet.");
     }
 
-    if (error || !invoice) { toast.error(error?.message ?? "Failed to create invoice"); setLoading(false); return; }
+    if (error || !invoice) { toast.error(userMessage(error, "Failed to create invoice")); setLoading(false); return; }
 
     // The parent insert was checked; these three were not, and the ORDER of
     // that mattered more than the missing checks. `ready_to_invoice = false`
@@ -548,7 +549,7 @@ function NewInvoiceForm() {
       if (jobError) {
         // Harmless direction: the job stays in Ready to Invoice. Say so rather
         // than leaving someone to wonder why it is still listed.
-        toast.warning(`Invoice created, but this job is still flagged Ready to Invoice (${jobError.message}).`);
+        toast.warning(`Invoice created, but this job is still flagged Ready to Invoice (${userMessage(jobError, "the server didn't say why")}).`);
         setLoading(false);
         router.push(`/dashboard/invoices/${invoice.id}`);
         return;

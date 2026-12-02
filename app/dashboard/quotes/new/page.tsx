@@ -14,6 +14,7 @@ import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { CustomerPicker } from "@/components/customer-picker";
 import { moneyTotals } from "@/lib/replace-line-items";
+import { userMessage } from "@/lib/user-message";
 
 interface LineItem { name: string; description: string; quantity: string; unit_price: string; }
 
@@ -104,7 +105,7 @@ export default function NewQuotePage() {
       created_by: user?.id,
     }).select().single();
 
-    if (error || !quote) { toast.error(error?.message ?? "Failed to create quote"); setLoading(false); return; }
+    if (error || !quote) { toast.error(userMessage(error, "Failed to create quote")); setLoading(false); return; }
 
     const validItems = lineItems.filter(i => i.name && i.unit_price);
     if (validItems.length > 0) {
@@ -121,7 +122,7 @@ export default function NewQuotePage() {
       // (the user is navigated to it and can finish it) but the message has to
       // say what actually happened.
       if (itemsError) {
-        toast.error(`Quote created, but its line items did not save: ${itemsError.message}`);
+        toast.error(`Quote created, but its line items did not save: ${userMessage(itemsError, "the server didn't say why")}`);
         router.push(`/dashboard/quotes/${quote.id}`);
         return;
       }

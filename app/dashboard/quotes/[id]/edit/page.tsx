@@ -14,6 +14,7 @@ import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { FormSkeleton } from "@/components/ui/loading-skeletons";
 import { replaceLineItems, moneyTotals } from "@/lib/replace-line-items";
+import { userMessage } from "@/lib/user-message";
 
 interface LineItem { id?: string; name: string; description: string; quantity: string; unit_price: string; }
 
@@ -122,7 +123,7 @@ export default function EditQuotePage() {
     }).eq("id", id);
 
     if (headerError) {
-      toast.error(`Line items saved, but the quote totals did not update: ${headerError.message}`);
+      toast.error(`Line items saved, but the quote totals did not update: ${userMessage(headerError, "the server didn't say why")}`);
       setLoading(false);
       return;
     }

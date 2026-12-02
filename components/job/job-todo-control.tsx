@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ListPlus, X } from "lucide-react";
 import { formatHours, isTodoListable, MAX_ESTIMATED_HOURS, parseEstimatedHours, todoHours } from "@/lib/todo-list";
+import { userMessage } from "@/lib/user-message";
 
 interface Props {
   jobId: string;
@@ -61,7 +62,7 @@ export function JobTodoControl({ jobId, currentUserId, status, todoListedAt, est
       .select("todo_listed_at");
     setSaving(false);
     if (error || count === 0) {
-      toast.error(error?.message ?? "Couldn't add the job to Unscheduled");
+      toast.error(userMessage(error, "Couldn't add the job to Unscheduled"));
       return;
     }
     // The trigger refuses to list a job that is already scheduled/in progress/
@@ -84,7 +85,7 @@ export function JobTodoControl({ jobId, currentUserId, status, todoListedAt, est
       .eq("id", jobId);
     setSaving(false);
     if (error || count === 0) {
-      toast.error(error?.message ?? "Couldn't remove the job from Unscheduled");
+      toast.error(userMessage(error, "Couldn't remove the job from Unscheduled"));
       return;
     }
     toast.success("Removed from Unscheduled");

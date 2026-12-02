@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { MIN_PASSWORD_LENGTH, passwordProblem } from "@/lib/password-rules";
+import { userMessage } from "@/lib/user-message";
 
 // What the emailed link carried, read once before the Supabase client can touch
 // the URL. Three shapes reach this page:
@@ -171,7 +172,7 @@ export default function UpdatePasswordPage() {
     const { error } = await supabase.auth.updateUser({ password });
     if (error) {
       setLoading(false);
-      toast.error(error.message);
+      toast.error(userMessage(error));
     } else {
       // Proving control of the inbox is the point of a reset, so it also ends
       // any lockout from the failed attempts that usually precede one —

@@ -18,6 +18,7 @@ import {
   type DocumentFolderGroup,
 } from "@/lib/document-folders";
 import { FileDropZone } from "@/components/ui/file-drop-zone";
+import { userMessage } from "@/lib/user-message";
 
 // The Upload button's accept list — also checked for drops and pastes, which
 // the browser doesn't filter.
@@ -149,7 +150,7 @@ export function JobDocuments({ jobId, documents, onUpdate, currentUserId, isOffi
     // so a refusal is reachable.
     const { error: rowError } = await supabase.from("job_documents").delete().eq("id", doc.id);
     if (rowError) {
-      toast.error(`Could not delete the document: ${rowError.message}`);
+      toast.error(`Could not delete the document: ${userMessage(rowError, "the server didn't say why")}`);
       setDeleting(null);
       return;
     }
@@ -176,7 +177,7 @@ export function JobDocuments({ jobId, documents, onUpdate, currentUserId, isOffi
     const next = !doc.office_only;
     const { error, count } = await supabase.from("job_documents").update({ office_only: next }, { count: "exact" }).eq("id", doc.id);
     if (error || count === 0) {
-      toast.error(error?.message ?? "Couldn't update the document");
+      toast.error(userMessage(error, "Couldn't update the document"));
       return;
     }
     onUpdate(documents.map((d) => (d.id === doc.id ? { ...d, office_only: next } : d)));
