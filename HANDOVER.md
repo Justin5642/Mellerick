@@ -954,6 +954,15 @@ because not all of them generate a new invoice", and the pulls only once a day.
   PO tab's hours per stage, over-hours and the ledger are unchanged (they already count
   all hours). Tests `tests/unit/hours-on-po.test.ts`. The phone's office invoice screens
   don't show the "covered by PO" line (office features are web only).
+- **Approve allocates to the PO** (Justin, 2 Dec 2026: "allocate the jobs if they relate to a purchase
+  order we already have in the system, rather than queuing every attendance to an invoice"). On a job with
+  a priced builder PO, Approvals' button reads **"Approve — allocate to PO 2542-1"**: hours with NO cost
+  centre now count against the job's priced PO too (`pricedPosByJob`, `lib/invoice-hours.ts`), and when
+  nothing else is billable (no line items, no approved unbilled variations, no hours on a $0 PO line)
+  `approveJob` makes no invoice and sets `ready_to_invoice = false` (it used to queue every such job to
+  Ready to Invoice), answering `allocatedToPo`. Extras still go on a draft invoice as before. The PO itself
+  is invoiced from the PO tab ("Invoice this PO"). Phone office Approvals shows the same message. Jobs queued
+  before this change stay in Ready to Invoice until cleared by hand. Tests `tests/unit/approve-allocate-po.test.ts`.
 - **Xero payments** (`/api/xero/poll-invoices`): once a day, `0 19 * * *` UTC = 6 am
   Melbourne in daylight time (5 am in standard time). The Sync now button stays.
 - **Gmail supplier invoices** (`/api/gmail/poll-invoices`): each morning,

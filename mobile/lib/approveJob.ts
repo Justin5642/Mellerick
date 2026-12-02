@@ -22,6 +22,8 @@ export interface ApproveResult {
   alreadyPushed: boolean;
   progressClaim?: boolean;
   unbilledVariations?: number;
+  /** Priced builder POs the work was allocated to (no invoice queued), 2 Dec 2026. */
+  allocatedToPo?: string[];
   unpricedHours: number;
   warnings: string[];
 }
@@ -60,6 +62,8 @@ export function approvalMessage(r: ApproveResult): string {
       ? `${hours} of hours are NOT on the existing ${where} yet. Apply an hourly rate to it (here or on the web)` +
         (r.alreadyPushed ? ", then push it to Xero again." : ", then push it to Xero.")
       : `An ${where} already existed for this job — marked approved.`;
+  } else if (r.allocatedToPo && r.allocatedToPo.length > 0) {
+    msg = `Its work is allocated to PO ${r.allocatedToPo.join(", ")} — no invoice queued. Invoice the PO on the website when it's due.`;
   } else {
     msg = "Moved to the Ready-to-Invoice queue (no line items or hours yet — build the invoice from the job).";
   }
