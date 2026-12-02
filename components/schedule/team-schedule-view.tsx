@@ -2461,6 +2461,10 @@ export function TeamScheduleView({
   }
 
   return (
+    // Dark mode (Dec 2026): the board's blocks are tinted in each status's own
+    // colours (lib/schedule-block-tones.ts), so it stays a light island —
+    // app/globals.css leaves anything inside [data-keep-light] alone.
+    <div data-keep-light className="dark:rounded-xl dark:bg-white dark:p-3 dark:text-slate-900">
     <Tabs value={tab} onValueChange={(v) => typeof v === "string" && setTab(v)}>
       <TabsList variant="line">
         <TabsTrigger value="week" className="gap-1.5"><CalendarRange className="w-3.5 h-3.5" />Week</TabsTrigger>
@@ -3268,5 +3272,6 @@ export function TeamScheduleView({
         </DialogContent>
       </Dialog>
     </Tabs>
+    </div>
   );
 }

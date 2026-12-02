@@ -14,7 +14,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // full roster.
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50">
+    <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-background">
       <AppSidebar
         userEmail={user.email}
         userName={profile?.full_name ?? undefined}

@@ -33,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useState } from "react";
 import { navSectionsFor } from "@/lib/nav-items";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 // Icons live here; the route list and the role rule live in lib/nav-items.ts so
 // middleware.ts can import them without dragging React into the Edge bundle.
@@ -169,6 +170,8 @@ export function AppSidebar({ userEmail, userName, userRole }: AppSidebarProps) {
             notch/status bar when the drawer is open (see top-bar comment
             above for why that inset matters). */}
         <div
+          // The logo needs its white plate in dark mode too.
+          data-keep-light
           className={cn(
             // justify-between so the mobile close button sits at the far
             // right; md:justify-center re-centers the logo on desktop where
@@ -244,8 +247,9 @@ export function AppSidebar({ userEmail, userName, userRole }: AppSidebarProps) {
           ))}
         </nav>
 
-        {/* User + Sign out */}
+        {/* User + theme + Sign out */}
         <div className="border-t border-slate-700 p-3 space-y-2">
+          <ThemeToggle compact={collapsed} />
           {!collapsed && (
             <div className="flex items-center gap-3 px-2 py-2">
               <Avatar className="w-8 h-8 flex-shrink-0">
