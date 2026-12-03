@@ -606,9 +606,10 @@ accessible from within the app".
   permissive "not office_only, or office/admin" (0117) + restrictive
   `user_can_manage_job` (0074), so the crew may already add non-office-only
   documents on their jobs; storage INSERT in `job-documents` is open to any
-  signed-in user for non-money paths (0047 — there is **no** per-job restrictive
+  signed-in user for non-money paths (0047 — there was **no** per-job restrictive
   INSERT on storage, only UPDATE/DELETE, 0074), which is why the path is chosen
-  by the server and checked again on complete. Technicians READ every
+  by the server and checked again on complete. **0135 (DRAFT, 3 Dec 2026)
+  closes it:** see "job-documents uploads only on your own jobs" below. Technicians READ every
   non-office-only `job_documents` row of every job (0065/0117; limited accounts
   only their own, 0110).
 - **Office download (web Documents tab, `components/job/job-documents.tsx`):**
@@ -686,6 +687,22 @@ From the office's notebook list.
   service-role key in `.env.local`, so it is run from a machine that has them — jobs migrated after the last run
   (e.g. by `backfill-recent-simpro-jobs.mjs`) have none until it is run again. Run
   `scripts/audit-job-documents.mjs` afterwards so priced Simpro attachments are made office-only.
+
+**job-documents uploads only on your own jobs (3 Dec 2026; migration `0135` DRAFT; no app change, no PowerSync redeploy).**
+0047 left INSERT into the `job-documents` bucket open to any signed-in user for any non-money key, and 0074 scoped
+only UPDATE/DELETE to the job — so a technician could put a file under any job's folder (or no job at all) straight
+through the Storage API with the anon key. **`0135_job_documents_insert_scope.sql`** adds a RESTRICTIVE insert
+policy on `storage.objects`: in `job-documents` the key's first segment must be a job the caller can manage
+(`user_can_manage_job` — office/admin any job, technicians their crew's jobs), the same rule as 0074's update/delete;
+other buckets pass untouched; the service role (every server route that uploads with it) bypasses RLS. Every client
+upload path already starts with the job id (web Documents / Expenses / PO / variations, phone expense receipts,
+Day Works sign-offs, the signed upload URL made as the caller), so nothing in the app changes. Asserted; idempotent;
+ends `select '0135 applied'`. Gate test `supabase/tests/0135_job_documents_insert_scope_test.sql` (7 scenarios:
+technician to own job / own sign-off allowed; to another job, a non-job folder, the bucket root refused; office to
+any job and a money document allowed). Checked on a scratch Postgres 16 (`/var/tmp/pg129`, chain to 0134): applies
+twice, `0135 PASSED`, fails naming 3 scenarios with the policy dropped; the 0110, 0126 and 0134 tests and the money
+sweep still pass. **Apply:** paste 0135 → paste its test, trust only `0135 PASSED` → mark applied, ledger row
+`('0135','job_documents_insert_scope')`.
 
 **Five October migrations were never applied (found 24 Nov 2026; catch-up `0117` applied 2026-11-24 — `CATCH-UP PASSED`, then a read-only check of production found nothing from 0060–0116 missing after 0114–0116 went in on 25 Nov).**
 A read-only check against production (every migration 0060–0116 by a column,
@@ -5323,6 +5340,7 @@ a shippable release.
 | **Rework bookings and search speed** | — | `0131` and `0132` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Invoice numbers +1,000 (0133)** | Justin | Paste `supabase/migrations/0133_invoice_number_skip.sql`, then `supabase/tests/0133_invoice_number_skip_test.sql`; trust only `0133 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0133','invoice_number_skip') on conflict do nothing;` Paste it once — a second paste does nothing. |
 | **Site Docs folder (0134)** | Justin | Paste `supabase/migrations/0134_site_docs_folder.sql`, then `supabase/tests/0134_site_docs_folder_test.sql`; trust only `0134 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0134','site_docs_folder') on conflict do nothing;` |
+| **job-documents upload lock (0135)** | Justin | Paste `supabase/migrations/0135_job_documents_insert_scope.sql`, then `supabase/tests/0135_job_documents_insert_scope_test.sql`; trust only `0135 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0135','job_documents_insert_scope') on conflict do nothing;` |
 | **Simpro attachments** | Justin | Run `node --env-file=.env.local scripts/sync-simpro-attachments.mjs` (dry run), then with `--commit`; then `scripts/audit-job-documents.mjs`. Needs the Simpro token and service-role key in `.env.local`. |
 | **Supervisor on jobs** | — | `0130` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |
