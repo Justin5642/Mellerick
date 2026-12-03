@@ -119,7 +119,9 @@ message. Supabase's redirect allow list must keep
 
 **Own domain: office.mellerick.com (3 Dec 2026; no migration).** The website moves from
 `mellerick-app.vercel.app` (which keeps working as an alias) to **office.mellerick.com**; emails
-the app sends go from a Resend-verified **send.mellerick.com**. Code: `PRODUCTION_APP_URL`
+the app sends go from **admin@mellerick.com** (Justin, 3 Dec 2026): `mellerick.com` verified in
+Resend — its DKIM record (`resend._domainkey`) and bounce records on the `send` subdomain leave the
+Google Workspace MX/SPF on the root untouched — and `EMAIL_FROM=Mellerick Pty Ltd <admin@mellerick.com>`. Code: `PRODUCTION_APP_URL`
 (`lib/env.ts`, the reset/invite link fallback when `APP_URL` is unset) and the phone's Privacy /
 Delete account links (`mobile/lib/legalLinks.ts`, next phone build) now default to
 office.mellerick.com; docs updated. Everything else is settings, not code: Vercel domain +
@@ -1866,9 +1868,10 @@ monitored mailbox even while `EMAIL_FROM` is an unmonitored Resend address.
 and has **Send test invoice** (`POST /api/email/test`, admin only: sample PDF,
 same From/Reply-To; returns Resend's refusal text so a domain problem is
 visible). Moving the sender to the real .com domain is a Resend + DNS job:
-verify a sending SUBDOMAIN (e.g. `send.mellerick.com`) so the Google Workspace
-SPF/MX on the root are untouched, add the records Resend lists, then set
-`EMAIL_FROM` to e.g. `Mellerick Pty Ltd <accounts@send.mellerick.com>` and redeploy.
+verify `mellerick.com` in Resend (its records are a DKIM TXT and bounce MX/TXT on
+the `send` subdomain, so the Google Workspace SPF/MX on the root are untouched), add
+the records Resend lists, then set `EMAIL_FROM` to `Mellerick Pty Ltd <admin@mellerick.com>`
+(Justin, 3 Dec 2026) and redeploy.
 
 **Xero analytics mirror (14 Nov 2026; branch `feat/xero-analytics-sync`; migration `0105`, first numbered 0098, applied 2026-11-14).**
 Renumbered 0098→0105 and 0099→0106 on merge (main already had its own 0098/0099).
