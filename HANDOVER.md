@@ -996,6 +996,10 @@ because not all of them generate a new invoice", and the pulls only once a day.
   lines span more than one PO, an untagged work entry is outlined amber with "pick which PO / cost centre this
   time is for" (`needsAllocation`, `lib/time-allocation.ts`). Tests `tests/unit/time-allocation.test.ts`. The
   phone's clock-on already asks for the stage when two or more are open; not changed.
+  **The picker shows the whole line** (3 Dec 2026): the Time tab's PO / cost centre drop-down and the edit
+  dialog's Stage list open as wide as the longest line (up to 36rem) and wrap instead of cutting it off;
+  two lines that would read the same (same name on the same PO) get their code, else a number —
+  `timeLineLabels`, `lib/time-allocation.ts`.
 - **Xero payments** (`/api/xero/poll-invoices`): once a day, `0 19 * * *` UTC = 6 am
   Melbourne in daylight time (5 am in standard time). The Sync now button stays.
 - **Gmail supplier invoices** (`/api/gmail/poll-invoices`): each morning,

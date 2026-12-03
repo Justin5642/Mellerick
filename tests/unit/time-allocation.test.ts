@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadJobHours, poLineLabel, poLinesByJob, singlePo } from "@/lib/invoice-hours";
-import { needsAllocation, unallocatedHours } from "@/lib/time-allocation";
+import { needsAllocation, unallocatedHours, timeLineLabels } from "@/lib/time-allocation";
 
 // Allocating logged time to the right PO / cost centre (Justin, 2 Dec 2026).
 
@@ -77,5 +77,23 @@ describe("rules", () => {
     expect(needsAllocation({ cost_center_id: "l1" }, two)).toBe(false);
     expect(needsAllocation({ cost_center_id: null, entry_type: "travel" }, two)).toBe(false);
     expect(needsAllocation({ cost_center_id: null }, [{ po_number: "1" }, { po_number: "1" }])).toBe(false);
+  });
+});
+
+describe("timeLineLabels", () => {
+  it("labels by PO and line name", () => {
+    const m = timeLineLabels([{ id: "a", name: "Sewer", po_number: "2542-1" }, { id: "b", name: "Repairs", po_number: null }]);
+    expect(m.get("a")).toBe("PO 2542-1 · Sewer");
+    expect(m.get("b")).toBe("Repairs");
+  });
+  it("tells duplicates apart by code, else a number", () => {
+    const m = timeLineLabels([
+      { id: "a", name: "Above Ground Plumbing", po_number: "SIMPRO-1", code: "AG1" },
+      { id: "b", name: "Above Ground Plumbing", po_number: "SIMPRO-1", code: null },
+      { id: "c", name: "Above Ground Plumbing", po_number: "SIMPRO-2" },
+    ]);
+    expect(m.get("a")).toBe("PO SIMPRO-1 · Above Ground Plumbing (AG1)");
+    expect(m.get("b")).toBe("PO SIMPRO-1 · Above Ground Plumbing (2)");
+    expect(m.get("c")).toBe("PO SIMPRO-2 · Above Ground Plumbing");
   });
 });

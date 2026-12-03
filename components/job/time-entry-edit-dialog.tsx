@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TIME_ENTRY_SELECT_WITH_STAFF } from "@/lib/time-entry-columns";
 import { checkManualClockedHours } from "@/lib/time-entry-hours";
+import { timeLineLabels } from "@/lib/time-allocation";
 
 type RateOverride = "normal" | "time_and_half" | "double_time";
 
@@ -75,6 +76,7 @@ function toLocalInputValue(iso: string) {
 }
 
 export function TimeEntryEditDialog({ open, onOpenChange, mode, jobId, currentUserId, entry, costCenters, isAdmin, staff, onSaved, onDeleted }: Props) {
+  const lineLabels = timeLineLabels(costCenters);
   const supabase = createClient();
   const [entryType, setEntryType] = useState<"work" | "travel">("work");
   const [clockIn, setClockIn] = useState("");
@@ -287,12 +289,12 @@ export function TimeEntryEditDialog({ open, onOpenChange, mode, jobId, currentUs
             <div className="space-y-1.5">
               <Label>Stage</Label>
               <Select value={costCenterId} onValueChange={(v) => setCostCenterId(v ?? "none")}>
-                <SelectTrigger><SelectValue placeholder="Assign to stage..." /></SelectTrigger>
-                <SelectContent>
+                <SelectTrigger className="h-auto min-h-9 w-full text-left [&_[data-slot=select-value]]:whitespace-normal"><SelectValue placeholder="Assign to stage..." /></SelectTrigger>
+                <SelectContent alignItemWithTrigger={false} align="start" className="w-auto min-w-(--anchor-width) max-w-[min(36rem,calc(100vw-2rem))]">
                   <SelectItem value="none">Unassigned</SelectItem>
                   {costCenters.map((cc) => (
-                    <SelectItem key={cc.id} value={cc.id}>
-                      {cc.name}{cc.po_number ? ` (PO #${cc.po_number})` : ""}
+                    <SelectItem key={cc.id} value={cc.id} className="whitespace-normal break-words">
+                      {lineLabels.get(cc.id)}
                     </SelectItem>
                   ))}
                 </SelectContent>
