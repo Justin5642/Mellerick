@@ -8,13 +8,15 @@
 
 /**
  * The folders a document or photo can be filed in (0116; Plans and Repairs
- * added by 0126, drafted). NULL in the database = "Other". One list for
+ * added by 0126; Site Docs by 0134 (draft) — a NEW key, not 0114's
+ * site_documents, which still reads as Other). NULL in the database = "Other". One list for
  * job_documents.folder and job_photos.folder. Plans first — the site's plans
  * are what a technician opens most — and Repairs (before/after photos of
  * repairs) last before Other.
  */
 export const DOCUMENT_FOLDERS = [
   "plans",
+  "site_docs",
   "drains",
   "soil_rock",
   "r1",
@@ -38,6 +40,7 @@ export const DEFAULT_FOLDER_GROUP: DocumentFolderGroup = "other";
 
 const LABELS: Record<DocumentFolderGroup, string> = {
   plans: "Plans",
+  site_docs: "Site Docs",
   drains: "Drains",
   soil_rock: "Soil & Rock",
   r1: "R1",
@@ -133,7 +136,7 @@ export function isMissingFolderColumn(error: { code?: string; message?: string }
 /**
  * True when a write failed because these folders aren't in the database yet:
  * the column is missing, or an older folder check refused a newer key (0114's
- * check a 0116 key, or 0116's check Plans / Repairs while the drafted 0126 is not applied).
+ * check a 0116 key, 0116's check Plans / Repairs before 0126, or 0126's check Site Docs before 0134).
  */
 export function isFolderNotSwitchedOn(error: { code?: string; message?: string } | null | undefined): boolean {
   if (isMissingFolderColumn(error)) return true;

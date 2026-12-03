@@ -24,9 +24,10 @@ describe("job folders (documents and photos)", () => {
     expect(body("lib/document-folders.ts").length).toBeGreaterThan(500);
   });
 
-  it("is Justin's list, in his order, matching migration 0126's checks", () => {
+  it("is Justin's list, in his order, matching migration 0134's checks", () => {
     expect(DOCUMENT_FOLDERS.map((f) => documentFolderLabel(f))).toEqual([
       "Plans",
+      "Site Docs",
       "Drains",
       "Soil & Rock",
       "R1",
@@ -36,8 +37,8 @@ describe("job folders (documents and photos)", () => {
       "Camera Inspections",
       "Repairs",
     ]);
-    // 0126 (Plans, Repairs) is the latest migration to set the folder checks.
-    const sql = readFileSync("supabase/migrations/0126_repairs_plans_folders.sql", "utf8");
+    // 0134 (Site Docs) is the latest migration to set the folder checks.
+    const sql = readFileSync("supabase/migrations/0134_site_docs_folder.sql", "utf8");
     const checks = sql.match(/check \(folder is null or folder in \(([^)]*)\)\)/g) ?? [];
     expect(checks).toHaveLength(2); // job_documents and job_photos
     for (const check of checks) {
@@ -99,6 +100,7 @@ describe("job folders (documents and photos)", () => {
     ]);
     expect(groupDocumentsByFolder([], true).map((g) => g.label)).toEqual([
       "Plans",
+      "Site Docs",
       "Drains",
       "Soil & Rock",
       "R1",
