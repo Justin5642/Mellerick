@@ -3,6 +3,7 @@
 // allocate it to the correct purchase order or cost centre". Pure rules.
 
 import { NO_COST_CENTRE, type HoursGroup } from "@/lib/approved-hours";
+import { poLineLabel } from "@/lib/invoice-hours";
 
 /** Hours in the groups that sit on no cost centre. */
 export function unallocatedHours(groups: Pick<HoursGroup, "costCentreKey" | "hours">[]): number {
@@ -20,4 +21,31 @@ export function needsAllocation(
   if (entry.cost_center_id || entry.entry_type === "travel") return false;
   const pos = new Set(lines.map((l) => String(l.po_number ?? "").trim()));
   return pos.size > 1;
+}
+
+/**
+ * Labels for the Time tab's PO / cost centre picker: "PO 2542-1 · Sewer".
+ * When two lines would read the same (the same name on the same PO), the
+ * line's code is added, else a number, so each can be told apart.
+ */
+export function timeLineLabels(
+  lines: Array<{ id: string; name: string | null; code?: string | null; po_number?: string | null }>
+): Map<string, string> {
+  const base = lines.map((l) => poLineLabel(l.po_number, l.name));
+  const count = new Map<string, number>();
+  for (const b of base) count.set(b, (count.get(b) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  const out = new Map<string, string>();
+  lines.forEach((l, i) => {
+    const b = base[i];
+    if ((count.get(b) ?? 0) < 2) {
+      out.set(l.id, b);
+      return;
+    }
+    const n = (seen.get(b) ?? 0) + 1;
+    seen.set(b, n);
+    const code = String(l.code ?? "").trim();
+    out.set(l.id, code ? `${b} (${code})` : `${b} (${n})`);
+  });
+  return out;
 }

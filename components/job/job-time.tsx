@@ -10,7 +10,7 @@ import { TIME_ENTRY_SELECT_WITH_STAFF } from "@/lib/time-entry-columns";
 import { canEditTimeEntry } from "@/lib/time-entry-access";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { needsAllocation } from "@/lib/time-allocation";
+import { needsAllocation, timeLineLabels } from "@/lib/time-allocation";
 import { Clock, LogIn, LogOut, Smartphone, Car, Pencil, Plus, Repeat } from "lucide-react";
 import { TimeEntryEditDialog } from "@/components/job/time-entry-edit-dialog";
 import { BUSINESS_TIME_ZONE } from "@/lib/date";
@@ -105,6 +105,7 @@ function syncBilling(entryId: string) {
 }
 
 export function JobTime({ jobId, currentUserId, timeEntries: initial, site, costCenters, isAdmin, staff, onUpdate, scheduledCostCenterId, canLinkMistakes, isOffice, variations = [] }: Props) {
+  const lineLabels = timeLineLabels(costCenters);
   const supabase = createClient();
   const [entries, setEntries] = useState<TimeEntry[]>(initial);
   const [loading, setLoading] = useState(false);
@@ -439,15 +440,16 @@ export function JobTime({ jobId, currentUserId, timeEntries: initial, site, cost
                     >
                       <SelectTrigger
                         aria-label="PO / cost centre for this time"
-                        className={`h-9 text-sm w-64 bg-white ${needsAllocation(entry, costCenters) ? "border-amber-400" : ""}`}
+                        title={entry.cost_center_id ? lineLabels.get(entry.cost_center_id) : undefined}
+                        className={`h-auto min-h-9 text-sm w-full max-w-md bg-white text-left [&_[data-slot=select-value]]:whitespace-normal ${needsAllocation(entry, costCenters) ? "border-amber-400" : ""}`}
                       >
                         <SelectValue placeholder="Allocate to PO / cost centre…" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent alignItemWithTrigger={false} align="start" className="w-auto min-w-(--anchor-width) max-w-[min(36rem,calc(100vw-2rem))]">
                         <SelectItem value="none">Not allocated</SelectItem>
                         {costCenters.map((cc) => (
-                          <SelectItem key={cc.id} value={cc.id}>
-                            {cc.po_number ? `PO ${cc.po_number} · ` : ""}{cc.name}
+                          <SelectItem key={cc.id} value={cc.id} className="whitespace-normal break-words">
+                            {lineLabels.get(cc.id)}
                           </SelectItem>
                         ))}
                       </SelectContent>
