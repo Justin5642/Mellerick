@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { View, Text, StyleSheet, Modal, TouchableOpacity } from "react-native";
+import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, Pressable, useWindowDimensions } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, MIN_TOUCH } from "../../lib/theme";
@@ -61,6 +61,11 @@ export function ScheduleNoteBanner({
   userId: string | null;
   isOffice: boolean;
 }) {
+  // A long note used to push "Got it" off the screen: the pop-up then blocked the
+  // whole job screen with no way out (office, 3 Dec 2026). The notes now scroll
+  // inside a box capped to the screen, the button stays below them, and a tap
+  // outside closes it too.
+  const { height: screenHeight } = useWindowDimensions();
   const notes = useMemo(() => bookingNotesToShow(bookings, { userId, isOffice }), [bookings, userId, isOffice]);
   const [unseen, setUnseen] = useState<BookingNoteToShow[]>([]);
   // Stands for `notes` in the effect below: a fresh array holding the same
@@ -92,17 +97,20 @@ export function ScheduleNoteBanner({
     <>
       <Modal visible={unseen.length > 0} transparent animationType="fade" onRequestClose={dismiss}>
         <View style={styles.overlay}>
-          <View style={styles.dialog} accessibilityRole="alert">
+          <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityLabel="Close scheduling note" />
+          <View style={[styles.dialog, { maxHeight: screenHeight * 0.8 }]} accessibilityRole="alert">
             <View style={styles.header}>
               <Ionicons name="calendar" size={16} color={colors.blue600} />
               <Text style={styles.dialogTitle}>Scheduling note{unseen.length === 1 ? "" : "s"}</Text>
             </View>
-            {unseen.map((n) => (
-              <View key={n.bookingId} style={styles.item}>
-                <Text style={styles.meta}>{label(n)}</Text>
-                <Text style={styles.dialogContent}>{n.note}</Text>
-              </View>
-            ))}
+            <ScrollView style={styles.dialogScroll} contentContainerStyle={styles.dialogScrollContent} testID="schedule-note-scroll">
+              {unseen.map((n) => (
+                <View key={n.bookingId} style={styles.item}>
+                  <Text style={styles.meta}>{label(n)}</Text>
+                  <Text style={styles.dialogContent}>{n.note}</Text>
+                </View>
+              ))}
+            </ScrollView>
             <TouchableOpacity accessibilityRole="button" style={styles.okBtn} onPress={dismiss} accessibilityLabel="Dismiss scheduling note">
               <Text style={styles.okText}>Got it</Text>
             </TouchableOpacity>
@@ -134,6 +142,8 @@ const styles = StyleSheet.create({
   meta: { fontSize: 11, color: colors.slate400 },
   overlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", padding: 24 },
   dialog: { backgroundColor: colors.card, borderRadius: 14, padding: 18, gap: 10 },
+  dialogScroll: { flexGrow: 0, flexShrink: 1 },
+  dialogScrollContent: { gap: 10 },
   dialogTitle: { fontSize: 13, fontWeight: "800", color: colors.blue600, textTransform: "uppercase" },
   dialogContent: { fontSize: 16, color: colors.slate900, lineHeight: 22 },
   okBtn: { marginTop: 6, backgroundColor: colors.blue600, borderRadius: 10, paddingVertical: 12, alignItems: "center", minHeight: MIN_TOUCH, justifyContent: "center" },

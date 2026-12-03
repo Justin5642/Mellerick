@@ -666,6 +666,27 @@ accessible from within the app".
   move or delete documents on the phone; no resumable uploads (a dropped
   connection restarts the file).
 
+**Site Docs folder; a long booking note no longer freezes the phone's job screen (3 Dec 2026; migration `0134` DRAFT; NEXT PHONE BUILD).**
+From the office's notebook list.
+- **Site Docs** — a folder for documents AND photos, right after Plans (`lib/document-folders.ts`, copied to
+  `mobile/lib/documentFolders.ts`; Repairs already came with 0126). Key `site_docs` — NEW, not 0114's
+  `site_documents`, which 0116 put under Other and which still reads as Other. **`0134_site_docs_folder.sql`**
+  re-adds both folder checks with the ten keys (dropped by definition, asserted, idempotent, ends
+  `select '0134 applied'`); gate test `supabase/tests/0134_site_docs_folder_test.sql`. Checked on a scratch
+  Postgres 16 (`/var/tmp/pg129`): applies twice, `0134 PASSED`, the 0126 test still passes, and the 0134 test
+  fails with 0126's check back. **Before 0134** a Site Docs upload is saved under Other and a move says folders
+  aren't switched on (the 0126 fallbacks). No PowerSync redeploy.
+- **Long scheduling note froze the job screen (phone).** The note pop-up (`mobile/components/job/schedule-note-banner.tsx`)
+  had no scroll, so a long booking note pushed **Got it** off the screen and the pop-up blocked everything —
+  the office had to delete the note on the web. The notes now scroll inside a box capped at 80% of the screen,
+  Got it stays below them, and a tap outside also closes it. Reaches phones with the next build.
+- **Simpro attachments not copied over:** nothing changed in code. `scripts/sync-simpro-attachments.mjs` copies
+  Simpro job attachments into Photos / Documents (dry run by default, `--commit` to write; re-runs skip files
+  already copied by `simpro_file_id`). It needs `SIMPRO_BUILD_URL`, `SIMPRO_ACCESS_TOKEN`, the Supabase URL and
+  service-role key in `.env.local`, so it is run from a machine that has them — jobs migrated after the last run
+  (e.g. by `backfill-recent-simpro-jobs.mjs`) have none until it is run again. Run
+  `scripts/audit-job-documents.mjs` afterwards so priced Simpro attachments are made office-only.
+
 **Five October migrations were never applied (found 24 Nov 2026; catch-up `0117` applied 2026-11-24 — `CATCH-UP PASSED`, then a read-only check of production found nothing from 0060–0116 missing after 0114–0116 went in on 25 Nov).**
 A read-only check against production (every migration 0060–0116 by a column,
 table, index, trigger or policy it creates) found **0064, 0065, 0066, 0067 and
@@ -5297,6 +5318,8 @@ a shippable release.
 | **Password minimum 8** | Justin | Supabase dashboard → Authentication → Providers/Policies → Minimum password length = 8 (the website now asks for 8). |
 | **Rework bookings and search speed** | — | `0131` and `0132` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Invoice numbers +1,000 (0133)** | Justin | Paste `supabase/migrations/0133_invoice_number_skip.sql`, then `supabase/tests/0133_invoice_number_skip_test.sql`; trust only `0133 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0133','invoice_number_skip') on conflict do nothing;` Paste it once — a second paste does nothing. |
+| **Site Docs folder (0134)** | Justin | Paste `supabase/migrations/0134_site_docs_folder.sql`, then `supabase/tests/0134_site_docs_folder_test.sql`; trust only `0134 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0134','site_docs_folder') on conflict do nothing;` |
+| **Simpro attachments** | Justin | Run `node --env-file=.env.local scripts/sync-simpro-attachments.mjs` (dry run), then with `--commit`; then `scripts/audit-job-documents.mjs`. Needs the Simpro token and service-role key in `.env.local`. |
 | **Supervisor on jobs** | — | `0130` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |
 
