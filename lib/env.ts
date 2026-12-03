@@ -80,7 +80,7 @@ export function assertRequiredEnv(): void {
 // production so a missing variable can never produce a localhost or preview
 // link in a real customer's inbox. Set APP_URL=http://localhost:3000 locally
 // to test resets end to end.
-export const PRODUCTION_APP_URL = "https://mellerick-app.vercel.app";
+export const PRODUCTION_APP_URL = "https://office.mellerick.com";
 
 export function appUrl(): string {
   const configured = optionalEnv("APP_URL") ?? optionalEnv("NEXT_PUBLIC_APP_URL");
