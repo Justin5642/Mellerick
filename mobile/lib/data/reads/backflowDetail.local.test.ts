@@ -48,7 +48,8 @@ const EXPECTED: BackflowDeviceWithTests = {
   device: {
     id: "d1", customer_id: "c1", site_id: null, water_authority: "yarra_valley_water", device_type: "rpzd",
     make: "Watts", model: "009", serial_number: "SN1", size_mm: 25, location_description: "Meter box",
-    test_frequency_months: 12, water_meter_number: null, customers: { name: "Acme" }, sites: null,
+    test_frequency_months: 12, water_meter_number: null, address_line1: null, suburb: null, postcode: null,
+    customers: { name: "Acme" }, sites: null,
   },
   tests: [
     {

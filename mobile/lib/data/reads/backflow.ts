@@ -12,6 +12,10 @@ export interface BackflowDevice {
   test_frequency_months: number;
   customers: { name: string } | null;
   sites: { name: string; suburb: string } | null;
+  // The device's own street address (0136, a draft until applied) — a device logged from its report
+  // photo may have no customer. Null on a database / mirror without 0136.
+  address_line1: string | null;
+  suburb: string | null;
   backflow_tests: { test_date: string; result: string }[];
 }
 
@@ -44,6 +48,7 @@ export function computeBackflowRows(devices: BackflowDevice[]): BackflowRow[] {
 // gate: every role's device DB carries these tables.
 export const SQL_LIST_BACKFLOW_DEVICES = `
   SELECT d.id, d.water_authority, d.serial_number, d.test_frequency_months,
+         d.address_line1, d.suburb,
          c.name AS customer_name, s.name AS site_name, s.suburb AS site_suburb
   FROM backflow_devices d
   LEFT JOIN customers c ON c.id = d.customer_id
@@ -61,6 +66,8 @@ interface RawDeviceRow {
   water_authority: string;
   serial_number: string | null;
   test_frequency_months: number | string;
+  address_line1?: string | null;
+  suburb?: string | null;
   customer_name: string | null;
   site_name: string | null;
   site_suburb: string | null;
@@ -84,6 +91,8 @@ function mapDevices(deviceRows: RawDeviceRow[], testRows: RawTestRow[]): Backflo
     test_frequency_months: num(d.test_frequency_months),
     customers: nestOne(d.customer_name, { name: d.customer_name as string }),
     sites: nestOne(d.site_name, { name: d.site_name as string, suburb: d.site_suburb as string }),
+    address_line1: d.address_line1 ?? null,
+    suburb: d.suburb ?? null,
     backflow_tests: (testsByDevice.get(d.id) ?? []).map((t) => ({
       test_date: t.test_date,
       result: t.result,
@@ -102,12 +111,16 @@ export async function listBackflowDevices(): Promise<BackflowRow[]> {
     listBackflowDevicesLocal,
     // Unchanged Supabase body — the byte-identical fallback.
     async () => {
-      const res = await supabase
-        .from("backflow_devices")
-        .select("id, water_authority, serial_number, test_frequency_months, customers(name), sites(name, suburb), backflow_tests(test_date, result)")
-        .eq("is_active", true)
-        .order("created_at", { ascending: false });
-      return computeBackflowRows(unwrapRows(res as never, "listBackflowDevices") as unknown as BackflowDevice[]);
+      const base = "id, water_authority, serial_number, test_frequency_months, customers(name), sites(name, suburb), backflow_tests(test_date, result)";
+      const read = (cols: string) =>
+        supabase.from("backflow_devices").select(cols).eq("is_active", true).order("created_at", { ascending: false });
+      let res = await read(`${base}, address_line1, suburb`);
+      // A database without 0136 has no address columns — read without them.
+      if ((res as { error?: { code?: string } | null }).error?.code === "42703") res = await read(base);
+      const devices = unwrapRows(res as never, "listBackflowDevices") as unknown as BackflowDevice[];
+      return computeBackflowRows(
+        devices.map((d) => ({ ...d, address_line1: d.address_line1 ?? null, suburb: d.suburb ?? null }))
+      );
     }
   );
 }
@@ -139,6 +152,10 @@ export interface BackflowDeviceDetail {
   location_description: string | null;
   test_frequency_months: number;
   water_meter_number: string | null;
+  /** The device's own street address (0136); null without it. */
+  address_line1: string | null;
+  suburb: string | null;
+  postcode: string | null;
   customers: { name: string } | null;
   sites: { name: string; address_line1: string | null; suburb: string | null; state: string | null; postcode: string | null } | null;
 }
@@ -163,7 +180,7 @@ export interface BackflowDeviceWithTests {
 export const SQL_GET_BACKFLOW_DEVICE = `
   SELECT d.id, d.customer_id, d.site_id, d.water_authority, d.device_type, d.make, d.model,
          d.serial_number, d.size_mm, d.location_description, d.test_frequency_months,
-         d.water_meter_number,
+         d.water_meter_number, d.address_line1, d.suburb, d.postcode,
          c.name AS customer_name,
          s.name AS site_name, s.address_line1 AS site_address_line1, s.suburb AS site_suburb,
          s.state AS site_state, s.postcode AS site_postcode
@@ -194,6 +211,9 @@ interface RawDeviceDetailRow {
   location_description: string | null;
   test_frequency_months: number | string | null;
   water_meter_number: string | null;
+  address_line1?: string | null;
+  suburb?: string | null;
+  postcode?: string | null;
   customer_name: string | null;
   site_name: string | null;
   site_address_line1: string | null;
@@ -228,6 +248,9 @@ function mapDeviceDetail(r: RawDeviceDetailRow): BackflowDeviceDetail {
     location_description: r.location_description ?? null,
     test_frequency_months: num(r.test_frequency_months),
     water_meter_number: r.water_meter_number ?? null,
+    address_line1: r.address_line1 ?? null,
+    suburb: r.suburb ?? null,
+    postcode: r.postcode ?? null,
     // name is NOT NULL on both tables, so a null alias means a null FK — when
     // PostgREST returns a null embed.
     customers: nestOne(r.customer_name, { name: r.customer_name as string }),
@@ -281,14 +304,11 @@ const flattenRemoteTest = ({ profiles, ...t }: RemoteTestRow): RawDeviceTestRow 
 
 export async function getBackflowDeviceWithTests(id: string): Promise<BackflowDeviceWithTests> {
   const remote = async (): Promise<BackflowDeviceWithTests> => {
-    const [deviceRes, testsRes] = await Promise.all([
-      supabase
-        .from("backflow_devices")
-        .select(
-          "id, customer_id, site_id, water_authority, device_type, make, model, serial_number, size_mm, location_description, test_frequency_months, water_meter_number, customers(name), sites(name, address_line1, suburb, state, postcode)"
-        )
-        .eq("id", id)
-        .single(),
+    const deviceBase =
+      "id, customer_id, site_id, water_authority, device_type, make, model, serial_number, size_mm, location_description, test_frequency_months, water_meter_number, customers(name), sites(name, address_line1, suburb, state, postcode)";
+    const readDevice = (cols: string) => supabase.from("backflow_devices").select(cols).eq("id", id).single();
+    let [deviceRes, testsRes] = await Promise.all([
+      readDevice(`${deviceBase}, address_line1, suburb, postcode`),
       supabase
         .from("backflow_tests")
         .select(
@@ -298,6 +318,8 @@ export async function getBackflowDeviceWithTests(id: string): Promise<BackflowDe
         .order("test_date", { ascending: false })
         .order("created_at", { ascending: false }),
     ]);
+    // A database without 0136 has no device address columns.
+    if ((deviceRes as { error?: { code?: string } | null }).error?.code === "42703") deviceRes = await readDevice(deviceBase);
     // .single() reports "no rows" as PGRST116, which unwrap maps to null — the
     // screen renders "Device not found" for that, and an error for anything else.
     const device = unwrap(deviceRes as never, "getBackflowDeviceWithTests.device") as RemoteDeviceRow | null;

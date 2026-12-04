@@ -88,15 +88,34 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       }
     }
 
-    const siteAddress = device.sites
-      ? [device.sites.address_line1, device.sites.address_line2, device.sites.suburb, device.sites.state, device.sites.postcode].filter(Boolean).join(", ")
-      : null;
+    // The device's own street address (0136, a draft until applied) wins; else its site's.
+    const ownAddress = [device.address_line1, device.suburb, device.postcode].filter(Boolean).join(", ");
+    const siteAddress =
+      ownAddress ||
+      (device.sites
+        ? [device.sites.address_line1, device.sites.address_line2, device.sites.suburb, device.sites.state, device.sites.postcode].filter(Boolean).join(", ")
+        : null) ||
+      null;
+    const customerName = device.customers?.name || ownAddress || "Customer";
+
+    // The photo of the signed report (0136) goes with the certificate — it is the legal record.
+    let reportPhoto: { filename: string; content: string } | null = null;
+    if (test.report_photo_path) {
+      const { data: photoBlob } = await supabase.storage.from("backflow-certificates").download(test.report_photo_path);
+      if (photoBlob) {
+        const ext = test.report_photo_path.split(".").pop() || "jpg";
+        reportPhoto = {
+          filename: `backflow-signed-report-${device.id.slice(0, 8)}-${test.test_date}.${ext}`,
+          content: Buffer.from(await photoBlob.arrayBuffer()).toString("base64"),
+        };
+      }
+    }
 
     const pdfBuffer = await renderBackflowPdf({
       business: businessInfo,
       waterAuthority: device.water_authority,
       jobNumber: test.jobs?.job_number ?? null,
-      customer: { name: device.customers?.name ?? "Unknown customer" },
+      customer: { name: device.customers?.name ?? (ownAddress || "Unknown customer") },
       siteAddress,
       device,
       test: { ...test, test_results: test.test_results ?? [] },
@@ -118,12 +137,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       from: getFromAddress(),
       to,
       cc: businessInfo.email,
-      subject: `Backflow Prevention Device Test Report — ${device.customers?.name ?? "Customer"}${siteAddress ? ` (${siteAddress})` : ""}`,
+      subject: `Backflow Prevention Device Test Report — ${customerName}${siteAddress && siteAddress !== customerName ? ` (${siteAddress})` : ""}`,
       html: `
         <div style="font-family: sans-serif; color: #1e293b; line-height: 1.5;">
           <p>Hi ${escapeHtml(authorityLabel)} team,</p>
           <p>Please find attached the completed backflow prevention device inspection and test report for:</p>
-          <p><strong>${escapeHtml(device.customers?.name ?? "Customer")}</strong>${siteAddress ? `<br/>${escapeHtml(siteAddress)}` : ""}</p>
+          <p><strong>${escapeHtml(customerName)}</strong>${siteAddress && siteAddress !== customerName ? `<br/>${escapeHtml(siteAddress)}` : ""}</p>
           <p>Test date: <strong>${escapeHtml(test.test_date)}</strong> &middot; Result: <strong>${escapeHtml(String(test.result).toUpperCase())}</strong></p>
           <p>Thanks,<br/>${escapeHtml(businessInfo.name)}</p>
         </div>
@@ -133,6 +152,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           filename: `backflow-test-${device.id.slice(0, 8)}-${test.test_date}.pdf`,
           content: pdfBuffer.toString("base64"),
         },
+        ...(reportPhoto ? [reportPhoto] : []),
       ],
     });
 

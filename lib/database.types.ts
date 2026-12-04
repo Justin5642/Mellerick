@@ -94,9 +94,13 @@ export type Database = {
       }
       backflow_devices: {
         Row: {
+          address_line1: string | null
+          suburb: string | null
+          postcode: string | null
+          due_reminder_sent_for: string | null
           created_at: string | null
           created_by: string | null
-          customer_id: string
+          customer_id: string | null
           device_type: string
           fire_service_meter_number: string | null
           id: string
@@ -116,9 +120,13 @@ export type Database = {
           water_meter_number: string | null
         }
         Insert: {
+          address_line1?: string | null
+          suburb?: string | null
+          postcode?: string | null
+          due_reminder_sent_for?: string | null
           created_at?: string | null
           created_by?: string | null
-          customer_id: string
+          customer_id: string | null
           device_type: string
           fire_service_meter_number?: string | null
           id?: string
@@ -138,9 +146,13 @@ export type Database = {
           water_meter_number?: string | null
         }
         Update: {
+          address_line1?: string | null
+          suburb?: string | null
+          postcode?: string | null
+          due_reminder_sent_for?: string | null
           created_at?: string | null
           created_by?: string | null
-          customer_id?: string
+          customer_id?: string | null
           device_type?: string
           fire_service_meter_number?: string | null
           id?: string
@@ -185,6 +197,10 @@ export type Database = {
       }
       backflow_tests: {
         Row: {
+          report_photo_path: string | null
+          contact_name: string | null
+          contact_phone: string | null
+          contact_email: string | null
           certificate_storage_path: string | null
           complies_with_as_nzs_3500_1: boolean | null
           created_at: string | null
@@ -215,6 +231,10 @@ export type Database = {
           tester_phone: string | null
         }
         Insert: {
+          report_photo_path?: string | null
+          contact_name?: string | null
+          contact_phone?: string | null
+          contact_email?: string | null
           certificate_storage_path?: string | null
           complies_with_as_nzs_3500_1?: boolean | null
           created_at?: string | null
@@ -245,6 +265,10 @@ export type Database = {
           tester_phone?: string | null
         }
         Update: {
+          report_photo_path?: string | null
+          contact_name?: string | null
+          contact_phone?: string | null
+          contact_email?: string | null
           certificate_storage_path?: string | null
           complies_with_as_nzs_3500_1?: boolean | null
           created_at?: string | null

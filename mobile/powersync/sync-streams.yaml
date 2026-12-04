@@ -150,6 +150,7 @@ streams:
              backflow_devices.location_description,
              backflow_devices.water_authority_property_number,
              backflow_devices.water_meter_number, backflow_devices.fire_service_meter_number,
+             backflow_devices.address_line1, backflow_devices.suburb, backflow_devices.postcode,
              backflow_devices.test_frequency_months, backflow_devices.is_active,
              backflow_devices.notes, backflow_devices.created_by, backflow_devices.created_at,
              backflow_devices.updated_at

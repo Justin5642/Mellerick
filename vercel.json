@@ -41,6 +41,10 @@
     {
       "path": "/api/licences/reminders",
       "schedule": "10 21 * * *"
+    },
+    {
+      "path": "/api/backflow/reminders",
+      "schedule": "40 20 * * 0-4"
     }
   ]
 }

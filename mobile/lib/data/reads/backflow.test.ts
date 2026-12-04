@@ -12,6 +12,8 @@ function device(id: string, tests: { test_date: string; result: string }[], freq
     test_frequency_months: freq,
     customers: { name: `Cust ${id}` },
     sites: { name: "S", suburb: "Richmond" },
+    address_line1: null,
+    suburb: null,
     backflow_tests: tests,
   };
 }
