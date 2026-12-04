@@ -3828,6 +3828,8 @@ export type Database = {
           created_by: string | null
           custom_name: string | null
           expiry_date: string | null
+          issued_on: string | null
+          issuer: string | null
           id: string
           licence_number: string | null
           licence_type: string
@@ -3845,6 +3847,8 @@ export type Database = {
           created_by?: string | null
           custom_name?: string | null
           expiry_date?: string | null
+          issued_on?: string | null
+          issuer?: string | null
           id?: string
           licence_number?: string | null
           licence_type: string
@@ -3862,6 +3866,8 @@ export type Database = {
           created_by?: string | null
           custom_name?: string | null
           expiry_date?: string | null
+          issued_on?: string | null
+          issuer?: string | null
           id?: string
           licence_number?: string | null
           licence_type?: string

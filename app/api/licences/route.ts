@@ -2,8 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/api/guards";
 import { callerClient } from "@/lib/api/caller-client";
 import { reportError } from "@/lib/monitoring";
-import { LICENCE_COLUMNS, isLicencesNotReady, isUuid, licenceWriteError, parseLicenceBody, typeAllowsPhoto } from "@/lib/staff-licences";
-import { loadLicence } from "@/lib/staff-licences-api";
+import {
+  LICENCE_COLUMNS,
+  LICENCE_COLUMNS_WITH_CERT,
+  isLicencesNotReady,
+  isMissingCertColumn,
+  isUuid,
+  licenceWriteError,
+  parseLicenceBody,
+  typeAllowsPhoto,
+} from "@/lib/staff-licences";
+import { loadLicence, writeWithCert } from "@/lib/staff-licences-api";
 
 // Staff licences (0129, a draft until applied). GET = the caller's own licences, or with ?all=1 every
 // active staff member's (ADMIN only — office sees only their own, like anyone).
@@ -21,9 +30,13 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = await callerClient(request);
-  let q = supabase.from("staff_licences").select(LICENCE_COLUMNS).order("created_at", { ascending: true });
-  if (!all) q = q.eq("staff_id", guard.userId);
-  const { data, error } = await q;
+  const list = (columns: string) => {
+    const q = supabase.from("staff_licences").select(columns as typeof LICENCE_COLUMNS).order("created_at", { ascending: true });
+    return all ? q : q.eq("staff_id", guard.userId);
+  };
+  let { data, error } = await list(LICENCE_COLUMNS_WITH_CERT);
+  // Before 0137 (a draft until applied): no issued_on / issuer.
+  if (isMissingCertColumn(error)) ({ data, error } = await list(LICENCE_COLUMNS));
   if (error) {
     if (isLicencesNotReady(error)) return NextResponse.json({ ready: false, licences: [] });
     console.error("licences: list failed:", error.message);
@@ -64,7 +77,9 @@ export async function POST(request: NextRequest) {
   if (!isUuid(id)) return NextResponse.json({ error: "The licence id isn't valid." }, { status: 400 });
 
   const supabase = await callerClient(request);
-  const { error } = await supabase.from("staff_licences").insert({ id, staff_id: staffId, ...parsed.fields });
+  const { error } = await writeWithCert(parsed.cert, (cert) =>
+    supabase.from("staff_licences").insert({ id, staff_id: staffId, ...parsed.fields, ...cert }),
+  );
   if (error) {
     // A retry of the same add: answer the row already saved (if it is theirs to see).
     if (error.code === "23505") {

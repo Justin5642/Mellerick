@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/api/guards";
 import { callerClient } from "@/lib/api/caller-client";
 import { reportError } from "@/lib/monitoring";
 import { isUuid, licenceWriteError, parseLicenceBody, typeAllowsPhoto } from "@/lib/staff-licences";
-import { loadLicence, removePhoto } from "@/lib/staff-licences-api";
+import { loadLicence, removePhoto, writeWithCert } from "@/lib/staff-licences-api";
 
 // One licence (0129, a draft until applied): PATCH changes its type / name / classes / number /
 // expiry, DELETE removes it and its photo. As the CALLER — RLS lets a person
@@ -28,7 +28,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const oldPhoto = existing.licence.photo_path;
   const dropPhoto = !typeAllowsPhoto(parsed.fields.licence_type) && !!oldPhoto;
   const patch = { ...parsed.fields, ...(dropPhoto ? { photo_path: null } : {}) };
-  const { data, error } = await supabase.from("staff_licences").update(patch).eq("id", id).select("id");
+  const { data, error } = await writeWithCert(parsed.cert, (cert) =>
+    supabase.from("staff_licences").update({ ...patch, ...cert }).eq("id", id).select("id"),
+  );
   if (error || !data?.length) {
     const refusal = error ? licenceWriteError(error) : { status: 403, error: "You can only change your own licences." };
     if (refusal.status === 500) {
