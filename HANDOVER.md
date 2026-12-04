@@ -2181,6 +2181,44 @@ assigned to attend", and "a percentage … of efficiency of logging on and off".
   `lib/staff-attendance-report.ts`, tested in `tests/unit/staff-attendance-report.test.ts`.
   Not checked in a browser.
 
+**Licences: PDFs and certificates (4 Dec 2026; migration `0137` DRAFT; web only; no PowerSync change).**
+Jackie (office): "change it in the app so a photo or PDF can be uploaded … some are just certificates too, so
+update to populate this type of info" (a Statement of Attainment from a training organisation).
+- **Photo or PDF.** The Add / Renew licence form's file picker takes a photo or a PDF (no `capture`, so a phone
+  offers camera, photo library or files). PDFs ≤ 5 MB go up as they are (no shrinking) and show as a file chip;
+  the card's button reads **PDF** / **Photo**. Routes `POST /api/licences/read` and `…/[id]/photo` sniff
+  `%PDF-` as well as JPEG/PNG/WebP (`sniffLicenceFile`); the file is stored at `<staff>/<licence>/<ts>.pdf`.
+  The reader sends a PDF to Claude as a document block.
+- **Certificates.** The reader now also returns `is_certificate`, `issue_date`, `issuer` (the RTO or licensing
+  body) and `units` ("RIIWHS202E Enter and control access to confined spaces"). White Card, first aid, CPR,
+  working at heights, confined space and traffic control now keep **units of competency** in the existing
+  `classes` column (form: a list with Add / remove; card: "Units: …"). New **Issued** date and **Issued by**
+  boxes on every type that keeps a photo; the card shows "Issued 3 Mar 2025 by ISN24 Training". The certificate
+  number goes in the number box ("Card or certificate number"). Only empty boxes are filled, as before.
+- **The right ticket.** `typeForUnits` (`lib/staff-licences.ts`) maps national unit codes to the ticket
+  (RIIWHS202 → confined space, RIIWHS204 → working at heights, HLTAID011 → first aid, HLTAID009 → CPR,
+  CPCWHS1001 → White Card, RIIWHS205/206 → traffic control, RIIMPO… → plant, TLILIC → HRWL). When the picked
+  type differs (Jackie's sample was picked as Working at heights but is RIIWHS202E, confined space) an amber box
+  offers **Change to Confined space**. Nothing changes by itself.
+- **Expiry.** Certificates usually print none, and the reader never works one out. When the expiry is empty and
+  the issue date is known, the form OFFERS the usual refresher ("No expiry printed? … usually refreshed every 2
+  years. Use 3 Mar 2027") — first aid 3 y, CPR 1 y, working at heights 2 y, confined space 2 y, traffic control
+  3 y (`USUAL_REFRESH_YEARS`; industry practice, not law). Only a click fills it.
+- **Migration `0137_licence_pdf_certificates.sql`:** the `staff-licences` bucket's `allowed_mime_types` gains
+  `application/pdf` (policies unchanged); `staff_licences.issued_on date`, `issuer text` (≤ 200, check
+  `staff_licences_issuer_len`); explicit column grants; asserted; ends `select '0137 applied'`. Gate test
+  `supabase/tests/0137_licence_pdf_certificates_test.sql` (bucket takes PDFs and is private; a technician files
+  their own certificate with issue date / issuer / a `.pdf` path and edits it; a 201-character issuer refused;
+  someone else's licence unreadable and unchangeable). Checked on scratch Postgres 16 (`/var/tmp/pg129`, chain to
+  0136): applies twice, `0137 PASSED`, the 0129 test still passes; fails naming 2 scenarios with the bucket back
+  to photos only and the length check dropped.
+- **Before 0137:** reading a PDF works (nothing is stored); saving a PDF answers "PDFs can't be saved yet — take
+  a photo of it instead for now" (409); the issue date / issuer are dropped on save (writes retried without them
+  on 42703/PGRST204, `writeWithCert`) and reads fall back to the 0129 columns (`isMissingCertColumn`). Units save
+  either way (existing column).
+- Tests: `tests/unit/staff-licences.test.ts`, `tests/unit/staff-licences-routes.test.ts`. Not checked in a
+  browser or against live Anthropic / Storage.
+
 **Supplier bills tab on the job; licences on each staff profile, admins told the day one comes due (2 Dec 2026; no migration; web only).**
 - **Supplier bills tab** (job page, office/admin; `components/job/job-supplier-bills.tsx`). Justin:
   "click on the supplier [bills] that we need to marry up to that job … rather than
@@ -5394,6 +5432,7 @@ a shippable release.
 | **Site Docs folder (0134)** | Justin | Paste `supabase/migrations/0134_site_docs_folder.sql`, then `supabase/tests/0134_site_docs_folder_test.sql`; trust only `0134 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0134','site_docs_folder') on conflict do nothing;` |
 | **job-documents upload lock (0135)** | Justin | Paste `supabase/migrations/0135_job_documents_insert_scope.sql`, then `supabase/tests/0135_job_documents_insert_scope_test.sql`; trust only `0135 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0135','job_documents_insert_scope') on conflict do nothing;` |
 | **Backflow from the report photo (0136)** | Justin | Paste `supabase/migrations/0136_backflow_report_first.sql`, then `supabase/tests/0136_backflow_report_first_test.sql`; trust only `0136 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0136','backflow_report_first') on conflict do nothing;` Then redeploy the PowerSync streams (docs/powersync-deploy.md). The 30-day reminder goes to active office + admin `profiles.email`. |
+| **Licence PDFs and certificates (0137)** | Justin | Paste `supabase/migrations/0137_licence_pdf_certificates.sql`, then `supabase/tests/0137_licence_pdf_certificates_test.sql` (needs an active technician); trust only `0137 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0137','licence_pdf_certificates') on conflict do nothing;` |
 | **Simpro attachments** | Justin | Run `node --env-file=.env.local scripts/sync-simpro-attachments.mjs` (dry run), then with `--commit`; then `scripts/audit-job-documents.mjs`. Needs the Simpro token and service-role key in `.env.local`. |
 | **Supervisor on jobs** | — | `0130` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |

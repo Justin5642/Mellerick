@@ -14,6 +14,12 @@ import {
   reminderDue,
   reminderPush,
   sniffLicenceImage,
+  sniffLicenceFile,
+  extForMime,
+  isPdfPath,
+  typeForUnits,
+  suggestedExpiry,
+  isMissingCertColumn,
   sortForAdmin,
   statusLabel,
   typeAllowsPhoto,
@@ -53,11 +59,19 @@ describe("parseLicenceBody", () => {
     expect(r).toEqual({
       ok: true,
       fields: { licence_type: "plumbing_licence", custom_name: null, classes: ["Drainage", "Gas fitting"], licence_number: "12345", expiry_date: "2027-05-01" },
+      cert: { issued_on: null, issuer: null },
     });
   });
 
   it("allows no expiry, and drops classes for a type without them", () => {
-    const r = parseLicenceBody({ type: "white_card", classes: ["x"], expiry: "" });
+    const r = parseLicenceBody({ type: "drivers_licence", classes: [], expiry: "" });
+    expect(r.ok && r.fields).toMatchObject({ expiry_date: null, classes: [] });
+    // White Cards keep their units of competency (0137).
+    expect(parseLicenceBody({ type: "white_card", classes: ["CPCWHS1001"] })).toMatchObject({ fields: { classes: ["CPCWHS1001"] } });
+  });
+
+  it("drops classes for a type without them", () => {
+    const r = parseLicenceBody({ type: "drivers_licence", expiry: "" });
     expect(r.ok && r.fields).toMatchObject({ expiry_date: null, classes: [] });
   });
 
@@ -187,19 +201,123 @@ describe("write errors are fixed sentences", () => {
 });
 
 describe("licence reader", () => {
+  const base = {
+    is_licence: true,
+    is_certificate: false,
+    licence_number: "999",
+    expiry_date: "2027-01-01",
+    issue_date: null,
+    issuer: null,
+    classes: ["Drainage"],
+    units: [],
+    name_on_card: null,
+    suggested_type: null,
+  };
+
   it("cleans what it read", () => {
     expect(
       cleanLicenceRead({ is_licence: true, licence_number: "  AB 12 ", expiry_date: "2027-02-31", classes: ["LF", "lf", " "], name_on_card: "Dave" }),
-    ).toEqual({ is_licence: true, licence_number: "AB 12", expiry_date: null, classes: ["LF"], name_on_card: "Dave" });
+    ).toEqual({
+      is_licence: true,
+      is_certificate: false,
+      licence_number: "AB 12",
+      expiry_date: null,
+      issue_date: null,
+      issuer: null,
+      classes: ["LF"],
+      units: [],
+      name_on_card: "Dave",
+      suggested_type: null,
+    });
+  });
+
+  it("reads a Statement of Attainment: units, issue date, issuer and the ticket they point to", () => {
+    const read = cleanLicenceRead({
+      is_licence: true,
+      is_certificate: true,
+      licence_number: "SOA-4471",
+      expiry_date: null,
+      issue_date: "2025-03-03",
+      issuer: "ISN24 Training (RTO 41234)",
+      classes: [],
+      units: ["RIIWHS202E Enter and control access to confined spaces"],
+      name_on_card: "Justin Mellerick",
+    });
+    expect(read).toMatchObject({
+      is_certificate: true,
+      issue_date: "2025-03-03",
+      issuer: "ISN24 Training (RTO 41234)",
+      units: ["RIIWHS202E Enter and control access to confined spaces"],
+      suggested_type: "confined_space",
+    });
   });
 
   it("fills only empty boxes and adds classes", () => {
-    const read = { is_licence: true, licence_number: "999", expiry_date: "2027-01-01", classes: ["Drainage"], name_on_card: null };
-    expect(applyLicenceRead({ number: "typed", expiry: "", classes: ["Sanitary"] }, read)).toEqual({
+    expect(applyLicenceRead({ number: "typed", expiry: "", classes: ["Sanitary"] }, base)).toEqual({
       number: "typed",
       expiry: "2027-01-01",
       classes: ["Sanitary", "Drainage"],
+      issued: "",
+      issuer: "",
     });
-    expect(applyLicenceRead({ number: "", expiry: "2028-01-01", classes: [] }, read)).toMatchObject({ number: "999", expiry: "2028-01-01" });
+    expect(applyLicenceRead({ number: "", expiry: "2028-01-01", classes: [] }, base)).toMatchObject({ number: "999", expiry: "2028-01-01" });
+  });
+
+  it("fills units, issue date and issuer, keeping what was typed", () => {
+    const read = { ...base, classes: [], units: ["RIIWHS204E Work safely at heights"], issue_date: "2025-01-10", issuer: "RTO" };
+    expect(applyLicenceRead({ number: "", expiry: "", classes: [], issued: "", issuer: "Typed RTO" }, read, "units")).toMatchObject({
+      classes: ["RIIWHS204E Work safely at heights"],
+      issued: "2025-01-10",
+      issuer: "Typed RTO",
+    });
+  });
+});
+
+describe("PDFs and certificates (0137)", () => {
+  it("takes a PDF as well as a photo, by its bytes", () => {
+    expect(sniffLicenceFile(Buffer.from("%PDF-1.7\n"))).toBe("application/pdf");
+    expect(sniffLicenceFile(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
+    expect(sniffLicenceFile(Buffer.from("PK\x03\x04"))).toBeNull();
+    expect(extForMime("application/pdf")).toBe("pdf");
+    expect(isPdfPath("a/b/1.pdf")).toBe(true);
+    expect(isPdfPath("a/b/1.jpg")).toBe(false);
+  });
+
+  it("works out the ticket from the units", () => {
+    expect(typeForUnits(["RIIWHS202E Enter and control access to confined spaces"])).toBe("confined_space");
+    expect(typeForUnits(["RIIWHS204E Work safely at heights"])).toBe("working_at_heights");
+    expect(typeForUnits(["HLTAID011 Provide First Aid", "HLTAID009 Provide CPR"])).toBeNull();
+    expect(typeForUnits(["HLTAID009 Provide cardiopulmonary resuscitation"])).toBe("cpr");
+    expect(typeForUnits(["CPCWHS1001 Prepare to work safely in the construction industry"])).toBe("white_card");
+    expect(typeForUnits(["TLILIC0003 Licence to operate a forklift truck"])).toBe("hrwl");
+    expect(typeForUnits(["XYZ123 Something else"])).toBeNull();
+    expect(typeForUnits([])).toBeNull();
+  });
+
+  it("only offers a refresher date for tickets that have one", () => {
+    expect(suggestedExpiry("confined_space", "2025-03-03")).toBe("2027-03-03");
+    expect(suggestedExpiry("cpr", "2024-02-29")).toBe("2025-02-28");
+    expect(suggestedExpiry("white_card", "2025-03-03")).toBeNull();
+    expect(suggestedExpiry("confined_space", null)).toBeNull();
+    expect(suggestedExpiry("", "2025-03-03")).toBeNull();
+  });
+
+  it("parses the issue date and issuer", () => {
+    const ok = parseLicenceBody({ type: "confined_space", issued: "2025-03-03", issuer: "  ISN24   Training " });
+    expect(ok).toMatchObject({ ok: true, cert: { issued_on: "2025-03-03", issuer: "ISN24 Training" } });
+    expect(parseLicenceBody({ type: "confined_space", classes: ["RIIWHS202E Enter and control access"] })).toMatchObject({
+      ok: true,
+      fields: { classes: ["RIIWHS202E Enter and control access"] },
+      cert: { issued_on: null, issuer: null },
+    });
+    expect(parseLicenceBody({ type: "first_aid", issued: "2025-02-31" })).toEqual({ ok: false, error: "The issue date isn't a real date." });
+    expect(parseLicenceBody({ type: "first_aid", issuer: "x".repeat(201) })).toMatchObject({ ok: false });
+  });
+
+  it("knows when the database has no issue date / issuer yet", () => {
+    expect(isMissingCertColumn({ code: "42703", message: 'column staff_licences.issued_on does not exist' })).toBe(true);
+    expect(isMissingCertColumn({ code: "PGRST204", message: "Could not find the 'issuer' column" })).toBe(true);
+    expect(isMissingCertColumn({ code: "42703", message: "column foo does not exist" })).toBe(false);
+    expect(isMissingCertColumn(null)).toBe(false);
   });
 });

@@ -32,6 +32,8 @@ const NEW = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 let rows: Record<string, unknown>[] = [];
 let profiles: Record<string, unknown>[] = [];
 let tableMissing = false;
+/** A database before 0137: no issued_on / issuer, and the bucket takes photos only. */
+let before0137 = false;
 let uploads: string[] = [];
 let removed: string[] = [];
 
@@ -40,7 +42,7 @@ const visible = (r: Record<string, unknown>) => caller.role === "admin" || r.sta
 function client() {
   return {
     from(table: string) {
-      const st: { action: string; payload?: Record<string, unknown>; eq: [string, unknown][] } = { action: "select", eq: [] };
+      const st: { action: string; payload?: Record<string, unknown>; eq: [string, unknown][]; cols?: string } = { action: "select", eq: [] };
       const filtered = () => {
         let rs = (table === "profiles" ? profiles : rows).filter((r) => table === "profiles" || visible(r));
         for (const [c, v] of st.eq) rs = rs.filter((r) => r[c] === v);
@@ -48,6 +50,12 @@ function client() {
       };
       const run = () => {
         if (tableMissing && table === "staff_licences") return { data: null, error: { code: "PGRST205", message: "missing" } };
+        if (before0137 && table === "staff_licences") {
+          if (st.cols?.includes("issued_on")) return { data: null, error: { code: "42703", message: "column staff_licences.issued_on does not exist" } };
+          if (st.payload && ("issued_on" in st.payload || "issuer" in st.payload)) {
+            return { data: null, error: { code: "PGRST204", message: "Could not find the 'issued_on' column of 'staff_licences'" } };
+          }
+        }
         if (st.action === "insert") {
           const p = st.payload!;
           if (p.staff_id !== caller.userId && caller.role !== "admin") return { data: null, error: { code: "42501", message: "rls" } };
@@ -70,7 +78,10 @@ function client() {
         return { data: hit, error: null };
       };
       const chain: Record<string, unknown> = {};
-      chain.select = () => chain;
+      chain.select = (cols?: string) => {
+        if (st.action === "select") st.cols = cols;
+        return chain;
+      };
       chain.order = () => chain;
       chain.eq = (c: string, v: unknown) => (st.eq.push([c, v]), chain);
       chain.insert = (p: Record<string, unknown>) => ((st.action = "insert"), (st.payload = p), Promise.resolve(run()));
@@ -85,7 +96,8 @@ function client() {
     },
     storage: {
       from: () => ({
-        upload: async (path: string) => {
+        upload: async (path: string, _b: unknown, opts?: { contentType?: string }) => {
+          if (before0137 && opts?.contentType === "application/pdf") return { error: { message: "mime type application/pdf is not supported" } };
           if (!path.startsWith(`${caller.userId}/`) && caller.role !== "admin") return { error: { message: "rls" } };
           uploads.push(path);
           return { error: null };
@@ -116,6 +128,7 @@ function photoReq(id: string, bytes = JPEG) {
 beforeEach(() => {
   caller = { userId: T1, role: "technician" };
   tableMissing = false;
+  before0137 = false;
   uploads = [];
   removed = [];
   adminConstructed.mockClear();
@@ -176,6 +189,21 @@ describe("POST /api/licences", () => {
     expect(rows.filter((r) => r.id === NEW)).toHaveLength(1);
   });
 
+  it("saves the issue date and issuer, and still saves without them before 0137", async () => {
+    let res = await POST(json("/api/licences", "POST", { id: NEW, type: "confined_space", issued: "2025-03-03", issuer: "ISN24" }));
+    expect(res.status).toBe(200);
+    expect(rows.find((r) => r.id === NEW)).toMatchObject({ issued_on: "2025-03-03", issuer: "ISN24" });
+
+    before0137 = true;
+    const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    res = await POST(json("/api/licences", "POST", { id: other, type: "first_aid", issuer: "RTO" }));
+    expect(res.status).toBe(200);
+    expect(rows.find((r) => r.id === other)).not.toHaveProperty("issuer");
+    const list = await GET(json("/api/licences", "GET"));
+    expect(list.status).toBe(200);
+    expect((await list.json()).licences.length).toBeGreaterThan(0);
+  });
+
   it("refuses a technician adding for someone else", async () => {
     const res = await POST(json("/api/licences", "POST", { type: "cpr", staffId: T2 }));
     expect(res.status).toBe(403);
@@ -231,9 +259,22 @@ describe("photo", () => {
     expect(uploads).toEqual([]);
   });
 
-  it("refuses something that isn't a photo", async () => {
-    const res = await PHOTO_POST(photoReq(L1, new TextEncoder().encode("%PDF-1.7 xx")), ctx(L1));
+  it("refuses something that isn't a photo or a PDF", async () => {
+    const res = await PHOTO_POST(photoReq(L1, new TextEncoder().encode("PK\x03\x04 a zip")), ctx(L1));
     expect(res.status).toBe(415);
+  });
+
+  it("saves a PDF of the certificate as a .pdf", async () => {
+    const res = await PHOTO_POST(photoReq(L1, new TextEncoder().encode("%PDF-1.7 certificate")), ctx(L1));
+    expect(res.status).toBe(200);
+    expect(uploads.at(-1)).toMatch(new RegExp(`^${T1}/${L1}/\\d+\\.pdf$`));
+  });
+
+  it("before 0137, a PDF is refused with a sentence and nothing is changed", async () => {
+    before0137 = true;
+    const res = await PHOTO_POST(photoReq(L1, new TextEncoder().encode("%PDF-1.7 certificate")), ctx(L1));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/PDFs can't be saved yet/);
   });
 
   it("a technician can't open or replace someone else's photo", async () => {

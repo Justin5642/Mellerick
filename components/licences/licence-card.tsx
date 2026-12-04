@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { BadgeCheck, Image as ImageIcon, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { BadgeCheck, FileText, Image as ImageIcon, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { LicenceStatusChip } from "./licence-status-chip";
-import { licenceTitle, typeAllowsPhoto, type StaffLicence } from "@/lib/staff-licences";
+import { expiryLabel, isPdfPath, licenceTitle, licenceTypeInfo, typeAllowsPhoto, type StaffLicence } from "@/lib/staff-licences";
 import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 // One licence: title, status chip, number, classes, checked mark, and the
@@ -34,14 +34,14 @@ export function LicenceCard({ licence, todayKey, staffName, canVerify, verifiedB
     const data = await res?.json().catch(() => null);
     if (!res?.ok || !data?.url) {
       tab?.close();
-      return toast.error(data?.error ?? "The photo couldn't be opened.");
+      return toast.error(data?.error ?? "The file couldn't be opened.");
     }
     if (tab) tab.location.href = data.url;
     else window.location.href = data.url;
   }
 
   async function remove() {
-    if (!(await confirmDialog(confirmFromText(`Delete ${licenceTitle(licence)}${staffName ? ` for ${staffName}` : ""}? Its photo is deleted too.`, { destructive: true })))) return;
+    if (!(await confirmDialog(confirmFromText(`Delete ${licenceTitle(licence)}${staffName ? ` for ${staffName}` : ""}? Its photo or PDF is deleted too.`, { destructive: true })))) return;
     setBusy(true);
     const res = await fetch(`/api/licences/${licence.id}`, { method: "DELETE" }).catch(() => null);
     const data = await res?.json().catch(() => null);
@@ -77,8 +77,18 @@ export function LicenceCard({ licence, todayKey, staffName, canVerify, verifiedB
         </div>
         <div className="space-y-0.5 text-sm text-slate-600">
           {licence.licence_number && <div>No. {licence.licence_number}</div>}
-          {licence.classes.length > 0 && <div>Class: {licence.classes.join(", ")}</div>}
-          {photoKept && !licence.photo_path && <div className="text-amber-700">No photo yet</div>}
+          {licence.classes.length > 0 && (
+            <div>
+              {licenceTypeInfo(licence.licence_type)?.classes === "units" ? "Units" : "Class"}: {licence.classes.join(", ")}
+            </div>
+          )}
+          {(licence.issued_on || licence.issuer) && (
+            <div>
+              Issued{licence.issued_on ? ` ${expiryLabel(licence.issued_on)}` : ""}
+              {licence.issuer ? ` by ${licence.issuer}` : ""}
+            </div>
+          )}
+          {photoKept && !licence.photo_path && <div className="text-amber-700">No photo or PDF yet</div>}
           {licence.verified_at ? (
             <div className="flex items-center gap-1 text-emerald-700">
               <BadgeCheck className="h-4 w-4" /> Checked{verifiedByName ? ` by ${verifiedByName}` : ""}
@@ -90,7 +100,8 @@ export function LicenceCard({ licence, todayKey, staffName, canVerify, verifiedB
         <div className="flex flex-wrap gap-1 pt-1">
           {licence.photo_path && (
             <Button variant="outline" size="sm" className="gap-1" onClick={viewPhoto}>
-              <ImageIcon className="h-4 w-4" /> Photo
+              {isPdfPath(licence.photo_path) ? <FileText className="h-4 w-4" /> : <ImageIcon className="h-4 w-4" />}
+              {isPdfPath(licence.photo_path) ? "PDF" : "Photo"}
             </Button>
           )}
           <Button variant="outline" size="sm" className="gap-1" onClick={onRenew} disabled={busy}>

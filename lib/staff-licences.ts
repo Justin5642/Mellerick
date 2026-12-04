@@ -30,8 +30,11 @@ export interface LicenceTypeInfo {
   label: string;
   /** false = no photo is ever kept (driver's / heavy vehicle). */
   photo: boolean;
-  /** "plumbing" = the plumbing class picker; "free" = a free-text class; null = none. */
-  classes: "plumbing" | "free" | null;
+  /**
+   * "plumbing" = the plumbing class picker; "free" = a free-text class;
+   * "units" = units of competency off a certificate (kept in `classes`; the reader since 0137, a draft until applied); null = none.
+   */
+  classes: "plumbing" | "free" | "units" | null;
   classHint?: string;
   /** true = it normally doesn't expire, so the expiry box is optional and starts empty. */
   usuallyNoExpiry?: boolean;
@@ -39,12 +42,12 @@ export interface LicenceTypeInfo {
 
 export const LICENCE_TYPES: LicenceTypeInfo[] = [
   { key: "plumbing_licence", label: "Plumbing licence / registration", photo: true, classes: "plumbing" },
-  { key: "white_card", label: "White Card", photo: true, classes: null, usuallyNoExpiry: true },
-  { key: "first_aid", label: "First aid", photo: true, classes: null },
-  { key: "cpr", label: "CPR", photo: true, classes: null },
-  { key: "working_at_heights", label: "Working at heights", photo: true, classes: null },
-  { key: "confined_space", label: "Confined space", photo: true, classes: null },
-  { key: "traffic_control", label: "Traffic control", photo: true, classes: null },
+  { key: "white_card", label: "White Card", photo: true, classes: "units", usuallyNoExpiry: true },
+  { key: "first_aid", label: "First aid", photo: true, classes: "units" },
+  { key: "cpr", label: "CPR", photo: true, classes: "units" },
+  { key: "working_at_heights", label: "Working at heights", photo: true, classes: "units" },
+  { key: "confined_space", label: "Confined space", photo: true, classes: "units" },
+  { key: "traffic_control", label: "Traffic control", photo: true, classes: "units" },
   { key: "plant_ticket", label: "Excavator / plant ticket", photo: true, classes: "free", classHint: "e.g. Excavator, Skid steer, Roller" },
   { key: "hrwl", label: "High risk work licence", photo: true, classes: "free", classHint: "e.g. LF (forklift), WP (EWP), DG (dogging)" },
   { key: "drivers_licence", label: "Driver's licence", photo: false, classes: "free", classHint: "e.g. C, LR, MR" },
@@ -76,6 +79,7 @@ export const EXPIRING_SOON_DAYS = 60;
 /** A leaver's licences and photos are deleted this many months after they left. */
 export const LEAVER_KEEP_MONTHS = 12;
 export const MAX_LICENCE_PHOTO_BYTES = 5 * 1024 * 1024;
+export const ISSUER_MAX = 200;
 export const LICENCE_BUCKET = "staff-licences";
 
 export function licenceTypeInfo(key: string): LicenceTypeInfo | undefined {
@@ -99,6 +103,9 @@ export interface StaffLicence {
   licence_number: string | null;
   expiry_date: string | null;
   photo_path: string | null;
+  /** 0137 (a draft until applied): absent on a database without it. */
+  issued_on?: string | null;
+  issuer?: string | null;
   verified_by: string | null;
   verified_at: string | null;
   created_at: string;
@@ -108,6 +115,15 @@ export interface StaffLicence {
 /** Columns the app reads. The reminder bookkeeping is the cron's alone. */
 export const LICENCE_COLUMNS =
   "id, staff_id, licence_type, custom_name, classes, licence_number, expiry_date, photo_path, verified_by, verified_at, created_at, updated_at";
+/** With 0137's issue date and issuer (a draft until applied) — retried as LICENCE_COLUMNS without it. */
+export const LICENCE_COLUMNS_WITH_CERT = `${LICENCE_COLUMNS}, issued_on, issuer`;
+
+/** The database has no issued_on / issuer yet (before 0137). */
+export function isMissingCertColumn(error: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  if (!error) return false;
+  if (error.code !== "42703" && error.code !== "PGRST204") return false;
+  return /issued_on|issuer/.test(error.message ?? "");
+}
 
 /** "White Card", or the name typed for "Other". */
 export function licenceTitle(l: Pick<StaffLicence, "licence_type" | "custom_name">): string {
@@ -180,7 +196,13 @@ export interface LicenceFields {
   expiry_date: string | null;
 }
 
-export type ParseResult = { ok: true; fields: LicenceFields } | { ok: false; error: string };
+/** 0137's columns (a draft until applied), written separately so a database without them still saves the rest. */
+export interface CertFields {
+  issued_on: string | null;
+  issuer: string | null;
+}
+
+export type ParseResult = { ok: true; fields: LicenceFields; cert: CertFields } | { ok: false; error: string };
 
 /**
  * A licence from a request body ({type, customName, classes, number, expiry}).
@@ -201,9 +223,17 @@ export function parseLicenceBody(body: unknown): ParseResult {
     if (!isDateKey(b.expiry)) return { ok: false, error: "The expiry date isn't a real date." };
     expiry = b.expiry;
   }
+  let issued: string | null = null;
+  if (b.issued !== undefined && b.issued !== null && b.issued !== "") {
+    if (!isDateKey(b.issued)) return { ok: false, error: "The issue date isn't a real date." };
+    issued = b.issued;
+  }
+  const issuer = typeof b.issuer === "string" ? b.issuer.trim().replace(/\s+/g, " ") : "";
+  if (issuer.length > ISSUER_MAX) return { ok: false, error: "The name of who issued it is too long." };
   const info = licenceTypeInfo(b.type);
   return {
     ok: true,
+    cert: { issued_on: issued, issuer: issuer || null },
     fields: {
       licence_type: b.type,
       custom_name: b.type === "other" ? customName : null,
@@ -229,6 +259,8 @@ export function isLicencePhotoPath(staffId: string, licenceId: string, path: str
 }
 
 export type LicenceImageMime = "image/jpeg" | "image/png" | "image/webp";
+/** A photo, or (0137, a draft until applied) a PDF of the card or certificate. */
+export type LicenceFileMime = LicenceImageMime | "application/pdf";
 
 /** Trust the bytes, not the claimed type. Photos only — no PDFs on this bucket. */
 export function sniffLicenceImage(buf: Buffer): LicenceImageMime | null {
@@ -238,8 +270,75 @@ export function sniffLicenceImage(buf: Buffer): LicenceImageMime | null {
   return null;
 }
 
-export function extForMime(mime: LicenceImageMime): string {
-  return mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+/** A photo or a PDF — trust the bytes, not the claimed type. */
+export function sniffLicenceFile(buf: Buffer): LicenceFileMime | null {
+  if (buf.length >= 5 && buf.subarray(0, 5).toString("latin1") === "%PDF-") return "application/pdf";
+  return sniffLicenceImage(buf);
+}
+
+export function extForMime(mime: LicenceFileMime): string {
+  return mime === "application/pdf" ? "pdf" : mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+}
+
+export function isPdfPath(path: string | null | undefined): boolean {
+  return typeof path === "string" && /\.pdf$/i.test(path);
+}
+
+// ── Certificates (Statements of Attainment) ─────────────────────────────────
+
+/** Unit-of-competency codes → the ticket they are (Australian national units). */
+const UNIT_TYPES: { pattern: RegExp; type: LicenceType }[] = [
+  { pattern: /^(CPCCWHS1001|CPCWHS1001|CPCCOHS1001)/, type: "white_card" },
+  { pattern: /^(HLTAID011|HLTAID003|HLTAID002|HLTFA311|HLTAID014|HLTAID012)/, type: "first_aid" },
+  { pattern: /^(HLTAID009|HLTAID001|HLTAID010)/, type: "cpr" },
+  { pattern: /^(RIIWHS204|CPCCCM2010|CPCCCM2006|MSMWHS217)/, type: "working_at_heights" },
+  { pattern: /^(RIIWHS202|MSMPER205|MSMPER200|MSMWHS216|CPCCCM3001)/, type: "confined_space" },
+  { pattern: /^(RIIWHS205|RIIWHS206|RIIWHS201)/, type: "traffic_control" },
+  { pattern: /^(RIIMPO|RIIHAN|RIICCM|TLILIC|CPCCLDG|CPCCLRG)/, type: "plant_ticket" },
+];
+
+/**
+ * The type the units on a certificate point to, or null when they point to
+ * none or to more than one. Matching is on the code at the start of each unit
+ * ("RIIWHS202E Enter and control access to confined spaces").
+ */
+export function typeForUnits(units: string[]): LicenceType | null {
+  const found = new Set<LicenceType>();
+  for (const u of units) {
+    const code = u.trim().split(/\s+/)[0]?.toUpperCase() ?? "";
+    // TLILIC is a high risk work licence (forklift, EWP …), not a plant ticket.
+    if (code.startsWith("TLILIC")) {
+      found.add("hrwl");
+      continue;
+    }
+    const hit = UNIT_TYPES.find((t) => t.pattern.test(code));
+    if (hit) found.add(hit.type);
+  }
+  return found.size === 1 ? [...found][0] : null;
+}
+
+/**
+ * How often a ticket is usually refreshed, in years — industry practice, not
+ * the law, so it is only ever OFFERED as an expiry ("Use"), never filled in.
+ */
+export const USUAL_REFRESH_YEARS: Partial<Record<LicenceType, number>> = {
+  first_aid: 3,
+  cpr: 1,
+  working_at_heights: 2,
+  confined_space: 2,
+  traffic_control: 3,
+};
+
+/** The issue date plus the usual refresher, or null. */
+export function suggestedExpiry(type: LicenceType | "", issued: string | null | undefined): string | null {
+  if (!type || !issued || !isDateKey(issued)) return null;
+  const years = USUAL_REFRESH_YEARS[type];
+  if (!years) return null;
+  const [y, m, d] = issued.split("-").map(Number);
+  const dt = new Date(Date.UTC(y + years, m - 1, d));
+  // 29 Feb + n years lands on 1 Mar; keep 28 Feb instead.
+  if (dt.getUTCMonth() !== m - 1) dt.setUTCDate(0);
+  return dt.toISOString().slice(0, 10);
 }
 
 /** Before 0129 is applied: the table (or the bucket's rows) don't exist. */
