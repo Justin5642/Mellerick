@@ -224,7 +224,7 @@ export default function NewBackflowDevicePage() {
               </div>
               <div className="space-y-2">
                 <Label>Site</Label>
-                <Select value={form.site_id || NO_SITE_VALUE} onValueChange={(v) => set("site_id", v === NO_SITE_VALUE ? "" : (v as string))} disabled={!form.customer_id}>
+                <Select value={form.customer_id ? form.site_id || NO_SITE_VALUE : ""} onValueChange={(v) => set("site_id", v === NO_SITE_VALUE ? "" : (v as string))} disabled={!form.customer_id}>
                   <SelectTrigger><SelectValue placeholder={form.customer_id ? "Select site (optional)" : "Select customer first"} /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value={NO_SITE_VALUE}>No specific site</SelectItem>

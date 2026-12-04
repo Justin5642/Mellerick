@@ -353,8 +353,16 @@ function LogTestReportInner() {
           {form.result === "fail" && (
             pick({ field: "reason_for_failure", options: FAILURE_REASONS.map((r) => ({ value: r, label: r })), placeholder: "Why it failed" })
           )}
+          {pick({ field: "upstream_isolation_valve_tight", options: YES_NO })}
+          {pick({ field: "downstream_isolation_valve_tight", options: YES_NO })}
+          {pick({ field: "strainer_cleaned", options: YES_NO })}
+          {pick({ field: "isolating_valves_padlocked", options: YES_NO })}
+          {pick({ field: "complies_with_as_nzs_3500_1", options: YES_NO })}
+          {text({ field: "test_kit_serial_number" })}
+          {text({ field: "test_kit_calibration_date", type: "date" })}
           {text({ field: "tester_name" })}
           {text({ field: "tester_licence_number" })}
+          {text({ field: "tester_phone", type: "tel" })}
           {field({
             field: "remarks",
             wide: true,

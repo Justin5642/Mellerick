@@ -116,6 +116,68 @@ describe("rows to save", () => {
   });
 });
 
+describe("the 94 Willandra Drive report (office sample, 4 Dec 2026)", () => {
+  // What the reader should return for that photo: no postcode written (the
+  // reader supplies Epping's and flags it), "As above" owner contact = none.
+  const read = cleanReportRead({
+    is_report: true,
+    ...Object.fromEntries(REPORT_FIELDS.map((k) => [k, null])),
+    water_authority: "yarra_valley_water",
+    address_line1: "94 Willandra Drive",
+    suburb: "Epping",
+    postcode: "3076",
+    water_meter_number: "YBF025545",
+    device_type: "rpzd",
+    protection_type: "containment",
+    make: "WATTS",
+    model: "009M2-AUS",
+    serial_number: "13223",
+    size_mm: 25,
+    location_description: "West side of boundary",
+    test_type: "annual",
+    test_date: "2026-09-18",
+    result: "pass",
+    check_valve_1_kpa: 60,
+    relief_valve_kpa: 7,
+    check_valve_2_kpa: 60,
+    upstream_isolation_valve_tight: true,
+    downstream_isolation_valve_tight: true,
+    strainer_cleaned: true,
+    isolating_valves_padlocked: true,
+    complies_with_as_nzs_3500_1: true,
+    test_kit_serial_number: "E8389-1-10",
+    test_kit_calibration_date: "2026-09-17",
+    tester_name: "Justin Mellerick",
+    tester_licence_number: "46121",
+    tester_phone: "0417 139 560",
+    unsure: ["postcode"],
+  });
+
+  it("fills a complete, saveable form with the postcode flagged to check", () => {
+    const { form, unsure } = applyReportRead(emptyReportForm(), read);
+    expect(unsure).toEqual(["postcode"]);
+    expect(reportProblems(form)).toEqual([]);
+    const { rows } = buildReportRows(form);
+    expect(rows!.device).toMatchObject({ address_line1: "94 Willandra Drive", suburb: "Epping", water_meter_number: "YBF025545", water_authority_property_number: null });
+    expect(rows!.test).toMatchObject({
+      test_date: "2026-09-18",
+      test_kit_serial_number: "E8389-1-10",
+      test_kit_calibration_date: "2026-09-17",
+      tester_phone: "0417 139 560",
+      strainer_cleaned: true,
+      isolating_valves_padlocked: true,
+      complies_with_as_nzs_3500_1: true,
+      contact_name: null,
+    });
+    expect(rows!.test.test_results[0]).toMatchObject({ check_valve_1_kpa: 60, check_valve_2_kpa: 60, relief_valve_kpa: 7, upstream_isolation_valve_tight: true });
+  });
+
+  it("without a postcode it says so rather than saving", () => {
+    const { form } = applyReportRead(emptyReportForm(), { ...read, values: { ...read.values, postcode: undefined } });
+    expect(reportProblems(form)).toEqual(["Postcode"]);
+  });
+});
+
 describe("matching an existing device", () => {
   const device = buildReportRows(filled()).rows!.device;
   it("by serial number (and make)", () => {

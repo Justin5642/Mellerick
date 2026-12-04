@@ -677,8 +677,13 @@ was told when a device came due.
   `backflow-report-read` 30 / 10 min, fixed sentences) reads it with Claude (`lib/backflow-report-read.ts`, the licence
   reader's setup) into: address, water authority, meter / property / fire-service numbers, device and protection type,
   make, model, serial, size, location, test type and date, pass/fail, mains pressure, check valve 1/2 and relief valve
-  readings, failure reason, tester name and licence, contact, remarks — plus the fields it **wasn't sure of**, shown
+  readings, isolating valves tight / padlocked, strainer cleaned, complies with AS/NZS 3500.1, test kit serial and
+  calibration date, failure reason, tester name, licence and phone, contact, remarks — plus the fields it **wasn't sure of**, shown
   amber ("Check — tap when right") until touched. Only empty boxes are filled; nothing is saved by the read.
+  Built against the office's 94 Willandra Drive sample (tested): that form has no postcode box, so the reader
+  supplies the suburb's postcode and flags it; the test date is the "time and date of test", not the declaration
+  date; "As above" owner details = no contact. The old Register Device form's Site box showed `__no_site__` while
+  disabled (a disabled Select never loads its labels) — it now shows its placeholder until a customer is picked.
 - **Required now:** street address, suburb, postcode, water authority, water meter no., device + protection type,
   make, model, serial, size, location, test date, pass/fail, tester name + licence (failure reason when failed).
   **Optional:** customer, site, property no., fire service meter no. Rules `lib/backflow-report.ts`.

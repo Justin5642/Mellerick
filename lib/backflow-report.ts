@@ -35,9 +35,17 @@ export const REPORT_FIELDS = [
   "check_valve_2_leaked",
   "relief_valve_kpa",
   "relief_valve_opened",
+  "upstream_isolation_valve_tight",
+  "downstream_isolation_valve_tight",
+  "strainer_cleaned",
+  "isolating_valves_padlocked",
+  "complies_with_as_nzs_3500_1",
   "reason_for_failure",
+  "test_kit_serial_number",
+  "test_kit_calibration_date",
   "tester_name",
   "tester_licence_number",
+  "tester_phone",
   "contact_name",
   "contact_phone",
   "contact_email",
@@ -74,9 +82,17 @@ export const REPORT_LABELS: Record<ReportField, string> = {
   check_valve_2_leaked: "Check valve 2 leaked",
   relief_valve_kpa: "Relief valve opened at (kPa)",
   relief_valve_opened: "Relief valve opened",
+  upstream_isolation_valve_tight: "Upstream isolating valve tight",
+  downstream_isolation_valve_tight: "Downstream isolating valve tight",
+  strainer_cleaned: "Strainer cleaned",
+  isolating_valves_padlocked: "Isolating valves padlocked",
+  complies_with_as_nzs_3500_1: "Complies with AS/NZS 3500.1",
   reason_for_failure: "Reason for failure",
+  test_kit_serial_number: "Test kit serial no.",
+  test_kit_calibration_date: "Test kit calibrated",
   tester_name: "Tester name",
   tester_licence_number: "Tester licence no.",
+  tester_phone: "Tester phone",
   contact_name: "Contact name",
   contact_phone: "Contact phone",
   contact_email: "Contact email",
@@ -118,7 +134,16 @@ const MAX_LEN: Partial<Record<ReportField, number>> = {
 };
 const DEFAULT_MAX = 120;
 
-const YES_NO: ReportField[] = ["check_valve_1_leaked", "check_valve_2_leaked", "relief_valve_opened"];
+const YES_NO: ReportField[] = [
+  "check_valve_1_leaked",
+  "check_valve_2_leaked",
+  "relief_valve_opened",
+  "upstream_isolation_valve_tight",
+  "downstream_isolation_valve_tight",
+  "strainer_cleaned",
+  "isolating_valves_padlocked",
+  "complies_with_as_nzs_3500_1",
+];
 const NUMBERS: ReportField[] = ["size_mm", "mains_pressure_kpa", "check_valve_1_kpa", "check_valve_2_kpa", "relief_valve_kpa"];
 
 export function emptyReportForm(): ReportForm {
@@ -161,7 +186,10 @@ export function cleanReportValue(field: ReportField, raw: unknown): string {
     case "result":
       return t === "pass" || t === "fail" ? t : "";
     case "test_date":
+    case "test_kit_calibration_date":
       return isDateKey(t) ? t : "";
+    case "tester_phone":
+      return t.slice(0, 50);
     case "postcode":
       return /^\d{4}$/.test(t) ? t : "";
     case "contact_email":
@@ -242,8 +270,14 @@ export interface ReportRows {
     result: "pass" | "fail";
     mains_pressure_kpa: number | null;
     reason_for_failure: string | null;
+    strainer_cleaned: boolean | null;
+    isolating_valves_padlocked: boolean | null;
+    complies_with_as_nzs_3500_1: boolean | null;
+    test_kit_serial_number: string | null;
+    test_kit_calibration_date: string | null;
     tester_name: string;
     tester_licence_number: string;
+    tester_phone: string | null;
     contact_name: string | null;
     contact_phone: string | null;
     contact_email: string | null;
@@ -284,8 +318,14 @@ export function buildReportRows(body: unknown): { rows: ReportRows | null; probl
         result: f.result as "pass" | "fail",
         mains_pressure_kpa: num(f.mains_pressure_kpa),
         reason_for_failure: f.result === "fail" ? f.reason_for_failure : null,
+        strainer_cleaned: yesNo(f.strainer_cleaned),
+        isolating_valves_padlocked: yesNo(f.isolating_valves_padlocked),
+        complies_with_as_nzs_3500_1: yesNo(f.complies_with_as_nzs_3500_1),
+        test_kit_serial_number: nullIfEmpty(f.test_kit_serial_number),
+        test_kit_calibration_date: nullIfEmpty(f.test_kit_calibration_date),
         tester_name: f.tester_name,
         tester_licence_number: f.tester_licence_number,
+        tester_phone: nullIfEmpty(f.tester_phone),
         contact_name: nullIfEmpty(f.contact_name),
         contact_phone: nullIfEmpty(f.contact_phone),
         contact_email: nullIfEmpty(f.contact_email),
@@ -305,8 +345,8 @@ export function buildReportRows(body: unknown): { rows: ReportRows | null; probl
             check_valve_2_leaked: yesNo(f.check_valve_2_leaked),
             relief_valve_opened: yesNo(f.relief_valve_opened),
             relief_valve_kpa: num(f.relief_valve_kpa),
-            upstream_isolation_valve_tight: null,
-            downstream_isolation_valve_tight: null,
+            upstream_isolation_valve_tight: yesNo(f.upstream_isolation_valve_tight),
+            downstream_isolation_valve_tight: yesNo(f.downstream_isolation_valve_tight),
           },
         ],
       },
