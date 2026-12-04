@@ -7,7 +7,8 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Plus, MapPin, CheckCircle2, XCircle, Mail, FileDown } from "lucide-react";
+import { ArrowLeft, Plus, MapPin, CheckCircle2, XCircle, Mail, FileDown, Camera, Image as ImageIcon, Phone } from "lucide-react";
+import { deviceAddress } from "@/lib/backflow-report";
 import { formatDate } from "@/lib/date";
 import { DeleteDeviceButton } from "@/components/backflow/delete-device-button";
 import { SubmitTestButton } from "@/components/backflow/submit-test-button";
@@ -54,9 +55,9 @@ export default async function BackflowDevicePage({ params }: { params: Promise<{
   const nextDueDate = computeNextDueDate(lastPass?.test_date, Number(device.test_frequency_months));
   const status = getDueStatus(nextDueDate);
 
-  const address = device.sites
-    ? [device.sites.address_line1, device.sites.suburb, device.sites.state, device.sites.postcode].filter(Boolean).join(", ")
-    : null;
+  // The device's own address (0136, a draft until applied), else its site's.
+  const address = deviceAddress(device) || null;
+  const heading = device.customers?.name ?? device.address_line1 ?? address ?? "Unknown customer";
 
   return (
     <div className="p-6 max-w-3xl space-y-6">
@@ -70,7 +71,7 @@ export default async function BackflowDevicePage({ params }: { params: Promise<{
 
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">{device.customers?.name ?? "Unknown customer"}</h1>
+          <h1 className="text-2xl font-bold text-slate-900">{heading}</h1>
           <div className="flex items-center gap-3 mt-1.5 flex-wrap text-sm text-slate-500">
             {address && <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{address}</span>}
             <span>{getWaterAuthorityLabel(device.water_authority)}</span>
@@ -78,11 +79,14 @@ export default async function BackflowDevicePage({ params }: { params: Promise<{
         </div>
         <div className="flex items-center gap-3">
           <Badge className={`${STATUS_STYLES[status]} border`}>{DUE_STATUS_LABELS[status]}</Badge>
+          <Link prefetch={false} href={`/dashboard/backflow/report?device=${id}`}>
+            <Button className="gap-2"><Camera className="w-4 h-4" />Log test report</Button>
+          </Link>
           <Link prefetch={false} href={`/dashboard/backflow/${id}/test/new`}>
-            <Button className="gap-2"><Plus className="w-4 h-4" />Log Test</Button>
+            <Button variant="outline" className="gap-2"><Plus className="w-4 h-4" />Enter by hand</Button>
           </Link>
           {/* Office/admin only — the database refuses a technician too (0074). */}
-          {isOffice && <DeleteDeviceButton deviceId={id} customerName={device.customers?.name ?? "this customer"} />}
+          {isOffice && <DeleteDeviceButton deviceId={id} customerName={device.customers?.name ?? device.address_line1 ?? "this device"} />}
         </div>
       </div>
 
@@ -113,6 +117,16 @@ export default async function BackflowDevicePage({ params }: { params: Promise<{
                   <p className="font-medium text-sm text-slate-900">{formatDate(t.test_date, { day: "numeric", month: "short", year: "numeric" })} — {t.test_type.replace(/_/g, " ")}</p>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">Tested by {t.tester_name}{t.profiles?.full_name ? ` (${t.profiles.full_name})` : ""}</p>
+                {(t.contact_name || t.contact_phone || t.contact_email) && (
+                  <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
+                    <Phone className="w-3 h-3" />Contact: {[t.contact_name, t.contact_phone, t.contact_email].filter(Boolean).join(" · ")}
+                  </p>
+                )}
+                {t.report_photo_path && (
+                  <a href={`/api/backflow/tests/${t.id}/report-photo?open=1`} target="_blank" rel="noreferrer" className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1 mt-0.5">
+                    <ImageIcon className="w-3 h-3" />Signed report
+                  </a>
+                )}
               </div>
               <div className="text-right shrink-0">
                 {/* Submitted / Not submitted badge, and Send / Resend (UX audit, Dec 2026). The

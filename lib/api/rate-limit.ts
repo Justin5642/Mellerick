@@ -32,6 +32,7 @@ export const SERVICE_INVOICE_READ_LIMIT: RateLimit = { bucket: "service-invoice-
 
 // Each licence photo read is one paid read. Someone adding their cards does a handful.
 export const LICENCE_READ_LIMIT: RateLimit = { bucket: "licence-read", max: 20, windowSeconds: 600 };
+export const BACKFLOW_REPORT_READ_LIMIT: RateLimit = { bucket: "backflow-report-read", max: 30, windowSeconds: 600 };
 
 // Each distance lookup is one free OSRM request (and up to two Nominatim
 // ones) under our shared User-Agent — fair use on public servers. A driver

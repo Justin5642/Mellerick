@@ -11,6 +11,8 @@ function row(over: Partial<BackflowRow["device"]> = {}, nextDueDate: Date | null
       test_frequency_months: 12,
       customers: { name: "Acme Co" },
       sites: { name: "HQ", suburb: "Richmond" },
+      address_line1: null,
+      suburb: null,
       backflow_tests: [],
       ...over,
     },
@@ -28,6 +30,13 @@ describe("BackflowDeviceRow", () => {
     expect(screen.getByText("Richmond")).toBeTruthy();
     expect(screen.getByText("Due soon")).toBeTruthy(); // status label
     expect(screen.getByText("Due 1 Aug 2026")).toBeTruthy(); // en-AU formatted due date
+  });
+
+  it("names a device with no customer by its own street and suburb (0136)", () => {
+    render(<BackflowDeviceRow row={row({ customers: null, sites: null, address_line1: "94 Willandra Drive", suburb: "Epping" })} />);
+    expect(screen.getByText("94 Willandra Drive")).toBeTruthy();
+    expect(screen.getByText(/Epping/)).toBeTruthy();
+    expect(screen.getByLabelText("Backflow device for 94 Willandra Drive")).toBeTruthy();
   });
 
   it("shows the no-passing-test hint when there is no due date", () => {

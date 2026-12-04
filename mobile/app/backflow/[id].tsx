@@ -90,7 +90,7 @@ export default function BackflowDeviceScreen() {
   // the outbox, so it works offline and syncs like any register write.
   function confirmRemove() {
     if (!device || removing) return;
-    const customerName = device.customers?.name ?? "this customer";
+    const customerName = device.customers?.name ?? device.address_line1 ?? "this device";
     Alert.alert(
       "Delete device",
       `Delete this backflow device for ${customerName}? Its test history is kept, but it will no longer appear in the active devices list.`,
@@ -155,15 +155,19 @@ export default function BackflowDeviceScreen() {
   const nextDueDate = computeNextDueDate(lastPass?.test_date, Number(device.test_frequency_months));
   const status = getDueStatus(nextDueDate);
   const sc = DUE_STATUS_COLORS[status];
-  const address = device.sites
-    ? [device.sites.address_line1, device.sites.suburb, device.sites.state, device.sites.postcode].filter(Boolean).join(", ")
-    : null;
+  // The device's own street address (0136, a draft until applied) wins; else its site's.
+  const ownAddress = [device.address_line1, device.suburb, device.postcode].filter(Boolean).join(", ");
+  const address =
+    ownAddress ||
+    (device.sites
+      ? [device.sites.address_line1, device.sites.suburb, device.sites.state, device.sites.postcode].filter(Boolean).join(", ")
+      : null);
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
       <View style={styles.header}>
         <Text style={styles.title} numberOfLines={1}>
-          {device.customers?.name ?? "Unknown customer"}
+          {device.customers?.name ?? device.address_line1 ?? "Unknown customer"}
         </Text>
         <View style={[styles.badge, { backgroundColor: sc.bg }]}>
           <Text style={[styles.badgeText, { color: sc.text }]}>{DUE_STATUS_LABELS[status]}</Text>

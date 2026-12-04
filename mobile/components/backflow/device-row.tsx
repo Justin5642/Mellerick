@@ -13,18 +13,21 @@ function formatDate(d: Date) {
 export function BackflowDeviceRow({ row, onPress }: { row: BackflowRow; onPress?: () => void }) {
   const { device, nextDueDate, status } = row;
   const sc = DUE_STATUS_COLORS[status];
+  // A device logged from its report photo may have no customer (0136, a draft until applied): show its street.
+  const title = device.customers?.name ?? device.address_line1 ?? "Unknown customer";
+  const suburb = device.suburb ?? device.sites?.suburb ?? null;
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress} accessibilityLabel={`Backflow device for ${device.customers?.name ?? "unknown customer"}`}>
+    <TouchableOpacity style={styles.card} onPress={onPress} accessibilityLabel={`Backflow device for ${title}`}>
       <View style={styles.cardHeader}>
-        <Text style={styles.cardTitle} numberOfLines={1}>{device.customers?.name ?? "Unknown customer"}</Text>
+        <Text style={styles.cardTitle} numberOfLines={1}>{title}</Text>
         <View style={[styles.badge, { backgroundColor: sc.bg }]}>
           <Text style={[styles.badgeText, { color: sc.text }]}>{DUE_STATUS_LABELS[status]}</Text>
         </View>
       </View>
       <View style={styles.cardMetaRow}>
-        {device.sites?.suburb && (
+        {suburb && (
           <Text style={styles.cardMeta}>
-            <Ionicons name="location-outline" size={12} color={colors.slate400} /> {device.sites.suburb}
+            <Ionicons name="location-outline" size={12} color={colors.slate400} /> {suburb}
           </Text>
         )}
         <Text style={styles.cardMeta}>{getWaterAuthorityLabel(device.water_authority)}</Text>

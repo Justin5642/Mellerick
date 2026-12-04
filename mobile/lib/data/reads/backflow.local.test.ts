@@ -17,6 +17,7 @@ const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 // module's SQL fails here, not on a device.
 const EXPECTED_DEVICES_SQL = norm(`
   SELECT d.id, d.water_authority, d.serial_number, d.test_frequency_months,
+         d.address_line1, d.suburb,
          c.name AS customer_name, s.name AS site_name, s.suburb AS site_suburb
   FROM backflow_devices d
   LEFT JOIN customers c ON c.id = d.customer_id
@@ -78,6 +79,8 @@ const postgrestDevices: BackflowDevice[] = [
     test_frequency_months: 12,
     customers: { name: "Acme Water" },
     sites: { name: "Depot", suburb: "Richmond" },
+    address_line1: null,
+    suburb: null,
     backflow_tests: [
       { test_date: "2010-01-01", result: "pass" },
       { test_date: "2024-05-01", result: "fail" },
@@ -90,6 +93,8 @@ const postgrestDevices: BackflowDevice[] = [
     test_frequency_months: 12,
     customers: { name: "Beta Plumbing" },
     sites: null,
+    address_line1: null,
+    suburb: null,
     backflow_tests: [],
   },
   {
@@ -99,6 +104,8 @@ const postgrestDevices: BackflowDevice[] = [
     test_frequency_months: 120,
     customers: { name: "Acme Water" },
     sites: { name: "Plant", suburb: "Sunshine" },
+    address_line1: null,
+    suburb: null,
     backflow_tests: [{ test_date: "2026-06-01", result: "pass" }],
   },
 ];
@@ -171,10 +178,27 @@ describe("listBackflowDevices (remote fallback)", () => {
     expect(rows).toEqual(computeBackflowRows(postgrestDevices));
     expect(mockFrom).toHaveBeenCalledWith("backflow_devices");
     expect(select).toHaveBeenCalledWith(
-      "id, water_authority, serial_number, test_frequency_months, customers(name), sites(name, suburb), backflow_tests(test_date, result)"
+      "id, water_authority, serial_number, test_frequency_months, customers(name), sites(name, suburb), backflow_tests(test_date, result), address_line1, suburb"
     );
     expect(eq).toHaveBeenCalledWith("is_active", true);
     expect(order).toHaveBeenCalledWith("created_at", { ascending: false });
+  });
+
+  it("reads without the address columns on a database without 0136", async () => {
+    const order = jest
+      .fn()
+      .mockResolvedValueOnce({ data: null, error: { code: "42703", message: "column does not exist" } })
+      .mockResolvedValueOnce({ data: [{ ...postgrestDevices[1], address_line1: undefined, suburb: undefined }] });
+    const eq = jest.fn().mockReturnValue({ order });
+    const select = jest.fn().mockReturnValue({ eq });
+    mockFrom.mockReturnValue({ select });
+
+    const rows = await listBackflowDevices();
+
+    expect(select).toHaveBeenLastCalledWith(
+      "id, water_authority, serial_number, test_frequency_months, customers(name), sites(name, suburb), backflow_tests(test_date, result)"
+    );
+    expect(rows.map((r) => r.device)).toEqual([postgrestDevices[1]]);
   });
 
   it("falls back to the Supabase body when the local query throws", async () => {

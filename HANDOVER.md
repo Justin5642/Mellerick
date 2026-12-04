@@ -667,6 +667,53 @@ accessible from within the app".
   move or delete documents on the phone; no resumable uploads (a dropped
   connection restarts the file).
 
+**Backflow: log a test from a photo of the signed report (4 Dec 2026; migration `0136` DRAFT; PowerSync streams to redeploy after it; web + a small phone change, NEXT PHONE BUILD).**
+From the office: saving a test failed because Customer was required (Site stayed greyed out without one) and the
+Water Authority Property No. was required but is blank on the paper reports; there was no owner contact; and nobody
+was told when a device came due.
+- **Log test report** (`app/dashboard/backflow/report/page.tsx`; primary button on Backflow and on each device page,
+  `?device=<id>` starts from that device). Step 1 is **required**: a photo of the signed report (the legal record).
+  `POST /api/backflow/reports/read` (`requireRole` any staff, JPEG/PNG/WebP ≤ 5 MB sniffed, rate limit
+  `backflow-report-read` 30 / 10 min, fixed sentences) reads it with Claude (`lib/backflow-report-read.ts`, the licence
+  reader's setup) into: address, water authority, meter / property / fire-service numbers, device and protection type,
+  make, model, serial, size, location, test type and date, pass/fail, mains pressure, check valve 1/2 and relief valve
+  readings, failure reason, tester name and licence, contact, remarks — plus the fields it **wasn't sure of**, shown
+  amber ("Check — tap when right") until touched. Only empty boxes are filled; nothing is saved by the read.
+- **Required now:** street address, suburb, postcode, water authority, water meter no., device + protection type,
+  make, model, serial, size, location, test date, pass/fail, tester name + licence (failure reason when failed).
+  **Optional:** customer, site, property no., fire service meter no. Rules `lib/backflow-report.ts`.
+- **Contact for next year:** contact name / phone / email on each test; "Link to a job" (job number) fills them from the
+  job's supervisor (0130) / customer, sets the test's `job_id`, and the device's customer/site.
+- **Save** `POST /api/backflow/reports` (multipart photo + JSON; rows written as the CALLER): finds the device — the
+  same serial (+ make), else the same water meter at the same address when the one on file has no serial; two matches
+  or a different serial → a new device (`matchDevice`) — fills only what the device lacks, or adds it (no customer
+  needed; customer/site from the job or the one site at that address, `matchSite`). The photo goes to
+  `backflow-certificates/<device>/reports/<test>.<ext>` with the service role only after the caller wrote the device,
+  and is removed if the test can't be saved. The client's test id makes a retry answer the same test.
+  `GET /api/backflow/tests/[id]/report-photo` (read as the caller, then a 1-hour link; `?open=1` redirects) — "Signed
+  report" on the device page. **Submit to the water authority** now attaches the signed photo with the certificate
+  PDF and uses the device's own address when it has no customer/site.
+- **30-day reminder** `GET /api/backflow/reminders` (cron `40 20 * * 0-4` UTC ≈ 7:40 am weekdays): one email to active
+  office + admin staff listing each active device due within 30 days or overdue — address, device, contact (latest
+  test's, else the customer's), last test — then stamps `due_reminder_sent_for`, so once per due date.
+  `lib/backflow-reminders.ts`.
+- **Register Device** (old form) asks for the street address; customer and property no. are optional. "Enter by hand"
+  (the old drawn-signature test form) stays on the device page.
+- **Migration `0136_backflow_report_first.sql`:** `backflow_devices.customer_id` nullable; `address_line1 / suburb /
+  postcode`; `due_reminder_sent_for`; check `backflow_devices_has_place` (customer, site or a street address);
+  `backflow_tests.report_photo_path, contact_name, contact_phone, contact_email` with length checks; explicit grants;
+  no money; asserted. Gate test `supabase/tests/0136_backflow_report_first_test.sql` (9 scenarios). Checked on a
+  scratch Postgres 16 (`/var/tmp/pg129`, chain to 0135 + CI seed): applies twice, `0136 PASSED`, fails naming 2
+  scenarios with the place check dropped; money sweep intact.
+- **Phone:** the Backflow list and device screen show the device's own street when it has no customer
+  (`mobile/lib/data/reads/backflow.ts`, `device-row.tsx`); `backflow_devices` stream lists `address_line1, suburb,
+  postcode` (schema.ts by hand). Remote reads retry without them on 42703. **Not on the phone yet:** the photo-first
+  form (a follow-up if the testers want it there; the web page works in the phone's browser, camera included).
+- **Before 0136:** the new page's save fails ("The device couldn't be saved"), the reminder cron answers `{skipped}`,
+  the list/detail read without the address. **Not checked** in a browser or against live Anthropic/Storage/Resend.
+- **Apply order:** paste 0136 → paste its test, trust only `0136 PASSED` → mark applied, ledger row
+  `('0136','backflow_report_first')` → **redeploy the PowerSync streams** → deploy the web → next phone build.
+
 **Site Docs folder; a long booking note no longer freezes the phone's job screen (3 Dec 2026; migration `0134` DRAFT; NEXT PHONE BUILD).**
 From the office's notebook list.
 - **Site Docs** — a folder for documents AND photos, right after Plans (`lib/document-folders.ts`, copied to
@@ -5341,6 +5388,7 @@ a shippable release.
 | **Invoice numbers +1,000 (0133)** | Justin | Paste `supabase/migrations/0133_invoice_number_skip.sql`, then `supabase/tests/0133_invoice_number_skip_test.sql`; trust only `0133 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0133','invoice_number_skip') on conflict do nothing;` Paste it once — a second paste does nothing. |
 | **Site Docs folder (0134)** | Justin | Paste `supabase/migrations/0134_site_docs_folder.sql`, then `supabase/tests/0134_site_docs_folder_test.sql`; trust only `0134 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0134','site_docs_folder') on conflict do nothing;` |
 | **job-documents upload lock (0135)** | Justin | Paste `supabase/migrations/0135_job_documents_insert_scope.sql`, then `supabase/tests/0135_job_documents_insert_scope_test.sql`; trust only `0135 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0135','job_documents_insert_scope') on conflict do nothing;` |
+| **Backflow from the report photo (0136)** | Justin | Paste `supabase/migrations/0136_backflow_report_first.sql`, then `supabase/tests/0136_backflow_report_first_test.sql`; trust only `0136 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0136','backflow_report_first') on conflict do nothing;` Then redeploy the PowerSync streams (docs/powersync-deploy.md). The 30-day reminder goes to active office + admin `profiles.email`. |
 | **Simpro attachments** | Justin | Run `node --env-file=.env.local scripts/sync-simpro-attachments.mjs` (dry run), then with `--commit`; then `scripts/audit-job-documents.mjs`. Needs the Simpro token and service-role key in `.env.local`. |
 | **Supervisor on jobs** | — | `0130` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |

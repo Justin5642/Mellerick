@@ -14,6 +14,7 @@ import { ArrowLeft, Camera, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { WATER_AUTHORITIES, DEVICE_TYPES, PROTECTION_TYPES } from "@/lib/backflow";
 import { userMessage } from "@/lib/user-message";
+import type { Database } from "@/lib/database.types";
 
 const NO_SITE_VALUE = "__no_site__";
 
@@ -28,6 +29,9 @@ export default function NewBackflowDevicePage() {
   const [form, setForm] = useState({
     customer_id: "",
     site_id: "",
+    address_line1: "",
+    suburb: "",
+    postcode: "",
     water_authority: "",
     device_type: "",
     protection_type: "",
@@ -123,12 +127,16 @@ export default function NewBackflowDevicePage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.customer_id || !form.water_authority || !form.device_type) {
-      toast.error("Customer, water authority, and device type are required");
+    // Customer and property no. are optional (0136, a draft until applied): the property is its street address.
+    if (!form.water_authority || !form.device_type) {
+      toast.error("Water authority and device type are required");
+      return;
+    }
+    if (!form.customer_id && !(form.address_line1.trim() && form.suburb.trim() && form.postcode.trim())) {
+      toast.error("Enter the street address, suburb and postcode (or pick a customer).");
       return;
     }
     if (
-      !form.water_authority_property_number ||
       !form.protection_type ||
       !form.make ||
       !form.model ||
@@ -137,14 +145,14 @@ export default function NewBackflowDevicePage() {
       !form.location_description
     ) {
       toast.error(
-        "Water authority property no., protection type, make, model, serial no., size, and location are all required — the water authority will reject a certificate missing these."
+        "Protection type, make, model, serial no., size, and location are all required — the water authority will reject a certificate missing these."
       );
       return;
     }
     setLoading(true);
     const { data: { user } } = await supabase.auth.getUser();
-    const payload = {
-      customer_id: form.customer_id,
+    const payload: Database["public"]["Tables"]["backflow_devices"]["Insert"] = {
+      customer_id: form.customer_id || null,
       site_id: form.site_id || null,
       water_authority: form.water_authority,
       device_type: form.device_type,
@@ -161,6 +169,12 @@ export default function NewBackflowDevicePage() {
       notes: form.notes || null,
       created_by: user?.id ?? null,
     };
+    // Only named when typed, so a database without 0136 still saves a customer's device.
+    if (form.address_line1.trim()) {
+      payload.address_line1 = form.address_line1.trim();
+      payload.suburb = form.suburb.trim() || null;
+      payload.postcode = form.postcode.trim() || null;
+    }
     const { data, error } = await supabase.from("backflow_devices").insert(payload).select("id").single();
     if (error) {
       toast.error(userMessage(error));
@@ -187,8 +201,20 @@ export default function NewBackflowDevicePage() {
           <CardHeader><CardTitle className="text-base">Property &amp; Authority</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2 sm:col-span-2">
+                <Label>Street address *</Label>
+                <Input value={form.address_line1} onChange={(e) => set("address_line1", e.target.value)} placeholder="e.g. 94 Willandra Drive" />
+              </div>
               <div className="space-y-2">
-                <Label>Customer *</Label>
+                <Label>Suburb *</Label>
+                <Input value={form.suburb} onChange={(e) => set("suburb", e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>Postcode *</Label>
+                <Input value={form.postcode} inputMode="numeric" onChange={(e) => set("postcode", e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>Customer (optional)</Label>
                 <Select value={form.customer_id} onValueChange={(v) => set("customer_id", v as string)}>
                   <SelectTrigger><SelectValue placeholder="Select customer" /></SelectTrigger>
                   <SelectContent>
@@ -220,8 +246,8 @@ export default function NewBackflowDevicePage() {
                 <Input type="number" min="1" value={form.test_frequency_months} onChange={(e) => set("test_frequency_months", e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label>Water Authority Property No. *</Label>
-                <Input required value={form.water_authority_property_number} onChange={(e) => set("water_authority_property_number", e.target.value)} />
+                <Label>Water Authority Property No.</Label>
+                <Input value={form.water_authority_property_number} onChange={(e) => set("water_authority_property_number", e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label>Water Meter No.</Label>
