@@ -5,7 +5,8 @@ import { useAuth } from "../auth-context";
 
 // Where tapping a notification should take the user, from its `data` payload.
 // The server sends { type: "job_assigned", jobId } (migration 0077) and
-// { type: "job_sent_back", jobId } (0122) — both open the job.
+// { type: "job_sent_back", jobId } (0122) and { type: "return_visit", jobId }
+// (0138, a draft until applied; to office/admin) — all open the job.
 // { type: "clockout_backstop", jobId, timeEntryId } (the 7 am "You didn't sign
 // out yesterday", app/api/reports/clockout-backstop) opens the job's Time tab
 // with that entry's edit sheet.

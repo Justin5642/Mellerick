@@ -158,6 +158,8 @@ export class SignatureRepository {
     date: string;
     note: string;
     stages: { id: string; name: string }[];
+    /** "Someone needs to come back" (0138, a draft until applied). */
+    returnVisit?: { reason: string; wantedOn: string | null; note: string | null } | null;
   }): Promise<void> {
     await this.outbox.enqueue({
       kind: "write",
@@ -178,6 +180,26 @@ export class SignatureRepository {
       createdAt: this.time.nowMs(),
     });
     await this.stageCompletes(input.jobId, input.stages);
+    if (input.returnVisit) {
+      const requestId = this.ids.newId();
+      await this.outbox.enqueue({
+        kind: "side_effect",
+        id: this.ids.newId(),
+        effect: "return-request",
+        coalesceKey: `return-request:${requestId}`,
+        payload: {
+          jobId: input.jobId,
+          id: requestId,
+          reason: input.returnVisit.reason,
+          wantedOn: input.returnVisit.wantedOn,
+          note: input.returnVisit.note,
+        },
+        status: "pending",
+        attempts: 0,
+        nextAttemptAt: 0,
+        createdAt: this.time.nowMs(),
+      });
+    }
   }
 
   /**

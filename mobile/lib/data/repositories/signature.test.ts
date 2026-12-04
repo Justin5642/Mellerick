@@ -118,6 +118,33 @@ describe("SignatureRepository", () => {
     expect(ops.some((o) => o.kind === "write" && o.table === "jobs")).toBe(false);
   });
 
+  it("finishForToday with a return visit queues one return-request to the office (0138)", async () => {
+    const { outbox, ops } = captureOutbox();
+    const repo = new SignatureRepository(outbox, seqIds(), fixedTime());
+    await repo.finishForToday({
+      jobId: "j1",
+      authorId: "u1",
+      date: "04/12/2026",
+      note: "Most of it done",
+      stages: [],
+      returnVisit: { reason: "not_finished", wantedOn: "2026-12-05", note: "Hook-up left" },
+    });
+    const effects = ops.filter((o) => o.kind === "side_effect");
+    expect(effects).toHaveLength(1);
+    const req = effects[0];
+    expect(req.effect).toBe("return-request");
+    expect(req.payload).toMatchObject({ jobId: "j1", reason: "not_finished", wantedOn: "2026-12-05", note: "Hook-up left" });
+    expect(typeof req.payload.id).toBe("string");
+    expect(req.coalesceKey).toBe(`return-request:${req.payload.id}`);
+  });
+
+  it("finishForToday without a return visit queues no request", async () => {
+    const { outbox, ops } = captureOutbox();
+    const repo = new SignatureRepository(outbox, seqIds(), fixedTime());
+    await repo.finishForToday({ jobId: "j1", authorId: "u1", date: "04/12/2026", note: "", stages: [] });
+    expect(ops.some((o) => o.kind === "side_effect" && o.effect === "return-request")).toBe(false);
+  });
+
   describe("per-stage completion (22 Nov 2026)", () => {
     const sewerOnly = { completed: [{ id: "s1", name: "Sewer" }], closesJob: false, remainingNames: ["Stormwater"] };
 

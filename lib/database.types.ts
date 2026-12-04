@@ -2408,6 +2408,45 @@ export type Database = {
           },
         ]
       }
+      job_return_requests: {
+        Row: {
+          created_at: string
+          handled_at: string | null
+          handled_by: string | null
+          id: string
+          job_id: string
+          note: string | null
+          reason: string
+          requested_by: string | null
+          status: string
+          wanted_on: string | null
+        }
+        Insert: {
+          created_at?: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          job_id: string
+          note?: string | null
+          reason: string
+          requested_by?: string | null
+          status?: string
+          wanted_on?: string | null
+        }
+        Update: {
+          created_at?: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          job_id?: string
+          note?: string | null
+          reason?: string
+          requested_by?: string | null
+          status?: string
+          wanted_on?: string | null
+        }
+        Relationships: []
+      }
       job_stage_notes: {
         Row: {
           author_id: string | null

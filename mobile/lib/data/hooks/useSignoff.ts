@@ -28,6 +28,8 @@ export interface Signoff {
     staffId: string;
     note: string;
     stages: { id: string; name: string }[];
+    /** "Someone needs to come back" — sent to the office (0138, a draft until applied). */
+    returnVisit?: { reason: string; wantedOn: string | null; note: string | null } | null;
   }): Promise<{ clockedOut: boolean; synced: boolean }>;
   /** Customer not on site: the technician completes the job, no signature. */
   completeAsTechnician(input: {
@@ -100,6 +102,7 @@ export function useSignoff(): Signoff {
       date: new Date().toLocaleDateString("en-AU"),
       note: input.note,
       stages: input.stages,
+      returnVisit: input.returnVisit ?? null,
     });
     await rememberJobActioned(input.staffId, input.jobId);
     const clockedOut = await clockOutOfJob(input.staffId, input.jobId);

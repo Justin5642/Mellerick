@@ -15,6 +15,11 @@ describe("routeForNotification", () => {
     expect(routeForNotification({ type: "job_sent_back", jobId })).toBe(`/job/${jobId}`);
   });
 
+  it("opens the job a return_visit push (0138) is about", () => {
+    const jobId = "11111111-2222-3333-4444-555555555555";
+    expect(routeForNotification({ type: "return_visit", jobId })).toBe(`/job/${jobId}`);
+  });
+
   it("opens the job's Time tab on the entry for a clockout_backstop push", () => {
     const jobId = "3f1c2a9e-1b2c-4d5e-8f90-1234567890ab";
     const timeEntryId = "9a8b7c6d-1b2c-4d5e-8f90-1234567890ab";
