@@ -7,7 +7,7 @@ There are two Mellerick apps. They share the same jobs and data.
 | What it is | The website | The phone app |
 | Where | Laptop / office PC | Your phone |
 | Looks like | Dark **OFFICE** tag beside the logo | Phone app icon, installed from TestFlight / the app store |
-| Address | https://mellerick-app.vercel.app | — |
+| Address | https://office.mellerick.com | — |
 | Who | Office and admin | Technicians, drivers (office too, for the schedule on the go) |
 
 **Use Mellerick Office for:** the schedule board, POs and supplier invoices,
@@ -22,7 +22,7 @@ Rule of thumb: **at a desk → Office. On site → Field.**
 
 ## Put Mellerick Office on your laptop (one time)
 
-1. Open **Chrome** or **Edge** and go to https://mellerick-app.vercel.app.
+1. Open **Chrome** or **Edge** and go to https://office.mellerick.com.
 2. Sign in.
 3. **Chrome:** click the install icon at the right of the address bar
    (a screen with a down arrow) → **Install**. Or ⋮ menu → **Cast, save and

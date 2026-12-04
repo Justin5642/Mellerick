@@ -114,7 +114,20 @@ the 0056 lockout no longer keeps refusing the NEW password for 10 minutes.
 Sign-out is `scope: "local"` on web and mobile (the default revoked every
 device). Mobile sign-in gives up after 15 s with a plain "slow connection"
 message. Supabase's redirect allow list must keep
-`https://mellerick-app.vercel.app/update-password`.
+`https://office.mellerick.com/update-password` (and the old
+`https://mellerick-app.vercel.app/update-password` while links sent before the move are still around).
+
+**Own domain: office.mellerick.com (3 Dec 2026; no migration).** The website moves from
+`mellerick-app.vercel.app` (which keeps working as an alias) to **office.mellerick.com**; emails
+the app sends go from **admin@mellerick.com** (Justin, 3 Dec 2026): `mellerick.com` verified in
+Resend — its DKIM record (`resend._domainkey`) and bounce records on the `send` subdomain leave the
+Google Workspace MX/SPF on the root untouched — and `EMAIL_FROM=Mellerick Pty Ltd <admin@mellerick.com>`. Code: `PRODUCTION_APP_URL`
+(`lib/env.ts`, the reset/invite link fallback when `APP_URL` is unset) and the phone's Privacy /
+Delete account links (`mobile/lib/legalLinks.ts`, next phone build) now default to
+office.mellerick.com; docs updated. Everything else is settings, not code: Vercel domain +
+`APP_URL`, Supabase Site URL + redirect list, `GOOGLE_REDIRECT_URI` / `XERO_REDIRECT_URI`
+(`…/api/google/callback`, `…/api/xero/callback`, also added in Google Cloud and Xero),
+`EMAIL_FROM`, and optionally `EXPO_PUBLIC_API_BASE_URL` in EAS (the old address keeps working).
 
 **Web security leftovers (fix/web-security-leftovers, 17 Oct 2026).**
 `/api/auth/login` lowercases the email and matches `profiles.email`
@@ -1934,9 +1947,10 @@ monitored mailbox even while `EMAIL_FROM` is an unmonitored Resend address.
 and has **Send test invoice** (`POST /api/email/test`, admin only: sample PDF,
 same From/Reply-To; returns Resend's refusal text so a domain problem is
 visible). Moving the sender to the real .com domain is a Resend + DNS job:
-verify a sending SUBDOMAIN (e.g. `send.mellerick.com`) so the Google Workspace
-SPF/MX on the root are untouched, add the records Resend lists, then set
-`EMAIL_FROM` to e.g. `Mellerick Pty Ltd <accounts@send.mellerick.com>` and redeploy.
+verify `mellerick.com` in Resend (its records are a DKIM TXT and bounce MX/TXT on
+the `send` subdomain, so the Google Workspace SPF/MX on the root are untouched), add
+the records Resend lists, then set `EMAIL_FROM` to `Mellerick Pty Ltd <admin@mellerick.com>`
+(Justin, 3 Dec 2026) and redeploy.
 
 **Xero analytics mirror (14 Nov 2026; branch `feat/xero-analytics-sync`; migration `0105`, first numbered 0098, applied 2026-11-14).**
 Renumbered 0098→0105 and 0099→0106 on merge (main already had its own 0098/0099).
@@ -5431,7 +5445,7 @@ a shippable release.
 | **`max_slot_wal_keep_size`** | Justin / Avi | Supabase instance config, no SQL path. Without it a slot can be invalidated again — which cost 24 hours of silent, invisible outage on 3–4 August. `npm run check:sync` now turns that failure mode into one command. |
 | **EAS env vars** | Justin / Avi | `eas env:create` for the two `EXPO_PUBLIC_*` values, or a cloud build ships an app pointed at `undefined`. See SHIPPING.md **STEP ZERO**. The app now refuses to start in that state rather than failing mysteriously later. |
 | **Sentry (error monitoring)** | Justin | Optional, and off until a DSN is set — see §12. Create a free Sentry org with a Next.js project (and a React Native project for the app), then set the DSNs in Vercel and EAS. Without it, failures like the weeks-long silent "Polish with AI" outage are still only discovered by accident. |
-| **`APP_URL`** (optional) | Justin | Origin for emailed reset links. Unset = `https://mellerick-app.vercel.app`, which is right for production. Set it only for a different domain, or `http://localhost:3000` in `.env.local` to test resets locally. |
+| **`APP_URL`** (optional) | Justin | Origin for emailed reset links. Unset = `https://office.mellerick.com` (since 3 Dec 2026), which is right for production. Set it only for a different domain, or `http://localhost:3000` in `.env.local` to test resets locally. |
 | **Check `EMAIL_FROM` for supplier POs** | Justin | Supplier PO emails go from `EMAIL_FROM` — it must be on a domain verified in Resend, or suppliers never receive them. (0085 itself applied 2026-10-28.) |
 | **Xero analytics: reconnect Xero** | Justin | `0105` is applied (2026-11-14). After deploy, click **Connect Xero** once so the new read scopes are granted, then `POST /api/xero/sync-analytics` as admin (or wait for the nightly cron) to start the 24-month backfill. |
 | **Unallocated bills: set `WEEKLY_DIGEST_TO`** | Justin | `0106` is applied (2026-11-14). Set `WEEKLY_DIGEST_TO` in Vercel (Production) to the office recipients' addresses. |
