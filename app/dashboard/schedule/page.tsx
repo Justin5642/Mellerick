@@ -19,6 +19,8 @@ import {
   type JobBooking,
 } from "@/lib/bookings";
 import { getViewer } from "@/lib/auth/viewer";
+import { loadOpenReturnRequests } from "@/lib/return-visit-data";
+import { ReturnVisitsPanel } from "@/components/schedule/return-visits-panel";
 import { boardLeaveRange, loadScheduleLeave } from "@/lib/staff-leave-data";
 import { fetchAllRows, type RangeableQuery } from "@/lib/fetch-all-rows";
 import { businessDayRange } from "@/lib/scheduling";
@@ -252,6 +254,8 @@ export default async function SchedulePage() {
   // failed and the board shows no badges.
   const viewerRole = viewer?.profile?.role ?? null;
   const canSeeOverHours = viewerRole === "office" || viewerRole === "admin";
+  // Return visits the crew asked for from Finish for today (0138, a draft until applied) — office/admin only.
+  const returnRequests = canSeeOverHours ? await loadOpenReturnRequests(supabase) : [];
   // Google Calendar: when the poll last ran (office/admin; nothing shown if unreadable).
 
   // "Not attended" (27 Nov 2026, lib/booking-attendance.ts) — office/admin
@@ -395,6 +399,8 @@ export default async function SchedulePage() {
           <Button variant="outline" className="gap-2"><Plus className="w-4 h-4" />New Job</Button>
         </Link>
       </div>
+
+      <ReturnVisitsPanel requests={returnRequests} />
 
       <TeamScheduleView
         jobs={jobs}

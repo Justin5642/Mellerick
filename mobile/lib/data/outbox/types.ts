@@ -109,7 +109,11 @@ export type SideEffectKind =
   // A truck load logged on the phone (0111; UX audit Dec 2026): POST to the
   // job's cartage-loads route, idempotent on the phone's load id, so a driver
   // in a dead zone can keep logging and it lands when there is signal.
-  | "cartage-load";
+  | "cartage-load"
+  // "Someone needs to come back" from Finish for today (0138, a draft until
+  // applied): POST to the job's return-request route, idempotent on the
+  // phone's request id. The office gets a push and a list on the schedule.
+  | "return-request";
 
 export interface SideEffectOperation {
   kind: "side_effect";

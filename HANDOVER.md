@@ -719,6 +719,33 @@ was told when a device came due.
 - **Apply order:** paste 0136 → paste its test, trust only `0136 PASSED` → mark applied, ledger row
   `('0136','backflow_report_first')` → **redeploy the PowerSync streams** → deploy the web → next phone build.
 
+**"Someone needs to come back" from Finish for today (4 Dec 2026; migration `0138` DRAFT; no PowerSync change; NEXT PHONE BUILD + web).**
+Justin: "a function so the technicians can let the office know that someone needs to return to that site the next day".
+- **Phone** (`mobile/components/job/finish-for-today.tsx`): Finish for today has a **Someone needs to come back** tick box →
+  why (Not finished / Waiting on materials / Inspection / test to do / Weather stopped work / Other — Other needs a note),
+  when (the next two working days, or Not sure) and a note (≤ 500). Queued in the outbox with the day note
+  (`SignatureRepository.finishForToday` `returnVisit` → side effect `return-request`, idempotent on the phone's request id),
+  so it works offline. Rules `lib/return-visit.ts`, copied byte for byte from the first export at `mobile/lib/returnVisit.ts`
+  (`tests/unit/return-visit.test.ts`).
+- **Route** `POST /api/jobs/[id]/return-request` (`requireRole` any staff; row written as the CALLER; a replay answers saved;
+  fixed sentences; 409 before 0138). On a new request every ACTIVE office/admin (not the sender) gets a push "Return visit
+  needed — #2594 Templestowe" / "Dave: Not finished · Mon 7 Dec — Hook-up left", data `{type: "return_visit", jobId}` — the
+  tap opens the job. Profiles and job number read with the service role only after the caller's insert; a failed push never
+  fails the request.
+- **Web Schedule page** (office/admin): an amber **"N return visits needed"** card above the board
+  (`components/schedule/return-visits-panel.tsx`, reads `lib/return-visit-data.ts` as the caller): job, address, reason · day —
+  note, who asked and when. **Schedule** opens the job's Schedule dialog on the person who asked and the day wanted
+  (`?schedule=1&tech=&day=`); **Booked** / **Dismiss** → `PATCH /api/return-requests/[id]` (`requireOfficeOrAdmin`, as the
+  caller). Booking it does NOT close it by itself — press Booked.
+- **Migration `0138_return_visit_requests.sql`:** `job_return_requests` (id, job_id cascade, requested_by forced to the
+  caller, reason check-listed, wanted_on, note ≤ 500, status open/booked/dismissed, handled_by/at stamped by trigger,
+  created_at). RLS: office/admin read all, staff their own; insert = active non-limited caller (`licence_caller_ok()`, 0129) on a
+  job they can manage; update/delete office/admin only. Explicit grants, anon nothing, no publication, asserted. Gate test
+  `supabase/tests/0138_return_visit_requests_test.sql` (22 scenarios) — checked on scratch Postgres 16 (`/var/tmp/pg129`):
+  applies twice, `0138 PASSED`, fails naming 9 scenarios with a loose `using (true)` policy.
+- **Before 0138:** the route answers 409, so a queued request from the phone retries and ends as a reported dead letter (the
+  day note itself still saves); the Schedule card doesn't show. Not checked in a browser or on a device.
+
 **Site Docs folder; a long booking note no longer freezes the phone's job screen (3 Dec 2026; migration `0134` DRAFT; NEXT PHONE BUILD).**
 From the office's notebook list.
 - **Site Docs** — a folder for documents AND photos, right after Plans (`lib/document-folders.ts`, copied to
@@ -5433,6 +5460,7 @@ a shippable release.
 | **job-documents upload lock (0135)** | Justin | Paste `supabase/migrations/0135_job_documents_insert_scope.sql`, then `supabase/tests/0135_job_documents_insert_scope_test.sql`; trust only `0135 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0135','job_documents_insert_scope') on conflict do nothing;` |
 | **Backflow from the report photo (0136)** | Justin | Paste `supabase/migrations/0136_backflow_report_first.sql`, then `supabase/tests/0136_backflow_report_first_test.sql`; trust only `0136 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0136','backflow_report_first') on conflict do nothing;` Then redeploy the PowerSync streams (docs/powersync-deploy.md). The 30-day reminder goes to active office + admin `profiles.email`. |
 | **Licence PDFs and certificates (0137)** | Justin | Paste `supabase/migrations/0137_licence_pdf_certificates.sql`, then `supabase/tests/0137_licence_pdf_certificates_test.sql` (needs an active technician); trust only `0137 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0137','licence_pdf_certificates') on conflict do nothing;` |
+| **Return visit requests (0138)** | Justin | Paste `supabase/migrations/0138_return_visit_requests.sql`, then `supabase/tests/0138_return_visit_requests_test.sql` (needs an active technician and office/admin); trust only `0138 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0138','return_visit_requests') on conflict do nothing;` Then the web deploy and the next phone build. |
 | **Simpro attachments** | Justin | Run `node --env-file=.env.local scripts/sync-simpro-attachments.mjs` (dry run), then with `--commit`; then `scripts/audit-job-documents.mjs`. Needs the Simpro token and service-role key in `.env.local`. |
 | **Supervisor on jobs** | — | `0130` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |

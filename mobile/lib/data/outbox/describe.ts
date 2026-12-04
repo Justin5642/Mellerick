@@ -36,6 +36,7 @@ const EFFECT_LABELS: Record<string, string> = {
   "booking-missed": "\"Didn't make it\" on a booking",
   "cartage-load": "Logging a truck load",
   "quote-po": "Adding the quote's purchase order",
+  "return-request": "Asking the office for a return visit",
   "stage-complete": "Marking a stage complete",
   "sync-billing": "Updating billing",
   "sync-calendar": "Updating the calendar",
