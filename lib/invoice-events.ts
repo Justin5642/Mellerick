@@ -22,6 +22,11 @@ export const INVOICE_EVENT_KINDS = [
   "payment_removed",
   "paid_in_xero",
   "marked_paid",
+  // Credit notes to the builder (0139, a draft until applied).
+  "credit_note_issued",
+  "credit_note_voided",
+  "credit_note_emailed",
+  "credit_note_xero",
 ] as const;
 export type InvoiceEventKind = (typeof INVOICE_EVENT_KINDS)[number];
 
@@ -150,6 +155,16 @@ function money(v: unknown): string | null {
   return Number.isFinite(n) && v !== null && v !== "" ? `$${n.toFixed(2)}` : null;
 }
 
+const creditNo = (n: unknown) => (typeof n === "number" || typeof n === "string" ? `CN-${n}` : "");
+
+// The reasons as the log shows them (lib/credit-notes.ts has the same words).
+const CREDIT_REASON_WORDS: Record<string, string> = {
+  po_item_removed: "Builder took it off their PO",
+  scope_reduced: "Scope reduced",
+  price_adjustment: "Price adjustment",
+  other: "Other",
+};
+
 export interface DescribedEvent {
   title: string;
   /** Extra lines under the title (recipients, files…). */
@@ -214,6 +229,29 @@ export function describeInvoiceEvent(e: InvoiceEvent): DescribedEvent {
     }
     case "marked_paid":
       title = "Paid";
+      break;
+    case "credit_note_issued": {
+      const amt = money(d.total);
+      title = `Credit note ${creditNo(d.credit_number)} issued${amt ? ` — −${amt}` : ""}`;
+      const reason = typeof d.reason === "string" ? CREDIT_REASON_WORDS[d.reason] ?? null : null;
+      if (reason) lines.push(reason);
+      const before = money(d.po_value_before);
+      const after = money(d.po_value_after);
+      if (before && after) lines.push(`PO ${typeof d.po_number === "string" ? `${d.po_number} ` : ""}value lowered ${before} → ${after}`);
+      break;
+    }
+    case "credit_note_voided":
+      title = `Credit note ${creditNo(d.credit_number)} voided`;
+      if (typeof d.void_reason === "string" && d.void_reason) lines.push(`Why: ${d.void_reason}`);
+      break;
+    case "credit_note_emailed": {
+      const to = strings(d.to);
+      title = `Credit note ${creditNo(d.credit_number)} emailed${to.length ? ` to ${to.join(", ")}` : ""}`;
+      break;
+    }
+    case "credit_note_xero":
+      title = `Credit note ${creditNo(d.credit_number)} sent to Xero`;
+      if (typeof d.xero_number === "string" && d.xero_number) lines.push(`Xero number ${d.xero_number}`);
       break;
     default:
       title = String(e.kind);

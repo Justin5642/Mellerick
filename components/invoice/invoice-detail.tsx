@@ -38,6 +38,9 @@ import { pushedMessage, pushFailedMessage, pushToXeroLabel, unpricedPushConfirm 
 import { ADMIN_ONLY_HINT } from "@/lib/admin-only";
 import { userMessage } from "@/lib/user-message";
 import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
+import { InvoiceCreditNotes } from "./invoice-credit-notes";
+import type { CreditPo } from "./credit-note-dialog";
+import type { CreditNoteLineRow, CreditNoteRow } from "@/lib/credit-notes";
 
 interface Props {
   invoice: any;
@@ -51,9 +54,13 @@ interface Props {
   billingAddress?: string | null;
   /** The invoice log (0127, drafted); null when it isn't switched on yet. */
   events?: InvoiceEvent[] | null;
+  /** Credit notes to the builder (0139, a draft until applied); null = not switched on. */
+  credits?: CreditNoteRow[] | null;
+  creditLines?: Record<string, CreditNoteLineRow[]>;
+  jobPos?: CreditPo[];
 }
 
-export function InvoiceDetail({ invoice, jobSite, xeroConnected, canPushXero = true, payments, billingAddress = null, events = null }: Props) {
+export function InvoiceDetail({ invoice, jobSite, xeroConnected, canPushXero = true, payments, billingAddress = null, events = null, credits = null, creditLines = {}, jobPos = [] }: Props) {
   const router = useRouter();
   const attention = invoiceAttention(invoice.customers, invoice.contact_name);
   const progress = invoiceProgress(invoice);
@@ -386,6 +393,15 @@ export function InvoiceDetail({ invoice, jobSite, xeroConnected, canPushXero = t
         status={status}
         inXero={!!invoice.xero_invoice_id}
         payments={payments}
+      />
+
+      <InvoiceCreditNotes
+        invoice={invoice}
+        pos={jobPos}
+        credits={credits}
+        linesByNote={creditLines}
+        xeroConnected={xeroConnected}
+        canPushXero={canPushXero}
       />
 
       {invoice.job_id && <InvoiceHours invoiceId={invoice.id} onPricedChange={setUnpricedHours} inXero={pushed} />}

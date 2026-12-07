@@ -20,6 +20,13 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (!invoice) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
 
   const { error, count } = await supabase.from("invoices").delete({ count: "exact" }).eq("id", id);
+  // An invoice with credit notes against it (0139, a draft until applied) is kept — on delete restrict.
+  if (error?.code === "23503") {
+    return NextResponse.json(
+      { error: "This invoice has credit notes or other records against it, so it can't be deleted. Cancel it instead." },
+      { status: 409 }
+    );
+  }
   if (error || count === 0) {
     if (error) console.error("invoice delete failed", error);
     return NextResponse.json({ error: "The invoice could not be deleted. Please try again." }, { status: 500 });

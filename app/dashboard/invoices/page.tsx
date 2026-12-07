@@ -88,9 +88,14 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           </p>
           {xeroSynced && <p className="text-xs text-slate-400 mt-0.5">Xero payments · {xeroSynced}</p>}
         </div>
-        <Link href="/dashboard/invoices/new">
-          <Button className="gap-2"><Plus className="w-4 h-4" />New Invoice</Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link href="/dashboard/invoices/credit-notes">
+            <Button variant="outline">Credit notes</Button>
+          </Link>
+          <Link href="/dashboard/invoices/new">
+            <Button className="gap-2"><Plus className="w-4 h-4" />New Invoice</Button>
+          </Link>
+        </div>
       </div>
 
       <InvoiceSearchBar initialQuery={q} status={status} />
