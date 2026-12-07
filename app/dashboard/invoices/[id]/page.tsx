@@ -8,6 +8,8 @@ import { loadInvoiceSite } from "@/lib/invoice-site";
 import { INVOICE_EVENT_SELECT, isMissingEventsTable, toInvoiceEvents } from "@/lib/invoice-events";
 import { loadBillingAddress } from "@/lib/customer-address-load";
 import { getViewer } from "@/lib/auth/viewer";
+import { CREDIT_NOTE_LINE_COLUMNS, type CreditNoteLineRow } from "@/lib/credit-notes";
+import { loadCreditsForInvoices } from "@/lib/credit-notes-read";
 
 export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -33,6 +35,25 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   if (eventsRes.error && !isMissingEventsTable(eventsRes.error)) console.error("invoice page: log unavailable", eventsRes.error.code ?? eventsRes.error);
   const events = eventsRes.error ? null : toInvoiceEvents(eventsRes.data);
 
+  // Credit notes to the builder (0139, a draft until applied): null = not switched on.
+  const [credits, posRes] = await Promise.all([
+    loadCreditsForInvoices(supabase, [id]),
+    invoice.job_id
+      ? supabase.from("purchase_orders").select("id, po_number, total_value").eq("job_id", invoice.job_id).order("po_number")
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const linesByNote: Record<string, CreditNoteLineRow[]> = {};
+  if (credits && credits.length > 0) {
+    const { data: lineRows } = await supabase
+      .from("invoice_credit_note_lines")
+      .select(`credit_note_id, ${CREDIT_NOTE_LINE_COLUMNS}`)
+      .in("credit_note_id", credits.map((c) => c.id))
+      .order("sort_order");
+    for (const r of (lineRows ?? []) as unknown as (CreditNoteLineRow & { credit_note_id: string })[]) {
+      (linesByNote[r.credit_note_id] ??= []).push(r);
+    }
+  }
+
   // A database without invoice_payments (migration 0081) answers 42P01 / PGRST205: the payments card then says so instead of
   // offering a form that cannot save. Any other error is logged and shows the
   // same way rather than taking the invoice page down.
@@ -48,6 +69,9 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
       canPushXero={canPushXero}
       payments={payments}
       events={events}
+      credits={credits}
+      creditLines={linesByNote}
+      jobPos={(posRes.data ?? []) as { id: string; po_number: string; total_value: number | null }[]}
     />
   );
 }

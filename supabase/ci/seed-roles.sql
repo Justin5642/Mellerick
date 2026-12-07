@@ -143,6 +143,22 @@ begin
 end;
 $$;
 
+-- A credit note to the builder (0139, a draft until applied — guarded). Money
+-- on both tables, so the sweep must see rows in each.
+do $$
+begin
+  if to_regclass('public.invoice_credit_notes') is not null then
+    insert into invoice_credit_notes (id, invoice_id, reason, description, subtotal, tax_amount, total)
+    values ('dddddddd-0000-0000-0000-0000000000c1', 'dddddddd-0000-0000-0000-000000000001',
+            'po_item_removed', 'CI credit note', 100.00, 10.00, 110.00)
+    on conflict (id) do nothing;
+    insert into invoice_credit_note_lines (id, credit_note_id, name, quantity, unit_price, amount)
+    values ('dddddddd-0000-0000-0000-0000000000c2', 'dddddddd-0000-0000-0000-0000000000c1', 'CI credited line', 1, 100.00, 100.00)
+    on conflict (id) do nothing;
+  end if;
+end;
+$$;
+
 insert into quotes (id, customer_id, site_id, title, subtotal, tax_amount, total)
 values ('eeeeeeee-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000001',
         'CI Quote', 500.00, 50.00, 550.00)

@@ -19,6 +19,7 @@ import { BuilderPoLines, blankLine, type StageOption } from "@/components/job/bu
 import { SupplierPicker, OTHER_SUPPLIER } from "@/components/job/supplier-picker";
 import { recentSupplierIds } from "@/lib/supplier-picker";
 import { poInvoiceState, type PoInvoiceRef } from "@/lib/po-invoice";
+import { attachCredits } from "@/lib/credit-notes-read";
 import { creditTotals, loadOrderCredits, type VendorOrderCredit } from "@/lib/vendor-order-credits";
 import { userMessage } from "@/lib/user-message";
 
@@ -177,9 +178,10 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
       .from("invoices")
       .select("id, invoice_number, subtotal, status, customer_po")
       .eq("job_id", jobId)
-      .then(({ data, error }) => {
+      .then(async ({ data, error }) => {
         if (error) { console.error("PO invoices load failed:", error); return; }
-        setPoInvoices((data ?? []) as PoInvoiceRef[]);
+        // Credit notes to the builder (0139, a draft until applied) come off what each invoice counts for.
+        setPoInvoices(await attachCredits(supabase, (data ?? []) as PoInvoiceRef[]));
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId]);
@@ -1132,7 +1134,7 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
                     <>
                       {inv.status === "part" && (
                         <span className="text-xs text-amber-700" title="Progress claims so far">
-                          Invoiced {money(inv.invoiced)} of {money(Number(po.total_value))} ({links.map((l, k) => <span key={k}>{k > 0 ? ", " : ""}{l}</span>)})
+                          Invoiced {money(inv.invoiced)} of {money(Number(po.total_value))}{inv.credited > 0 ? ` after ${money(inv.credited)} credited` : ""} ({links.map((l, k) => <span key={k}>{k > 0 ? ", " : ""}{l}</span>)})
                         </span>
                       )}
                       <a href={`/dashboard/invoices/new?job_id=${jobId}&po_id=${po.id}`}>

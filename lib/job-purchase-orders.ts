@@ -1,4 +1,5 @@
 import { poInvoiceState, type PoInvoiceRef } from "./po-invoice";
+import { attachCredits } from "./credit-notes-read";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { nextJobPoNumber } from "@/lib/job-po-number";
 import { siteOneLine, type JobSiteParts } from "@/lib/job-site";
@@ -284,7 +285,8 @@ export async function loadJobPurchaseOrders(supabase: SupabaseClient, jobId: str
   );
   const ordersByLine: Record<string, number> = {};
   for (const o of orders) ordersByLine[o.cost_center_id] = (ordersByLine[o.cost_center_id] ?? 0) + 1;
-  const invoiceRows = (invoicesRes.data ?? []) as PoInvoiceRef[];
+  // Credit notes to the builder (0139, a draft until applied) come off what each invoice counts for.
+  const invoiceRows = await attachCredits(supabase, (invoicesRes.data ?? []) as PoInvoiceRef[]);
   const invoicedPos: Record<string, string> = {};
   for (const i of invoiceRows) {
     if (i.customer_po && !invoicedPos[i.customer_po]) invoicedPos[i.customer_po] = String(i.invoice_number ?? "") || "yes";

@@ -16,6 +16,8 @@ import {
   type InvoiceEvent,
 } from "@/lib/invoice-events";
 import { InvoiceLogList } from "@/components/invoice/invoice-log";
+import { loadCreditsForInvoices } from "@/lib/credit-notes-read";
+import { formatCreditNumber, invoiceNet, type CreditNoteRow } from "@/lib/credit-notes";
 
 interface JobInvoiceRow {
   id: string;
@@ -39,6 +41,8 @@ export function JobInvoices({ jobId }: { jobId: string }) {
   const [events, setEvents] = useState<Map<string, InvoiceEvent[]> | null>(new Map());
   const [error, setError] = useState(false);
   const [open, setOpen] = useState<Set<string>>(new Set());
+  // Credit notes to the builder (0139, a draft until applied); none until it is applied.
+  const [credits, setCredits] = useState<CreditNoteRow[]>([]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -58,6 +62,9 @@ export function JobInvoices({ jobId }: { jobId: string }) {
       const rows = (data ?? []) as JobInvoiceRow[];
       setInvoices(rows);
       if (rows.length === 0) return;
+      void loadCreditsForInvoices(supabase, rows.map((r) => r.id)).then((c) => {
+        if (!cancelled) setCredits(c ?? []);
+      });
       const { data: ev, error: evError } = await supabase
         .from("invoice_events")
         .select(INVOICE_EVENT_SELECT)
@@ -110,6 +117,8 @@ export function JobInvoices({ jobId }: { jobId: string }) {
           const log = events?.get(inv.id) ?? [];
           const summary = invoiceLogSummary(log, inv);
           const isOpen = open.has(inv.id);
+          const mine = credits.filter((c) => c.invoice_id === inv.id);
+          const net = invoiceNet(inv, mine);
           return (
             <Card key={inv.id}>
               <CardContent className="p-4 space-y-2">
@@ -119,6 +128,11 @@ export function JobInvoices({ jobId }: { jobId: string }) {
                       {inv.invoice_number != null ? formatInvoiceNumber(inv.invoice_number) : "Invoice"} — {inv.title}
                     </Link>
                     <p className="text-sm text-slate-600 break-words">{summary.join(" · ") || "—"}</p>
+                    {mine.length > 0 && (
+                      <p className="text-sm text-red-700 break-words">
+                        Credited −${net.credited.toFixed(2)} ({mine.map((c) => `${formatCreditNumber(c.credit_number)}${c.status === "void" ? " void" : ""}`).join(", ")}) · now ${net.net.toFixed(2)}
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="text-sm font-medium">${Number(inv.total ?? 0).toFixed(2)}</span>

@@ -719,6 +719,59 @@ was told when a device came due.
 - **Apply order:** paste 0136 → paste its test, trust only `0136 PASSED` → mark applied, ledger row
   `('0136','backflow_report_first')` → **redeploy the PowerSync streams** → deploy the web → next phone build.
 
+**Credit notes to builders (7 Dec 2026; migration `0139` DRAFT; web only; no PowerSync change).**
+Justin: "Sometimes we have to supply credit notes for our builders when they delete something off our purchase
+orders … something very neat and easily to track and transparent". Office/admin only throughout (money).
+- **Issue one from the invoice** (`components/invoice/invoice-credit-notes.tsx` + `credit-note-dialog.tsx`, on every
+  invoice page): **Issue credit note** → why (Builder took it off their PO / Scope reduced / Price adjustment /
+  Other), what was taken off (prints on it), tick the invoice's lines that come off (quantity and price editable,
+  part of a line is fine) or add your own, the builder PO it relates to (defaults to the invoice's Customer PO) and
+  **"Lower PO 2542-1's value by the credit"** (ticked by default — so the PO doesn't then show as waiting to be
+  invoiced). Shows credit ex GST / GST / total and how much is left to credit; asks before issuing ("can't be
+  changed afterwards — only voided"). Not on a draft invoice (change the invoice instead) or a cancelled one.
+- **The card** shows Invoiced → Credited → Invoice now → Paid → Still to pay (or "Paid too much — refund or hold
+  on account"), then each credit note: **CN-1001** on, date, reason, what was taken off, its lines, "PO value lowered
+  $5,000 → $4,749.50", Void / In Xero · applied. Buttons: **PDF**, **Email to builder**, **Send to Xero** (admin),
+  **Void** (with a reason; final; it stays on record).
+- **PDF** (`lib/pdf/credit-note-template.tsx`): laid out like the invoice — "ADJUSTMENT NOTE / CREDIT NOTE NO.
+  CN-1001", credit date / amount / against-invoice boxes, the builder, job box with their order number and the
+  invoice number, reason for credit, lines, totals, and "Invoice INV-x after credits" (total, credits to date,
+  invoice now, paid, still to pay). VOID printed on a void one.
+- **Email** `POST /api/credit-notes/[id]/send` (to the customer's email by default; subject names the CN, the
+  invoice and their PO; Reply-To as invoices). **Xero** `POST /api/credit-notes/[id]/xero` (admin): an AUTHORISED
+  ACCRECCREDIT for the invoice's contact on the sales account (EXEMPTOUTPUT when the invoice had no GST),
+  idempotency key = the credit note, link saved first (3 tries; "DO NOT press again" if it can't be), then
+  **applied to the invoice in Xero** when the invoice is there; if that fails (already paid) it says so — apply or
+  refund it in Xero. A void credit note in the app is NOT voided in Xero (the toast says so).
+- **Everywhere else:** Invoices → **Credit notes** (`app/dashboard/invoices/credit-notes`): every credit note,
+  totals this month / this financial year / all time, filters (issued / void, reason) and search (CN number,
+  invoice number, builder, PO, words), each showing emailed / in Xero / void. The job's **Invoices** tab shows
+  "Credited −$x (CN-…) · now $y" under each invoice; the **PO tab** and New Invoice's PO picker net credits off
+  what a PO has been invoiced (`poInvoiceState` takes `credited`, mirrored to `mobile/lib/poInvoice.ts`; the phone's
+  PO route sends it too); the **invoice log** gets "Credit note CN-1001 issued / voided / emailed / sent to Xero".
+- **Not changed (to know):** the invoice's own status and `amount_paid`, Owed to us and overdue figures don't
+  subtract credits (the card shows the net); once the credit is applied in Xero, the Xero poll marks the invoice
+  paid as usual. The Turnover report's Xero mirror doesn't hold credit notes. Not on the phone (office feature).
+- **Migration `0139_invoice_credit_notes.sql`:** `invoice_credit_notes` (numbered from 1001 by sequence; invoice
+  (on delete RESTRICT — an invoice with credit notes can't be deleted; the delete route says "cancel it instead"),
+  job, PO + its number, customer, reason, description, issued_on, subtotal / GST / total, issued → void with
+  reason + who/when, PO value before/after, Xero id/number/applied) and `invoice_credit_note_lines`.
+  `issue_invoice_credit_note(note, lines, lower_po)` — SECURITY DEFINER, active office/admin only, the ONLY way in
+  (clients have no insert on either table): works the amounts out from the lines (GST at the invoice's rate, none
+  if it had none), refuses a draft / cancelled invoice, a PO from another job, and credits totalling more than the
+  invoice ex GST (void ones aside); lowers the PO when asked; a retry with the same id answers the same note. Guard
+  trigger: nothing changes once issued except void (final, reason needed) and the Xero link; never deleted. The
+  invoice log's kind check gains the four credit-note kinds (re-added by definition); issue and void are logged by
+  trigger. Office/admin RLS (select + update on the header, select on lines; dropped by enumeration), explicit
+  grants, anon nothing, no publication, asserted. Errors MJ150–MJ158 → `creditNoteSqlSentence`. CI seed has one
+  credit note + line for the money sweep. `lib/database.types.ts` has both tables and the function by hand.
+- **Checked** on scratch Postgres 16 (`/var/tmp/pg129`, chain to 0138 + CI seed): applies twice, gate test
+  `supabase/tests/0139_invoice_credit_notes_test.sql` passes (41 scenarios), fails naming 2 with a loose read
+  policy and raises with the guard trigger off; money sweep intact. Tests `tests/unit/credit-notes.test.ts`.
+  **Not checked** in a browser or against live Xero / Resend.
+- **Before 0139:** the card says credit notes aren't switched on; issuing answers 409; the list page says so; PO
+  states read no credits.
+
 **"Someone needs to come back" from Finish for today (4 Dec 2026; migration `0138` DRAFT; no PowerSync change; NEXT PHONE BUILD + web).**
 Justin: "a function so the technicians can let the office know that someone needs to return to that site the next day".
 - **Phone** (`mobile/components/job/finish-for-today.tsx`): Finish for today has a **Someone needs to come back** tick box →
@@ -5461,6 +5514,7 @@ a shippable release.
 | **Backflow from the report photo (0136)** | Justin | Paste `supabase/migrations/0136_backflow_report_first.sql`, then `supabase/tests/0136_backflow_report_first_test.sql`; trust only `0136 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0136','backflow_report_first') on conflict do nothing;` Then redeploy the PowerSync streams (docs/powersync-deploy.md). The 30-day reminder goes to active office + admin `profiles.email`. |
 | **Licence PDFs and certificates (0137)** | Justin | Paste `supabase/migrations/0137_licence_pdf_certificates.sql`, then `supabase/tests/0137_licence_pdf_certificates_test.sql` (needs an active technician); trust only `0137 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0137','licence_pdf_certificates') on conflict do nothing;` |
 | **Return visit requests (0138)** | Justin | Paste `supabase/migrations/0138_return_visit_requests.sql`, then `supabase/tests/0138_return_visit_requests_test.sql` (needs an active technician and office/admin); trust only `0138 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0138','return_visit_requests') on conflict do nothing;` Then the web deploy and the next phone build. |
+| **Credit notes to builders (0139)** | Justin | Paste `supabase/migrations/0139_invoice_credit_notes.sql`, then `supabase/tests/0139_invoice_credit_notes_test.sql` (needs an active technician and office/admin); trust only `0139 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0139','invoice_credit_notes') on conflict do nothing;` Web only — no PowerSync redeploy. |
 | **Simpro attachments** | Justin | Run `node --env-file=.env.local scripts/sync-simpro-attachments.mjs` (dry run), then with `--commit`; then `scripts/audit-job-documents.mjs`. Needs the Simpro token and service-role key in `.env.local`. |
 | **Supervisor on jobs** | — | `0130` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |

@@ -15,6 +15,7 @@ import { ArrowLeft, Plus, Trash2, GitPullRequestArrow } from "lucide-react";
 import Link from "next/link";
 import { CustomerPicker } from "@/components/customer-picker";
 import { PaymentTermsField } from "@/components/invoice/payment-terms-field";
+import { attachCredits } from "@/lib/credit-notes-read";
 import { claimBuilderPo, poForCustomerPo, poInvoiceLines, poInvoiceState, pricedPos, type PoInvoiceRef } from "@/lib/po-invoice";
 import { melbourneDay } from "@/lib/invoice-terms";
 import { moneyTotals } from "@/lib/replace-line-items";
@@ -293,7 +294,7 @@ function NewInvoiceForm() {
       .from("invoices")
       .select("id, invoice_number, subtotal, status, customer_po")
       .eq("job_id", form.job_id)
-      .then(({ data, error }) => setJobInvoices(error ? [] : ((data ?? []) as PoInvoiceRef[])));
+      .then(async ({ data, error }) => setJobInvoices(error ? [] : await attachCredits(supabase, (data ?? []) as PoInvoiceRef[])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.job_id]);
   const pickedPo = poForCustomerPo(jobPos, form.customer_po);

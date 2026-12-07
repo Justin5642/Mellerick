@@ -66,6 +66,9 @@ export function claimBuilderPo(pos: JobPo[], picked: JobPo | null): { poNumber: 
 // this PO" and the New Invoice PO picker both set it. Cancelled invoices don't
 // count. Progress claims add up: "part" until the claims reach the PO's value,
 // then "full". Figures are ex GST on both sides (invoice subtotal, PO value).
+// Credit notes to the builder (0139, a draft until applied) come off what an
+// invoice counts for: `credited` is that invoice's credit notes, ex GST, void
+// ones left out — absent means none.
 
 export interface PoInvoiceRef {
   id: string;
@@ -73,11 +76,15 @@ export interface PoInvoiceRef {
   subtotal: number | string | null;
   status: string | null;
   customer_po: string | null;
+  credited?: number | string | null;
 }
 
 export interface PoInvoiceState {
   status: "none" | "part" | "full";
+  /** Net of credit notes. */
   invoiced: number;
+  /** Credit notes on those invoices, ex GST. */
+  credited: number;
   remaining: number;
   invoices: PoInvoiceRef[];
 }
@@ -88,13 +95,15 @@ const samePo = (a: string | null | undefined, b: string | null | undefined) =>
 /** How much of one PO's value is already on invoices. */
 export function poInvoiceState(po: JobPo, invoices: PoInvoiceRef[]): PoInvoiceState {
   const mine = invoices.filter((i) => i.status !== "cancelled" && samePo(i.customer_po, po.po_number));
-  const invoicedCents = mine.reduce((s, i) => s + cents(Number(i.subtotal) || 0), 0);
+  const creditedCents = mine.reduce((s, i) => s + cents(Number(i.credited) || 0), 0);
+  const invoicedCents = mine.reduce((s, i) => s + cents(Number(i.subtotal) || 0), 0) - creditedCents;
   const valueCents = cents(Number(po.total_value) || 0);
   const status: PoInvoiceState["status"] =
     mine.length === 0 ? "none" : valueCents <= 0 || invoicedCents >= valueCents ? "full" : "part";
   return {
     status,
     invoiced: invoicedCents / 100,
+    credited: creditedCents / 100,
     remaining: Math.max(0, valueCents - invoicedCents) / 100,
     invoices: mine,
   };

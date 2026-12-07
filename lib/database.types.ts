@@ -1532,6 +1532,170 @@ export type Database = {
         }
         Relationships: []
       }
+      invoice_credit_note_lines: {
+        Row: {
+          amount: number
+          credit_note_id: string
+          description: string | null
+          id: string
+          name: string
+          po_cost_center_id: string | null
+          quantity: number
+          sort_order: number
+          unit_price: number
+        }
+        Insert: {
+          amount: number
+          credit_note_id: string
+          description?: string | null
+          id?: string
+          name: string
+          po_cost_center_id?: string | null
+          quantity: number
+          sort_order?: number
+          unit_price: number
+        }
+        Update: {
+          amount?: number
+          credit_note_id?: string
+          description?: string | null
+          id?: string
+          name?: string
+          po_cost_center_id?: string | null
+          quantity?: number
+          sort_order?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_credit_note_lines_credit_note_id_fkey"
+            columns: ["credit_note_id"]
+            isOneToOne: false
+            referencedRelation: "invoice_credit_notes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_credit_note_lines_po_cost_center_id_fkey"
+            columns: ["po_cost_center_id"]
+            isOneToOne: false
+            referencedRelation: "po_cost_centers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoice_credit_notes: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          credit_number: number
+          customer_id: string | null
+          description: string
+          id: string
+          invoice_id: string
+          issued_on: string
+          job_id: string | null
+          po_number: string | null
+          po_value_after: number | null
+          po_value_before: number | null
+          purchase_order_id: string | null
+          reason: string
+          status: string
+          subtotal: number
+          tax_amount: number
+          total: number
+          updated_at: string
+          void_reason: string | null
+          voided_at: string | null
+          voided_by: string | null
+          xero_allocated: boolean
+          xero_credit_note_id: string | null
+          xero_credit_note_number: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          credit_number?: number
+          customer_id?: string | null
+          description: string
+          id?: string
+          invoice_id: string
+          issued_on?: string
+          job_id?: string | null
+          po_number?: string | null
+          po_value_after?: number | null
+          po_value_before?: number | null
+          purchase_order_id?: string | null
+          reason: string
+          status?: string
+          subtotal: number
+          tax_amount?: number
+          total: number
+          updated_at?: string
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+          xero_allocated?: boolean
+          xero_credit_note_id?: string | null
+          xero_credit_note_number?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          credit_number?: number
+          customer_id?: string | null
+          description?: string
+          id?: string
+          invoice_id?: string
+          issued_on?: string
+          job_id?: string | null
+          po_number?: string | null
+          po_value_after?: number | null
+          po_value_before?: number | null
+          purchase_order_id?: string | null
+          reason?: string
+          status?: string
+          subtotal?: number
+          tax_amount?: number
+          total?: number
+          updated_at?: string
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+          xero_allocated?: boolean
+          xero_credit_note_id?: string | null
+          xero_credit_note_number?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_credit_notes_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_credit_notes_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_credit_notes_purchase_order_id_fkey"
+            columns: ["purchase_order_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_credit_notes_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invoice_events: {
         Row: {
           id: string
@@ -5071,6 +5235,10 @@ export type Database = {
           p_window_seconds: number
         }
         Returns: boolean
+      }
+      issue_invoice_credit_note: {
+        Args: { p_lines: Json; p_lower_po?: boolean; p_note: Json }
+        Returns: string
       }
       save_job_template: {
         Args: { p_lines: Json; p_template: Json }
