@@ -1,5 +1,6 @@
 "use client";
 
+import { VARIATION_PO_MAX, cleanVariationPo, isMissingVariationPoColumn } from "@/lib/variation-po";
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
@@ -55,6 +56,8 @@ interface Variation {
   invoice_id: string | null;
   /** Charged by the hour: the office's call (0120 (draft)); null/absent = by the unit. */
   is_hourly?: boolean | null;
+  /** 0140, a draft: the builder's PO number for this variation (office). Absent before 0140. */
+  builder_po_number?: string | null;
   variation_types?: { name: string } | null;
   profiles?: { full_name: string } | null;
 }
@@ -143,6 +146,27 @@ export function JobVariations({
     // supabase is a fresh browser client each render; the ids are the trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canPrice, variationIdList]);
+
+  async function saveBuilderPo(v: Variation, raw: string) {
+    const c = cleanVariationPo(raw);
+    if (!c.ok) {
+      toast.error(c.error);
+      return;
+    }
+    if (c.value === (v.builder_po_number ?? null)) return;
+    const { data, error } = await supabase
+      .from("job_variations")
+      .update({ builder_po_number: c.value })
+      .eq("id", v.id)
+      .select("*, variation_types(name), profiles!job_variations_logged_by_fkey(full_name)")
+      .single();
+    if (error || !data) {
+      toast.error(isMissingVariationPoColumn(error) ? "Variation PO numbers aren't switched on yet (migration 0140)." : "Couldn't save the PO number — try again.");
+      return;
+    }
+    set(variations.map((x) => (x.id === v.id ? (data as any) : x)));
+    toast.success(c.value ? `Builder's PO ${c.value} saved` : "PO number cleared");
+  }
 
   async function setHourly(v: Variation, hourly: boolean) {
     const { data, error } = await supabase
@@ -453,6 +477,25 @@ export function JobVariations({
                         Set quantity to {hourlyQuantity(hoursBy[v.id].hours)} h logged
                       </Button>
                     )}
+                </div>
+              )}
+
+              {canPrice && "builder_po_number" in v && v.status !== "rejected" && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                  <label htmlFor={`vpo-${v.id}`}>Builder&apos;s PO for this variation</label>
+                  <input
+                    id={`vpo-${v.id}`}
+                    key={`${v.id}-${v.builder_po_number ?? ""}`}
+                    defaultValue={v.builder_po_number ?? ""}
+                    maxLength={VARIATION_PO_MAX}
+                    placeholder="e.g. 4501-V2"
+                    className="h-8 w-40 rounded-md border border-input bg-background px-2 text-sm"
+                    onBlur={(e) => saveBuilderPo(v, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                    }}
+                  />
+                  <span className="text-slate-400">Used as the Customer PO when it&apos;s invoiced.</span>
                 </div>
               )}
 

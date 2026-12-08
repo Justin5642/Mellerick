@@ -1,7 +1,7 @@
 # Mellerick — Handover
 
 **For:** Justin (justin@mellerick.com) and whoever maintains this next.
-**Updated:** 29 July 2026 — supersedes the 21 July web-only handover.
+**Updated:** 8 December 2026 — supersedes the 21 July web-only handover.
 **Status:** merged to `main`, verified. Not yet published to either app store.
 
 This is the single entry point. It assumes you know TypeScript and Postgres but
@@ -718,6 +718,53 @@ was told when a device came due.
   the list/detail read without the address. **Not checked** in a browser or against live Anthropic/Storage/Resend.
 - **Apply order:** paste 0136 → paste its test, trust only `0136 PASSED` → mark applied, ledger row
   `('0136','backflow_report_first')` → **redeploy the PowerSync streams** → deploy the web → next phone build.
+
+**Notebook, 8 Dec 2026: camera reports, repair visits, PO needed, Approvals comments, variation bookings (migration `0140` DRAFT — not applied; PowerSync streams to redeploy after it; web + NEXT PHONE BUILD).**
+Justin's "App updates" page. His choices: camera gate on finish/complete only; office ticks "Repair"; PO needed on
+"Someone needs to come back"; a builder's PO on each variation.
+- **Camera inspection report before finishing.** A stage is a camera inspection when its PO line or company cost
+  centre is named "…camera…". **Finish for today** (the signer's open entry's or today's booking's stage) and
+  **Stage / job complete** (the ticked stages, or every open one when the job closes) are refused until a document is in
+  the job's **Camera Inspections** folder, uploaded today (Melbourne). Phone: an upload into that folder is remembered for
+  the day (`mobile/lib/cameraReport.ts`), else the folder is read online; offline with nothing remembered it says it
+  needs signal. **Clock-off still works** but warns ("Clock off anyway"; Time tab only — not the banner or Today card).
+  Web sign-off the same. Server: `POST …/stages/[stageId]/complete` refuses a **technician** (400, fixed sentence) with
+  no report that day; office completing from the PO tab isn't held to it. Rules `lib/finish-checks.ts`, copied byte for
+  byte from the first import at `mobile/lib/finishChecks.ts` (`tests/unit/finish-checks.test.ts`).
+- **Repair visits.** The office ticks **Repair visit** on a booking (web Schedule dialog, phone Schedule Job sheet;
+  `job_bookings.is_repair`); the board shows "Repair ·", the job Overview a line. Finishing (either step) while booked on
+  a repair today, or clocked on to a finished stage ("Back for repairs"), needs **"What did you repair?"** (≥ 10
+  characters) and **at least one photo taken today** (queued photos count). Saved as its own `job_notes` row, source
+  `repair_report`, badged "Repair report" (web and phone). The day note / stage sign-off are unchanged.
+- **"Repair — PO needed from builder"** tick on the phone's *Someone needs to come back* (`job_return_requests.po_needed`;
+  the route drops it and retries without before 0140). Shown on the Schedule page's return-visits card ("don't book until
+  it's in") with **PO received / PO not in** (`PATCH /api/return-requests/[id] {poReceived}`; 0140's trigger stamps
+  who/when), and as a red **PO needed** pill on Approvals (pending jobs and Variations to invoice) until received.
+- **Approvals comments** (web, office/admin): under each pending job and each "Variations to invoice" job, a comment
+  thread — what we're waiting on (e.g. PO). The newest unsorted one shows as an amber **"Waiting on: …"** pill; **Sorted**
+  / Reopen / Delete. `job_office_comments` (0140): one FOR ALL policy on `is_office_or_admin()`, author and timestamps
+  forced by trigger, technicians read nothing. Rules `lib/office-comments.ts`; UI `components/approvals/office-comments.tsx`.
+  Not on the phone (office feature).
+- **Book a technician onto a variation.** "For a variation?" on each booking row (web dialog, phone sheet;
+  `job_bookings.variation_id`, the job's variations that aren't rejected). Their clock-on sheet opens on that variation
+  (`bookedVariationAt`, `mobile/lib/bookings.ts`), so the time goes on it (0120). 0140's guard refuses another job's or a
+  rejected variation; rejecting a variation unbooks it. Board tag "Variation ·".
+- **Builder's PO on a variation** (`job_variations.builder_po_number`, office-only by trigger, ≤ 60): Variations tab,
+  "Builder's PO for this variation". **Create invoice** from Approvals → Variations to invoice puts it in Customer PO when
+  the variations agree (`variationsCustomerPo`, `lib/variation-po.ts`), else the job's PO as before.
+- **Migration `0140_repairs_variations_office_comments.sql`:** the columns above, `job_return_requests.po_received_at/by`,
+  `job_office_comments`; 0131's WHEN clauses on `job_bookings_touch` / `_derive_update` also ignore `is_repair` and
+  `variation_id` (a flag edit isn't a schedule edit). Gate test `supabase/tests/0140_repairs_variations_office_comments_test.sql`
+  (24 scenarios). Checked on scratch Postgres 16 (`/var/tmp/pg129`, chain to 0139): applies twice, `0140 PASSED`; fails
+  naming 5 scenarios with the guard triggers disabled and a `using (true)` comments policy.
+- **Stream change:** `tech_job_bookings` lists `is_repair, variation_id` (ids/flags, no money). Added to
+  `mobile/lib/powersync/schema.ts` and `lib/database.types.ts` by hand; the phone's gateway drops them before 0140
+  (`optionalColumns.ts`).
+- **Before 0140 nothing breaks:** every reader retries without the new columns (42703/PGRST204); the Repair / variation
+  controls, Approvals comments and the variation PO field hide; the PO-needed tick is dropped on save.
+- **Apply / deploy order:** paste 0140 → paste its test (needs an active technician and office/admin), trust only
+  `0140 PASSED` → mark applied, ledger row `('0140','repairs_variations_office_comments')` → **redeploy the PowerSync
+  streams** → deploy the web → next phone build. Not checked in a browser or on a device.
 
 **Credit notes to builders (7 Dec 2026; migration `0139` applied 2026-12-08, gate test passed; web only; no PowerSync change).**
 Justin: "Sometimes we have to supply credit notes for our builders when they delete something off our purchase
@@ -5511,6 +5558,7 @@ a shippable release.
 | **Job templates** | Justin | `0128` applied 2026-12-02 and recorded in the ledger. Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
 | **Staff licences: check it** | Justin | `0129` applied 2026-12-02 and recorded in the ledger. Log in as a technician and confirm My Licences shows only your own and Licences says it is for admins. Check the admins' `profiles.email` (the Monday summary goes there). |
 | **Password minimum 8** | Justin | Supabase dashboard → Authentication → Providers/Policies → Minimum password length = 8 (the website now asks for 8). |
+| **Notebook 8 Dec: apply 0140** | Justin | Paste `0140_repairs_variations_office_comments.sql`, then its test; trust only `0140 PASSED`. Ledger `('0140','repairs_variations_office_comments')`. Then **redeploy the PowerSync streams**, deploy the web, ship the phone build. |
 | **Rework bookings and search speed** | — | `0131` and `0132` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Simpro attachments** | Justin | Run `node --env-file=.env.local scripts/sync-simpro-attachments.mjs` (dry run), then with `--commit`; then `scripts/audit-job-documents.mjs`. Needs the Simpro token and service-role key in `.env.local`. |
 | **Supervisor on jobs** | — | `0130` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |

@@ -21,9 +21,16 @@ export function useSchedule() {
   // The new booking ids come back so the screen can show the rows at once —
   // offline they reach the device mirror only after they have synced.
   const addBookings = useCallback(
-    async (jobId: string, staffIds: string[], columns: ScheduleWindowColumns, costCenterId: string | null, note: string | null = null) => {
+    async (
+      jobId: string,
+      staffIds: string[],
+      columns: ScheduleWindowColumns,
+      costCenterId: string | null,
+      note: string | null = null,
+      extras: { isRepair?: boolean; variationId?: string | null } = {}
+    ) => {
       if (!layer) throw new Error("Data layer not ready");
-      const ids = await layer.schedule.addBookings(jobId, staffIds, columns, costCenterId, note);
+      const ids = await layer.schedule.addBookings(jobId, staffIds, columns, costCenterId, note, extras);
       return { ids, synced: await flush() };
     },
     [layer, flush]

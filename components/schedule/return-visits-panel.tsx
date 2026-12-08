@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { ChevronDown, ChevronUp, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
-import { RETURN_REASON_LABELS, isReturnReason, wantedOnLabel } from "@/lib/return-visit";
+import { PO_NEEDED_LABEL, RETURN_REASON_LABELS, isReturnReason, wantedOnLabel } from "@/lib/return-visit";
 import { returnScheduleHref, type OpenReturnRequest } from "@/lib/return-visit-data";
 import { userMessage } from "@/lib/user-message";
 
@@ -23,6 +23,25 @@ export function ReturnVisitsPanel({ requests }: { requests: OpenReturnRequest[] 
   const [busy, setBusy] = useState<string | null>(null);
 
   if (requests.length === 0) return null;
+
+  async function setPoReceived(r: OpenReturnRequest, received: boolean) {
+    setBusy(r.id);
+    try {
+      const res = await fetch(`/api/return-requests/${r.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ poReceived: received }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(body.error ?? "Couldn't save that. Try again.");
+      toast.success(received ? "PO marked received" : "PO marked not received");
+      router.refresh();
+    } catch (e) {
+      toast.error(userMessage(e, "Couldn't save that. Try again."));
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function close(r: OpenReturnRequest, status: "booked" | "dismissed") {
     if (status === "dismissed") {
@@ -74,6 +93,11 @@ export function ReturnVisitsPanel({ requests }: { requests: OpenReturnRequest[] 
                   #{r.jobNumber ?? "?"} {r.jobTitle ?? ""}
                 </Link>
                 {r.address && <span className="text-slate-600"> · {r.address}</span>}
+                {r.poNeeded && (
+                  <div className={`mt-0.5 text-xs font-medium ${r.poReceivedAt ? "text-emerald-700" : "text-red-700"}`}>
+                    {r.poReceivedAt ? "✓ Builder's PO received — repair can go ahead" : `${PO_NEEDED_LABEL} — don't book until it's in`}
+                  </div>
+                )}
                 <div className="text-slate-800">
                   <span className="font-medium">{isReturnReason(r.reason) ? RETURN_REASON_LABELS[r.reason] : "Return visit"}</span>
                   {" · "}
@@ -85,7 +109,12 @@ export function ReturnVisitsPanel({ requests }: { requests: OpenReturnRequest[] 
                   {new Date(r.createdAt).toLocaleString("en-AU", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Australia/Melbourne" })}
                 </div>
               </div>
-              <div className="flex shrink-0 gap-2">
+              <div className="flex shrink-0 flex-wrap gap-2">
+                {r.poNeeded && (
+                  <Button size="sm" variant="outline" disabled={busy === r.id} onClick={() => setPoReceived(r, !r.poReceivedAt)}>
+                    {r.poReceivedAt ? "PO not in" : "PO received"}
+                  </Button>
+                )}
                 <Link href={returnScheduleHref(r)}>
                   <Button size="sm">Schedule</Button>
                 </Link>

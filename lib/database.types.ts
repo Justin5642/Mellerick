@@ -2030,6 +2030,8 @@ export type Database = {
           missed_by: string | null
           missed_note: string | null
           mistake_id: string | null
+          is_repair: boolean
+          variation_id: string | null
           missed_reason: string | null
           note: string | null
           staff_id: string | null
@@ -2052,6 +2054,8 @@ export type Database = {
           missed_by?: string | null
           missed_note?: string | null
           mistake_id?: string | null
+          is_repair?: boolean
+          variation_id?: string | null
           missed_reason?: string | null
           note?: string | null
           staff_id?: string | null
@@ -2074,6 +2078,8 @@ export type Database = {
           missed_by?: string | null
           missed_note?: string | null
           mistake_id?: string | null
+          is_repair?: boolean
+          variation_id?: string | null
           missed_reason?: string | null
           note?: string | null
           staff_id?: string | null
@@ -2572,6 +2578,36 @@ export type Database = {
           },
         ]
       }
+      job_office_comments: {
+        Row: {
+          author_id: string | null
+          body: string
+          created_at: string
+          id: string
+          job_id: string
+          resolved_at: string | null
+          resolved_by: string | null
+        }
+        Insert: {
+          author_id?: string | null
+          body: string
+          created_at?: string
+          id?: string
+          job_id: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Update: {
+          author_id?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          job_id?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Relationships: []
+      }
       job_return_requests: {
         Row: {
           created_at: string
@@ -2580,6 +2616,9 @@ export type Database = {
           id: string
           job_id: string
           note: string | null
+          po_needed: boolean
+          po_received_at: string | null
+          po_received_by: string | null
           reason: string
           requested_by: string | null
           status: string
@@ -2592,6 +2631,9 @@ export type Database = {
           id?: string
           job_id: string
           note?: string | null
+          po_needed?: boolean
+          po_received_at?: string | null
+          po_received_by?: string | null
           reason: string
           requested_by?: string | null
           status?: string
@@ -2604,6 +2646,9 @@ export type Database = {
           id?: string
           job_id?: string
           note?: string | null
+          po_needed?: boolean
+          po_received_at?: string | null
+          po_received_by?: string | null
           reason?: string
           requested_by?: string | null
           status?: string
@@ -2771,6 +2816,7 @@ export type Database = {
           id: string
           invoice_id: string | null
           is_hourly: boolean | null
+          builder_po_number: string | null
           job_id: string
           logged_at: string | null
           logged_by: string | null
@@ -2795,6 +2841,7 @@ export type Database = {
           id?: string
           invoice_id?: string | null
           is_hourly?: boolean | null
+          builder_po_number?: string | null
           job_id: string
           logged_at?: string | null
           logged_by?: string | null
@@ -2819,6 +2866,7 @@ export type Database = {
           id?: string
           invoice_id?: string | null
           is_hourly?: boolean | null
+          builder_po_number?: string | null
           job_id?: string
           logged_at?: string | null
           logged_by?: string | null

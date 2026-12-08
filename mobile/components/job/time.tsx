@@ -1,5 +1,8 @@
+import { listJobClockStages } from "../../lib/data/reads/clockStages";
+import { cameraReportToday } from "../../lib/cameraReport";
+import { CAMERA_REPORT_CLOCK_OFF_WARNING, cameraStagesAmong } from "../../lib/finishChecks";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, Modal, Platform, ScrollView } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, Modal, Platform, ScrollView, Alert } from "react-native";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../../lib/supabase";
@@ -520,7 +523,7 @@ export function JobTimeTab({
   scheduledCostCenterId?: string | null;
   // This technician's own bookings on the job (0079; null/absent before then). A clock-in defaults to the cost centre of
   // the booking covering now, then the nearest one today, then the job's.
-  myBookings?: BookingWindow[] | null;
+  myBookings?: (BookingWindow & { variation_id?: string | null })[] | null;
 }) {
   const [entries, setEntries] = useState<TimeEntry[]>([]);
   const [costCenters, setCostCenters] = useState<CostCenterOption[]>([]);
@@ -673,9 +676,22 @@ export function JobTimeTab({
     void offerSitePinAfterClockOn(jobId, fix);
   }
 
-  async function clockOut() {
+  async function clockOut(opts?: { anyway?: boolean }) {
     const open = myOpenEntry;
     if (!open || loading || !timeClock.ready) return;
+    // On a camera inspection stage with no report up today: warn, never block
+    // (Justin's notebook, 8 Dec 2026 — Finish / Stage complete do block).
+    if (!opts?.anyway && open.cost_center_id) {
+      const stages = await Promise.race([listJobClockStages(jobId), new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
+      const camera = cameraStagesAmong((stages ?? []).map((st) => ({ id: st.id, name: st.name, companyName: st.costCentre })), [open.cost_center_id]);
+      if (camera.length > 0 && (await cameraReportToday(jobId)) !== true) {
+        Alert.alert("Camera report not uploaded", CAMERA_REPORT_CLOCK_OFF_WARNING, [
+          { text: "Cancel", style: "cancel" },
+          { text: "Clock off anyway", onPress: () => void clockOut({ anyway: true }) },
+        ]);
+        return;
+      }
+    }
     setLoading(true);
     try {
       await timeClock.clockOut({ entryId: open.id, clockInIso: open.clock_in, fix: await currentFix(3000) });
@@ -891,7 +907,7 @@ export function JobTimeTab({
           </>
         ) : (
           <>
-            <TouchableOpacity testID="clock-out" accessibilityRole="button" accessibilityLabel="Clock off" style={styles.clockOutButton} onPress={clockOut} disabled={loading}>
+            <TouchableOpacity testID="clock-out" accessibilityRole="button" accessibilityLabel="Clock off" style={styles.clockOutButton} onPress={() => void clockOut()} disabled={loading}>
               <Text style={styles.clockOutText}>{loading ? "..." : "Clock Out"}</Text>
             </TouchableOpacity>
             <Text style={styles.sinceText}>Since {formatTime(myOpenEntry.clock_in)}</Text>

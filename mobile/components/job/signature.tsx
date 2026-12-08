@@ -23,6 +23,20 @@ import {
   type StageBooking,
 } from "../../lib/stageCompletion";
 import { userMessage } from "../../lib/userMessage";
+import { cameraReportBlock, cameraReportToday } from "../../lib/cameraReport";
+import {
+  cameraStagesAmong,
+  clockedOnFinishedStage,
+  repairBookedOn,
+  repairReportNote,
+  repairReportProblem,
+  REPAIR_REPORT_SOURCE,
+  type RepairBooking,
+} from "../../lib/finishChecks";
+import { occupiesDay } from "../../lib/scheduling";
+import { listJobPhotos } from "../../lib/data/reads/jobPhotos";
+import { dateKeyInBusinessTZ } from "../../lib/date";
+import { useJobNotes } from "../../lib/data/hooks/useJobNotes";
 import { toast } from "../Toast";
 import { customerSignoffProblems, stageProblem, SIGNATURE_MISSING, type SignoffProblems } from "../../lib/signoffProblems";
 
@@ -69,6 +83,7 @@ export function JobSignatureTab({
   existingVoiceTranscript,
   multiDay = false,
   myBookings = null,
+  photosWaiting = 0,
   onCompleted,
 }: {
   jobId: string;
@@ -78,7 +93,9 @@ export function JobSignatureTab({
   /** Booked over several days and not on its last: open on Finish for today. */
   multiDay?: boolean;
   /** The signer's own bookings on this job, to pre-tick today's stage. */
-  myBookings?: StageBooking[] | null;
+  myBookings?: (StageBooking & { is_repair?: boolean | null })[] | null;
+  /** Photos of this job still in the outbox — count toward a repair report's photo. */
+  photosWaiting?: number;
   onCompleted?: () => void;
 }) {
   const ref = useRef<SignatureViewRef>(null);
@@ -96,6 +113,26 @@ export function JobSignatureTab({
   // What's missing, shown under its own field instead of a pop-up (UX audit, Dec 2026).
   const [problems, setProblems] = useState<SignoffProblems>({});
   const clearProblem = (k: keyof SignoffProblems) => setProblems((p) => (p[k] ? { ...p, [k]: undefined } : p));
+  // What must be in first (Justin's notebook, 8 Dec 2026; ../../lib/finishChecks.ts):
+  // a camera report on a camera inspection stage, a repair report on a repair visit.
+  const { addNote } = useJobNotes();
+  const [openCc, setOpenCc] = useState<string | null>(null);
+  const [cameraKnown, setCameraKnown] = useState<boolean | null>(null);
+  const [photosToday, setPhotosToday] = useState(0);
+  const [repairNote, setRepairNote] = useState("");
+  const [finishProblem, setFinishProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    const today = businessTodayKey();
+    void cameraReportToday(jobId).then((v) => live && setCameraKnown(v));
+    void listJobPhotos(jobId)
+      .then((list) => live && setPhotosToday(list.filter((ph) => dateKeyInBusinessTZ(ph.created_at) === today).length))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [jobId, step]);
 
   useEffect(() => {
     let live = true;
@@ -107,6 +144,7 @@ export function JobSignatureTab({
         ]);
         if (!live) return;
         setStages(list);
+        setOpenCc(open?.costCenterId ?? null);
         setPicked(new Set(defaultStageTicks(list, myBookings, businessTodayKey(), open?.costCenterId ?? null)));
       } catch {
         if (live) setStagesError(true);
@@ -121,6 +159,58 @@ export function JobSignatureTab({
   }, [jobId, currentUserId]);
 
   const perStage = stages !== null && completionMode(stages) === "per-stage";
+  const todayKey = businessTodayKey();
+  const finishStages = (stages ?? []).map((st) => ({ id: st.id, name: st.name, companyName: st.costCentre }));
+  const mine = (myBookings ?? []) as (StageBooking & RepairBooking)[];
+  const bookedToday = mine
+    .filter((b) => occupiesDay({ scheduled_start: b.starts_at, scheduled_end: b.ends_at, schedule_daily: b.daily }, todayKey))
+    .map((b) => b.cost_center_id);
+  const repairNeeded =
+    repairBookedOn(mine, todayKey) || clockedOnFinishedStage(openCc, (stages ?? []).map((st) => ({ id: st.id, completed_at: st.completedAt })));
+
+  /** Why finishing for today can't go yet, or null. */
+  function todayBlock(): string | null {
+    const camera = cameraReportBlock(cameraKnown, cameraStagesAmong(finishStages, [openCc, ...bookedToday]).map((st) => st.name ?? "Camera inspection"));
+    if (camera) return camera;
+    return repairNeeded ? repairReportProblem({ note: repairNote, photosToday: photosToday + photosWaiting }) : null;
+  }
+
+  /** Why completing these stages (or the job) can't go yet, or null. */
+  function completeBlock(): string | null {
+    const ids = perStage ? [...picked] : openStages(stages).map((st) => st.id);
+    const camera = cameraReportBlock(cameraKnown, cameraStagesAmong(finishStages, ids).map((st) => st.name ?? "Camera inspection"));
+    if (camera) return camera;
+    return repairNeeded ? repairReportProblem({ note: repairNote, photosToday: photosToday + photosWaiting }) : null;
+  }
+
+  /** The repair report as its own note on the job (queued — works offline). */
+  async function saveRepairReport() {
+    if (!repairNeeded || !repairNote.trim()) return;
+    await addNote({ jobId, authorId: currentUserId, content: repairReportNote(repairNote), source: REPAIR_REPORT_SOURCE });
+  }
+
+  /** The repair report box, shown on both steps when this is a repair visit. */
+  const repairField = repairNeeded ? (
+    <View>
+      <Text style={styles.label}>What did you repair? (required)</Text>
+      <TextInput
+        style={[styles.input, { minHeight: 80, textAlignVertical: "top" }]}
+        value={repairNote}
+        onChangeText={(t) => {
+          setRepairNote(t);
+          setFinishProblem(null);
+        }}
+        placeholder="e.g. Replaced the cracked junction at the boundary trap"
+        placeholderTextColor={colors.slate400}
+        multiline
+      />
+      <Text style={styles.hint} maxFontSizeMultiplier={1.4}>
+        {photosToday + photosWaiting > 0
+          ? `${photosToday + photosWaiting} photo${photosToday + photosWaiting === 1 ? "" : "s"} taken today ✓`
+          : "This is a repair visit — take at least one photo (Photos tab, Repairs folder) before you finish."}
+      </Text>
+    </View>
+  ) : null;
   const stagesLoading = stages === null && !stagesError;
   const plan = useMemo(() => planStageCompletion(stages, picked), [stages, picked]);
 
@@ -154,6 +244,9 @@ export function JobSignatureTab({
   function confirmTechnicianSignoff() {
     const p = checkedPlan();
     if (!p) return;
+    const blocked = completeBlock();
+    setFinishProblem(blocked);
+    if (blocked) return;
     if (perStage) {
       const c = stageCompletionConfirm(p);
       Alert.alert(c.title, `${c.message}\n\nSigned off in your name, without the customer.`, [
@@ -182,6 +275,7 @@ export function JobSignatureTab({
         signedOffDate: new Date().toLocaleDateString("en-AU"),
         stages: toStageSignOff(p, stages),
       });
+      await saveRepairReport().catch(() => {});
       finished(p, result);
       onCompleted?.();
     } catch (e) {
@@ -209,6 +303,7 @@ export function JobSignatureTab({
         signedOffDate: new Date().toLocaleDateString("en-AU"),
         stages: toStageSignOff(p, stages),
       });
+      await saveRepairReport().catch(() => {});
       finished(p, result);
       onCompleted?.();
     } catch (e) {
@@ -226,6 +321,9 @@ export function JobSignatureTab({
       return;
     }
     if (!p) return;
+    const blocked = completeBlock();
+    setFinishProblem(blocked);
+    if (blocked) return;
     if (perStage) {
       const c = stageCompletionConfirm(p);
       Alert.alert(c.title, c.message, [
@@ -342,7 +440,16 @@ export function JobSignatureTab({
       </View>
 
       {step === "today" ? (
-        <FinishForToday jobId={jobId} currentUserId={currentUserId} onFinished={onCompleted} />
+        <>
+          {repairField}
+          <FinishForToday
+            jobId={jobId}
+            currentUserId={currentUserId}
+            onFinished={onCompleted}
+            beforeFinish={todayBlock}
+            afterFinish={saveRepairReport}
+          />
+        </>
       ) : (
         <>
           <Text style={styles.label}>Who is signing off?</Text>
@@ -368,6 +475,8 @@ export function JobSignatureTab({
             <>
               <Text style={styles.hint} maxFontSizeMultiplier={1.4}>No customer name or signature needed. The office sees you signed it off.</Text>
               {stagesPanel}
+              {repairField}
+              <FieldProblem text={finishProblem ?? undefined} />
               {/* Never greyed out while the stages load: a tap then says why it's waiting, under the stages. */}
               <TouchableOpacity
                 accessibilityRole="button"
@@ -415,6 +524,8 @@ export function JobSignatureTab({
               <FieldProblem text={problems.signature} />
               <Text style={styles.hint} maxFontSizeMultiplier={1.4}>Sign above, then tap Confirm to complete the job.</Text>
               {stagesPanel}
+              {repairField}
+              <FieldProblem text={finishProblem ?? undefined} />
 
               <TouchableOpacity
                 accessibilityRole="button"

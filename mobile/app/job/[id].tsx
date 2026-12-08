@@ -705,6 +705,7 @@ export default function JobDetailScreen() {
             existingVoiceTranscript={job.voice_report_transcript}
             multiDay={isMultiDay(job)}
             myBookings={bookings ? bookings.filter((b) => b.staff_id === userId) : null}
+            photosWaiting={photosWaiting}
             onCompleted={loadJob}
           />
         )}

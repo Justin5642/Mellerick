@@ -12,6 +12,8 @@ import {
   BOOKING_COLUMNS,
   BOOKING_NOTE_COLUMN,
   BOOKING_REWORK_COLUMN,
+  BOOKING_REPAIR_COLUMNS,
+  isMissingRepairColumns,
   isMissingReworkColumn,
   bookingsFromJobWindow,
   isBookingsTableMissing,
@@ -145,9 +147,15 @@ export default async function SchedulePage() {
     // that column the embed is retried without it before anything else falls back.
     // "Didn't make it" (0121) rides along too; without its columns, retried without them first.
     // Rework for a mistake (0131) too; without its column, retried without it first.
+    // Repair visits and the booking's variation (0140, a draft) too.
     let withBookings = await run(
-      `${BOARD_COLUMNS}, schedule_daily, schedule_all_day, job_bookings(${BOOKING_COLUMNS}, created_by, ${BOOKING_NOTE_COLUMN}, ${MISSED_COLUMNS}, ${BOOKING_REWORK_COLUMN})`,
+      `${BOARD_COLUMNS}, schedule_daily, schedule_all_day, job_bookings(${BOOKING_COLUMNS}, created_by, ${BOOKING_NOTE_COLUMN}, ${MISSED_COLUMNS}, ${BOOKING_REWORK_COLUMN}, ${BOOKING_REPAIR_COLUMNS})`,
     );
+    if (isMissingRepairColumns(withBookings.error)) {
+      withBookings = await run(
+        `${BOARD_COLUMNS}, schedule_daily, schedule_all_day, job_bookings(${BOOKING_COLUMNS}, created_by, ${BOOKING_NOTE_COLUMN}, ${MISSED_COLUMNS}, ${BOOKING_REWORK_COLUMN})`,
+      );
+    }
     if (isMissingReworkColumn(withBookings.error)) {
       withBookings = await run(`${BOARD_COLUMNS}, schedule_daily, schedule_all_day, job_bookings(${BOOKING_COLUMNS}, created_by, ${BOOKING_NOTE_COLUMN}, ${MISSED_COLUMNS})`);
     }

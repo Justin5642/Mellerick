@@ -7,6 +7,8 @@ import type { UnbilledVariation } from "@/components/approvals/unbilled-variatio
 import { ApprovalsClient, type JobHoursSummary } from "@/components/approvals/approvals-client";
 import { approvalHoursByJob, poLinesByJob, pricedPosByJob, type PoLineOption } from "@/lib/invoice-hours";
 import Link from "next/link";
+import { loadOfficeComments, type OfficeComment } from "@/lib/office-comments";
+import { loadPoNeededByJob } from "@/lib/return-visit-data";
 
 export default async function ApprovalsPage() {
   const supabase = await createClient();
@@ -74,6 +76,20 @@ export default async function ApprovalsPage() {
     if (!error) openMistakes = count ?? 0;
   }
 
+  // Office comments — "what are we waiting on" (0140, a draft) — and repairs waiting on
+  // a builder's PO, for the pending jobs and the jobs with variations to
+  // invoice. Office/admin only; before 0140 the comments section hides.
+  let commentsByJob: Record<string, OfficeComment[]> | null = null;
+  let poNeededByJob: Record<string, number> = {};
+  if (role === "office" || role === "admin") {
+    const unbilledJobIds = ((unbilledVariations ?? []) as any[]).map((v) => v.jobs?.id).filter(Boolean) as string[];
+    const allIds = [...jobIds, ...unbilledJobIds];
+    [commentsByJob, poNeededByJob] = await Promise.all([
+      loadOfficeComments(supabase as any, allIds),
+      loadPoNeededByJob(supabase as any, allIds),
+    ]);
+  }
+
   return (
     <>
     {openMistakes > 0 && (
@@ -95,6 +111,8 @@ export default async function ApprovalsPage() {
       poLinesByJob={poLinesForJob}
       pendingVariations={pendingVariations ?? []}
       unbilledVariations={(unbilledVariations ?? []) as unknown as UnbilledVariation[]}
+      commentsByJob={commentsByJob}
+      poNeededByJob={poNeededByJob}
     />
     </>
   );

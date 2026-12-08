@@ -52,6 +52,10 @@ export interface Booking {
   missed_at?: string | null;
   missed_reason?: string | null;
   missed_note?: string | null;
+  /** 0140, a draft: a repair visit — finishing needs a note of what was done and a photo. Absent without the column. */
+  is_repair?: boolean | null;
+  /** 0140: the variation this booking is for — the clock-on picks it. Absent without the column. */
+  variation_id?: string | null;
 }
 
 /** job_bookings_note_length (0109). */
@@ -317,6 +321,21 @@ export function clockInCostCentre(
   const live = (myBookings ?? []).filter((b) => !done || !b.cost_center_id || !done.has(b.cost_center_id));
   const chosen = live.length ? bookingAt(live, atMs) : null;
   return usable(chosen?.cost_center_id) ?? usable(jobLevelCostCentreId) ?? null;
+}
+
+/**
+ * The variation the clock-on should pick (0140): the technician's booking
+ * covering now (else their nearest that day — bookingAt) is for one of the
+ * job's open variations. null = stage work, as before.
+ */
+export function bookedVariationAt(
+  myBookings: (BookingWindow & { variation_id?: string | null })[] | null | undefined,
+  atMs: number,
+  openVariationIds: readonly string[]
+): string | null {
+  const chosen = (myBookings ?? []).length ? bookingAt(myBookings ?? [], atMs) : null;
+  const id = chosen?.variation_id ?? null;
+  return id && openVariationIds.includes(id) ? id : null;
 }
 
 /** A job stage as the clock-on needs it: id and whether it is complete. */

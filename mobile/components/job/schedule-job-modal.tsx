@@ -33,6 +33,7 @@ import { loadCompanyCostCentres } from "../../lib/bookingCostCentreOptions";
 import { CostCentrePicker } from "../schedule/CostCentrePicker";
 import { userMessage } from "../../lib/userMessage";
 import { toast } from "../Toast";
+import { listJobClockVariations, openClockVariations, type ClockVariation } from "../../lib/data/reads/clockVariations";
 
 interface Props {
   visible: boolean;
@@ -163,6 +164,10 @@ export function ScheduleJobModal({
   const [showTimePicker, setShowTimePicker] = useState<"start" | "end" | null>(null);
   const [conflictsByTechnician, setConflictsByTechnician] = useState<Record<string, number>>({});
   const [noteText, setNoteText] = useState("");
+  // 0140, a draft: a repair visit (finishing needs a note and a photo) and the variation it's for.
+  const [isRepair, setIsRepair] = useState(false);
+  const [variationId, setVariationId] = useState<string | null>(null);
+  const [variations, setVariations] = useState<ClockVariation[]>([]);
   const [saving, setSaving] = useState(false);
   // [] offline or before 0112: no warnings, the sheet works as before.
   const [leave, setLeave] = useState<ScheduleLeave[]>([]);
@@ -203,11 +208,14 @@ export function ScheduleJobModal({
     // A booking's own scheduling note (0109) reopens with it, so it can be
     // changed or cleared; a new booking starts blank.
     setNoteText(editing?.note ?? "");
+    setIsRepair(editing?.is_repair === true);
+    setVariationId(editing?.variation_id ?? null);
   }
 
   useEffect(() => {
     if (!visible) return;
     listAssignableStaff().then(setStaff).catch(() => {});
+    void listJobClockVariations(jobId).then((list) => setVariations(openClockVariations(list)));
     void loadCompanyCostCentres().then((r) => {
       setCompany(r.list);
       setCompanyOnline(r.online);
@@ -406,16 +414,23 @@ export function ScheduleJobModal({
       if (mode.kind === "edit") {
         const b = mode.booking;
         const staffId = technicianIds[0] ?? null;
-        await updateBooking(jobId, b.id, { staffId, costCenterId, columns, ...(note !== previousNote ? { note } : null) });
+        await updateBooking(jobId, b.id, {
+          staffId,
+          costCenterId,
+          columns,
+          ...(note !== previousNote ? { note } : null),
+          ...(isRepair !== (b.is_repair === true) ? { isRepair } : null),
+          ...(variationId !== (b.variation_id ?? null) ? { variationId } : null),
+        });
         const next = bookings.map((x) =>
           x.id === b.id
-            ? { ...x, staff_id: staffId, staff_name: staffName(staffId), cost_center_id: costCenterId, note, ...bookingColumns(columns) }
+            ? { ...x, staff_id: staffId, staff_name: staffName(staffId), cost_center_id: costCenterId, note, is_repair: isRepair, variation_id: variationId, ...bookingColumns(columns) }
             : x
         );
         onBookingsChanged?.(next.sort((a, c) => a.starts_at.localeCompare(c.starts_at)));
       } else {
         const people = technicianIds.length > 0 ? [...new Set(technicianIds)] : [null];
-        const { ids } = await addBookings(jobId, technicianIds, columns, costCenterId, note);
+        const { ids } = await addBookings(jobId, technicianIds, columns, costCenterId, note, { isRepair, variationId });
         const added: JobBooking[] = ids.map((id, i) => ({
           id,
           job_id: jobId,
@@ -423,6 +438,8 @@ export function ScheduleJobModal({
           staff_name: staffName(people[i]),
           cost_center_id: costCenterId,
           note,
+          is_repair: isRepair,
+          variation_id: variationId,
           ...bookingColumns(columns),
         }));
         onBookingsChanged?.([...bookings, ...added].sort((a, c) => a.starts_at.localeCompare(c.starts_at)));
@@ -814,6 +831,43 @@ export function ScheduleJobModal({
               ? "Shown at the top of the job to the technician booked, until this booking is over. Also kept in the job's Notes."
               : "Posted to this job's Notes tab, visible to everyone assigned."}
           </Text>
+          {isBookings ? (
+            <View style={{ gap: 8, marginTop: 8 }}>
+              <TouchableOpacity
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isRepair }}
+                style={styles.allDayRow}
+                onPress={() => setIsRepair((v) => !v)}
+              >
+                <Ionicons name={isRepair ? "checkbox" : "square-outline"} size={20} color={isRepair ? colors.blue600 : colors.slate400} />
+                <Text style={styles.allDayText}>Repair visit</Text>
+              </TouchableOpacity>
+              <Text style={styles.hint}>They must write what they fixed and take a photo before they can finish.</Text>
+              {variations.length > 0 ? (
+                <>
+                  <Text style={styles.label}>For a variation?</Text>
+                  <View style={styles.extraChips}>
+                    {[null, ...variations].map((v) => {
+                      const id = v?.id ?? null;
+                      const on = variationId === id;
+                      return (
+                        <TouchableOpacity
+                          key={id ?? "none"}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: on }}
+                          style={[styles.extraChip, on && styles.extraChipOn]}
+                          onPress={() => setVariationId(id)}
+                        >
+                          <Text style={[styles.extraChipText, on && styles.extraChipTextOn]}>{v ? v.name : "No — stage work"}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                  <Text style={styles.hint}>Their clock-on picks this variation, so the time goes on it.</Text>
+                </>
+              ) : null}
+            </View>
+          ) : null}
         </View>
       )}
 
@@ -825,6 +879,10 @@ export function ScheduleJobModal({
             {allDay ? " · All day" : ""}
           </Text>
           <Text style={styles.confirmLine}>Cost centre: {costCentreName(costCenterId) ?? "—"}</Text>
+          {isBookings && isRepair ? <Text style={styles.confirmLine}>Repair visit — note and photo needed to finish</Text> : null}
+          {isBookings && variationId ? (
+            <Text style={styles.confirmLine}>Variation: {variations.find((v) => v.id === variationId)?.name ?? "on this job"}</Text>
+          ) : null}
           {isBookings && noteText.trim() ? (
             <Text style={styles.confirmLine} numberOfLines={3}>
               Note: {noteText.trim()}
@@ -865,7 +923,20 @@ const styles = StyleSheet.create({
   label: { fontSize: 12, fontWeight: "700", color: colors.slate500, textTransform: "uppercase", marginBottom: 6 },
   selector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, backgroundColor: colors.bg },
   selectorText: { fontSize: 14, color: colors.slate900, fontWeight: "500" },
-  allDayRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  allDayRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: MIN_TOUCH },
+  extraChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  extraChip: {
+    minHeight: MIN_TOUCH,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  extraChipOn: { backgroundColor: colors.blue600, borderColor: colors.blue600 },
+  extraChipText: { fontSize: 14, color: colors.slate700 },
+  extraChipTextOn: { color: "#fff", fontWeight: "600" },
   allDayText: { fontSize: 14, fontWeight: "600", color: colors.slate700 },
   confirmBox: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 14, gap: 4 },
   confirmTech: { fontSize: 15, fontWeight: "700", color: colors.slate900 },

@@ -29,7 +29,7 @@ export interface Signoff {
     note: string;
     stages: { id: string; name: string }[];
     /** "Someone needs to come back" — sent to the office (0138, a draft until applied). */
-    returnVisit?: { reason: string; wantedOn: string | null; note: string | null } | null;
+    returnVisit?: { reason: string; wantedOn: string | null; note: string | null; poNeeded?: boolean } | null;
   }): Promise<{ clockedOut: boolean; synced: boolean }>;
   /** Customer not on site: the technician completes the job, no signature. */
   completeAsTechnician(input: {

@@ -54,7 +54,7 @@ export function JobTodayCard({
   /** Not the job's last day: the last step is Finish for today, not Sign off. */
   multiDay?: boolean;
   scheduledCostCenterId: string | null;
-  myBookings: BookingWindow[] | null;
+  myBookings: (BookingWindow & { variation_id?: string | null })[] | null;
   onGo: (tab: Tab) => void;
 }) {
   const timeClock = useTimeClock();

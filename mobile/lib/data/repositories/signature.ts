@@ -159,7 +159,7 @@ export class SignatureRepository {
     note: string;
     stages: { id: string; name: string }[];
     /** "Someone needs to come back" (0138, a draft until applied). */
-    returnVisit?: { reason: string; wantedOn: string | null; note: string | null } | null;
+    returnVisit?: { reason: string; wantedOn: string | null; note: string | null; poNeeded?: boolean } | null;
   }): Promise<void> {
     await this.outbox.enqueue({
       kind: "write",
@@ -193,6 +193,7 @@ export class SignatureRepository {
           reason: input.returnVisit.reason,
           wantedOn: input.returnVisit.wantedOn,
           note: input.returnVisit.note,
+          ...(input.returnVisit.poNeeded ? { poNeeded: true } : {}),
         },
         status: "pending",
         attempts: 0,

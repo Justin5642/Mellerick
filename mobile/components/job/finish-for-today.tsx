@@ -11,6 +11,7 @@ import {
   nextWorkingDay,
   validateReturnRequest,
   wantedOnLabel,
+  PO_NEEDED_LABEL,
   type ReturnReason,
 } from "../../lib/returnVisit";
 
@@ -29,10 +30,16 @@ export function FinishForToday({
   jobId,
   currentUserId,
   onFinished,
+  beforeFinish,
+  afterFinish,
 }: {
   jobId: string;
   currentUserId: string;
   onFinished?: () => void;
+  /** A sentence when something must be done first (blocks the finish), else null. */
+  beforeFinish?: () => string | null;
+  /** Runs after the day is recorded (e.g. queue the repair report). */
+  afterFinish?: () => Promise<void>;
 }) {
   const signoff = useSignoff();
   const [note, setNote] = useState("");
@@ -46,22 +53,33 @@ export function FinishForToday({
   const [wantedOn, setWantedOn] = useState<string | null>(day1);
   const [returnNote, setReturnNote] = useState("");
   const [returnError, setReturnError] = useState<string | null>(null);
+  const [poNeeded, setPoNeeded] = useState(false);
+  const [blockedMsg, setBlockedMsg] = useState<string | null>(null);
 
   async function finish() {
     if (saving || !signoff.ready) return;
-    let returnVisit: { reason: string; wantedOn: string | null; note: string | null } | null = null;
+    // What the job needs first (a camera report, a repair report — ../../lib/finishChecks.ts).
+    const blocked = beforeFinish?.() ?? null;
+    if (blocked) {
+      setReturnError(null);
+      setBlockedMsg(blocked);
+      return;
+    }
+    setBlockedMsg(null);
+    let returnVisit: { reason: string; wantedOn: string | null; note: string | null; poNeeded: boolean } | null = null;
     if (comeBack) {
-      const v = validateReturnRequest({ reason: reason, wantedOn, note: returnNote });
+      const v = validateReturnRequest({ reason: reason, wantedOn, note: returnNote, poNeeded });
       if (!v.ok) {
         setReturnError(v.error);
         return;
       }
-      returnVisit = { reason: v.reason, wantedOn: v.wantedOn, note: v.note };
+      returnVisit = { reason: v.reason, wantedOn: v.wantedOn, note: v.note, poNeeded: v.poNeeded };
     }
     setReturnError(null);
     setSaving(true);
     try {
       const result = await signoff.finishForToday({ jobId, staffId: currentUserId, note, stages: [], returnVisit });
+      await afterFinish?.().catch(() => {});
       setDone({ clockedOut: result.clockedOut, returnAsked: !!returnVisit });
       onFinished?.();
     } catch (e) {
@@ -122,6 +140,16 @@ export function FinishForToday({
               </TouchableOpacity>
             ))}
           </View>
+          <TouchableOpacity
+            accessibilityRole="switch"
+            accessibilityState={{ checked: poNeeded }}
+            style={[styles.toggle, poNeeded && styles.toggleOn]}
+            onPress={() => setPoNeeded((v) => !v)}
+          >
+            <Text style={[styles.toggleText, poNeeded && styles.toggleTextOn]}>
+              {poNeeded ? "☑" : "☐"}  {PO_NEEDED_LABEL}
+            </Text>
+          </TouchableOpacity>
           <Text style={styles.label}>When?</Text>
           <View style={styles.chips}>
             {[day1, day2, null].map((d) => (
@@ -150,6 +178,11 @@ export function FinishForToday({
         </View>
       ) : null}
 
+      {blockedMsg ? (
+        <Text style={styles.error} accessibilityRole="alert">
+          {blockedMsg}
+        </Text>
+      ) : null}
       <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={finish} disabled={saving}>
         <Text style={styles.buttonText}>{saving ? "Saving..." : "Finish for today"}</Text>
       </TouchableOpacity>

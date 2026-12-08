@@ -17,6 +17,10 @@ export interface BookingPatch {
   columns?: ScheduleWindowColumns;
   /** The booking's scheduling note (0109); null clears it. */
   note?: string | null;
+  /** 0140, a draft: a repair visit. */
+  isRepair?: boolean;
+  /** 0140: the variation the booking is for; null clears it. */
+  variationId?: string | null;
 }
 
 export interface RescheduleFlags {
@@ -170,7 +174,8 @@ export class ScheduleRepository {
     staffIds: string[],
     columns: ScheduleWindowColumns,
     costCenterId: string | null,
-    note: string | null = null
+    note: string | null = null,
+    extras: { isRepair?: boolean; variationId?: string | null } = {}
   ): Promise<string[]> {
     const people: (string | null)[] = staffIds.length > 0 ? [...new Set(staffIds)] : [null];
     const ids: string[] = [];
@@ -185,6 +190,9 @@ export class ScheduleRepository {
         // Only named when there is one, so a booking without a note writes
         // exactly what it did before 0109 (see optionalColumns.ts).
         ...(note ? { note } : null),
+        // 0140: named only when set (optionalColumns.ts drops them before 0140).
+        ...(extras.isRepair ? { is_repair: true } : null),
+        ...(extras.variationId ? { variation_id: extras.variationId } : null),
       });
       ids.push(rowId);
     }
@@ -198,6 +206,8 @@ export class ScheduleRepository {
     if (patch.costCenterId !== undefined) payload.cost_center_id = patch.costCenterId;
     if (patch.columns) Object.assign(payload, bookingColumns(patch.columns));
     if (patch.note !== undefined) payload.note = patch.note;
+    if (patch.isRepair !== undefined) payload.is_repair = patch.isRepair;
+    if (patch.variationId !== undefined) payload.variation_id = patch.variationId;
     if (Object.keys(payload).length === 0) return;
     const opId = await this.writeBooking("update", bookingId, payload);
     await this.syncCalendar(jobId, opId);
