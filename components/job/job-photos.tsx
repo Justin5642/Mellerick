@@ -153,6 +153,7 @@ export function JobPhotos({ jobId, photos, onUpdate, currentUserId, readOnly = f
     // says otherwise. On a job where photos are the evidence of what was done,
     // the technician has no reason to look again.
     const failed: string[] = [];
+    const reasons = new Set<string>();
     // An iPhone HEIC this browser couldn't convert to JPEG (told once per batch).
     let heicKept = false;
     const uploadOne = async (original: File) => {
@@ -162,7 +163,12 @@ export function JobPhotos({ jobId, photos, onUpdate, currentUserId, readOnly = f
       if (heicNotConverted(original, file)) heicKept = true;
       const path = `${jobId}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
       const { error: uploadError } = await supabase.storage.from("job-photos").upload(path, file);
-      if (uploadError) { failed.push(original.name); return; }
+      if (uploadError) {
+        console.error("job-photos: upload refused", path, uploadError);
+        failed.push(original.name);
+        reasons.add(userMessage(uploadError, "The file couldn't be sent."));
+        return;
+      }
 
       const row = { job_id: jobId, uploaded_by: currentUserId, storage_path: path, photo_type: photoType };
       const folder = folderValue(uploadFolder);
@@ -184,7 +190,8 @@ export function JobPhotos({ jobId, photos, onUpdate, currentUserId, readOnly = f
     const { data } = await supabase.from("job_photos").select("*, profiles(full_name)").eq("job_id", jobId).order("created_at", { ascending: false });
     onUpdate(data ?? []);
     if (failed.length) {
-      toast.error(`${failed.length} photo(s) did not save: ${failed.join(", ")}. Please try again.`);
+      const why = reasons.size ? ` ${[...reasons].join(" ")}` : " Please try again.";
+      toast.error(`${failed.length} photo(s) did not save: ${failed.join(", ")}.${why}`);
     } else {
       toast.success(files.length === 1 ? "Photo uploaded" : `${files.length} photos uploaded`);
     }

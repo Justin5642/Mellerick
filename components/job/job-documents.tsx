@@ -115,7 +115,11 @@ export function JobDocuments({ jobId, documents, onUpdate, currentUserId, isOffi
     for (const file of files) {
       const path = `${jobId}/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
       const { error: uploadError } = await supabase.storage.from("job-documents").upload(path, file);
-      if (uploadError) { toast.error(`Failed to upload ${file.name}`); continue; }
+      if (uploadError) {
+        console.error("job-documents: upload refused", path, uploadError);
+        toast.error(`Failed to upload ${file.name}: ${userMessage(uploadError, "the file couldn't be sent.")}`);
+        continue;
+      }
 
       const row = {
         job_id: jobId,

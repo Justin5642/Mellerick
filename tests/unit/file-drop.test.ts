@@ -114,3 +114,33 @@ describe("images dragged from another page without a file", () => {
     expect(droppedOnlyALink(null, null)).toBe(false);
   });
 });
+
+import { fileTypeFor, unreadableMessage } from "@/lib/file-drop";
+
+describe("fileTypeFor — a dropped file with no type gets one from its name", () => {
+  it("keeps the type the browser gave", () => {
+    expect(fileTypeFor({ name: "a.jpg", type: "image/png" })).toBe("image/png");
+  });
+  it("fills it in from the extension, any case", () => {
+    expect(fileTypeFor({ name: "60e221c7-c609-4e87-bc26-f09071b03d51.jpg", type: "" })).toBe("image/jpeg");
+    expect(fileTypeFor({ name: "Plan.PDF", type: "" })).toBe("application/pdf");
+    expect(fileTypeFor({ name: "photo.HEIC", type: "" })).toBe("image/heic");
+  });
+  it("falls back to a generic binary type, never text/plain", () => {
+    expect(fileTypeFor({ name: "noext", type: "" })).toBe("application/octet-stream");
+  });
+});
+
+describe("unreadableMessage", () => {
+  it("says nothing when every file was read", () => {
+    expect(unreadableMessage([])).toBeNull();
+  });
+  it("names the file and says what to do", () => {
+    const m = unreadableMessage(["a.jpg"])!;
+    expect(m).toContain("a.jpg");
+    expect(m).toMatch(/Save it to your computer first/);
+  });
+  it("counts several", () => {
+    expect(unreadableMessage(["a", "b", "c", "d"])).toContain("4 files (a, b, c…)");
+  });
+});

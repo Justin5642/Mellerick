@@ -14,11 +14,13 @@ import { cn } from "@/lib/utils";
 import {
   dragHasFiles,
   droppedOnlyALink,
+  fileTypeFor,
   inlineImageUrls,
   pasteTargetIsEditable,
   pastedFileName,
   rejectionMessage,
   splitAcceptedFiles,
+  unreadableMessage,
 } from "@/lib/file-drop";
 
 // A drag that started on this page (a link, an image, a schedule card) is not
@@ -35,6 +37,28 @@ function isUploadDrag(types: readonly string[]): boolean {
   // An image dragged from another tab that the browser won't hand over as a
   // file still arrives as a link; accept the drop so we can say what to do.
   return !dragStartedHere && Array.from(types).includes("text/uri-list");
+}
+
+// A dropped File is only a handle: the browser reads it when it is uploaded,
+// which (after resizing, or behind other uploads) can be seconds later. A file
+// dragged from a browser download, an email, another tab or a OneDrive / iCloud
+// placeholder can by then refuse to be read, and the upload fails with no
+// reason — while the same file picked with Upload works. So a drop is read into
+// memory straight away, and given a type from its name when it came with none.
+async function readDroppedFiles(files: File[]): Promise<{ ready: File[]; unreadable: string[] }> {
+  const results = await Promise.all(files.map(async (f) => {
+    try {
+      const bytes = await f.arrayBuffer();
+      if (bytes.byteLength === 0 && f.size > 0) return null;
+      return new File([bytes], f.name, { type: fileTypeFor(f), lastModified: f.lastModified });
+    } catch {
+      return null;
+    }
+  }));
+  const ready: File[] = [];
+  const unreadable: string[] = [];
+  results.forEach((r, i) => (r ? ready.push(r) : unreadable.push(files[i].name)));
+  return { ready, unreadable };
 }
 
 async function dataUrlToFile(url: string, index: number): Promise<File | null> {
@@ -126,7 +150,15 @@ export function FileDropZone({ onFiles, accept, hint, label = "Drop files to upl
     if (disabled) return;
     const dt = e.dataTransfer;
     const files = Array.from(dt.files ?? []);
-    if (files.length) return deliver(files);
+    if (files.length) {
+      // Folders arrive as empty, typeless entries: leave them for
+      // splitAcceptedFiles to refuse by name rather than "couldn't read".
+      const folders = files.filter((f) => f.size === 0 && !f.type && !/\.[a-z0-9]{1,8}$/i.test(f.name));
+      const { ready, unreadable } = await readDroppedFiles(files.filter((f) => !folders.includes(f)));
+      const problem = unreadableMessage(unreadable);
+      if (problem) toast.error(problem);
+      return deliver([...ready, ...folders]);
+    }
     // No file handed over: an inline (data:) image can still be rebuilt here.
     const uriList = dt.getData("text/uri-list");
     const html = dt.getData("text/html");

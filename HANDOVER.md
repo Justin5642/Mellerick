@@ -455,6 +455,16 @@ on", and "Photos or adding docs — can't drag & drop".
   `pasted-….png`, a PDF + a .txt dropped on Documents with Drainage chosen
   (PDF saved to Drainage, .txt refused), Find this address → pick → pin and
   coordinates moved; an Approximate pick recentred and left the pin.
+- **Drops are read at once (8 Dec 2026; no migration).** A photo dropped on
+  Photos/Documents failed ("did not save" / "Failed to upload") while the same
+  file worked through Upload: a file dragged from a browser download, email,
+  another tab or a OneDrive/iCloud placeholder can refuse to be read by the time
+  the upload runs, and may arrive with no type. `FileDropZone` now reads each
+  dropped file into memory straight away, fills a missing type from its name
+  (`fileTypeFor`, `lib/file-drop.ts`), and names any it couldn't read with
+  "save it to your computer first" (`unreadableMessage`). The Photos and
+  Documents upload toasts now give the reason (`userMessage`). Not checked in a
+  browser.
 
 **Job folders for documents AND photos (24 Nov 2026; migration `0116` applied 2026-11-25; PowerSync streams to redeploy).**
 Justin: the 0114 document folders (Site Documents / Drainage / Plumbing /
