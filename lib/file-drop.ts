@@ -117,3 +117,31 @@ export function droppedOnlyALink(uriList: string | null | undefined, html: strin
   const hasImg = /<img[^>]+src\s*=\s*["']https?:/i.test(html ?? "");
   return hasLink || hasImg;
 }
+
+const TYPE_BY_EXT: Record<string, string> = {
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp",
+  heic: "image/heic", heif: "image/heif", bmp: "image/bmp", pdf: "application/pdf",
+  doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  csv: "text/csv", txt: "text/plain", dwg: "application/acad", mp4: "video/mp4", mov: "video/quicktime",
+};
+
+/**
+ * The type a dropped file should be uploaded as. A file dragged out of a browser
+ * download, an email or another app often arrives with no type at all; uploaded
+ * like that, Storage saves it as text/plain and the photo never displays (or the
+ * bucket refuses it). The file picker always fills the type in from the name, so
+ * a drop now does the same.
+ */
+export function fileTypeFor(file: { name: string; type: string }): string {
+  if (file.type) return file.type;
+  const ext = /\.([a-z0-9]{1,8})$/i.exec(file.name)?.[1]?.toLowerCase();
+  return (ext && TYPE_BY_EXT[ext]) || "application/octet-stream";
+}
+
+/** "Couldn't read 1234.jpg — …" for dropped files the browser handed over but won't let us read. */
+export function unreadableMessage(names: readonly string[]): string | null {
+  if (names.length === 0) return null;
+  const which = names.length === 1 ? names[0] || "That file" : `${names.length} files (${names.slice(0, 3).join(", ")}${names.length > 3 ? "…" : ""})`;
+  return `Couldn't read ${which} — it may still be in OneDrive / iCloud or a browser download. Save it to your computer first, then drop it or use Upload.`;
+}
