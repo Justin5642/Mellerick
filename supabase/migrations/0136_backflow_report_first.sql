@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Backflow: log a test from a photo of the signed report.
 --
--- STATUS: DRAFT — not applied. Paste this file into the Supabase SQL editor, then
+-- STATUS: applied 2026-12-08 (gate test passed). Was: Paste this file into the Supabase SQL editor, then
 -- supabase/tests/0136_backflow_report_first_test.sql, and trust only its final
 -- "0136 PASSED" row. Then change this line to applied, add the ledger row
 -- ('0136','backflow_report_first') and regenerate types. THEN redeploy the

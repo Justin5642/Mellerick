@@ -2,7 +2,7 @@
 -- Return visit requests — a technician tells the office someone needs to go
 -- back to the site.
 --
--- STATUS: DRAFT — not applied. Paste this file into the Supabase SQL editor,
+-- STATUS: applied 2026-12-08 (gate test passed). Was: Paste this file into the Supabase SQL editor,
 -- then supabase/tests/0138_return_visit_requests_test.sql, and trust only its
 -- final "0138 PASSED" row. Then change this line to applied and add the ledger
 -- row ('0138','return_visit_requests'). No PowerSync redeploy (in no stream).
