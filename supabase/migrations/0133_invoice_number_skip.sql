@@ -1,7 +1,9 @@
 -- ============================================================================
 -- Invoice numbers: skip forward 1,000 (Justin, 2 Dec 2026).
 --
--- STATUS: DRAFT — not applied. Paste this file into the Supabase SQL editor,
+-- STATUS: DRAFT — SUPERSEDED, not applied; do not paste. On 8 Dec 2026 the sequence was set
+-- by hand so the next app invoice is 28000 (comment stamped '0133 skipped forward …',
+-- so a paste of this file would do nothing and its test would fail). Was: Paste this file into the Supabase SQL editor,
 -- then supabase/tests/0133_invoice_number_skip_test.sql, and trust only its
 -- final "0133 PASSED" row. Then change this line to applied and add the ledger
 -- row ('0133','invoice_number_skip'). No PowerSync redeploy, no type change.

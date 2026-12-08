@@ -2,7 +2,7 @@
 -- Credit notes to builders — when a builder takes something off their PO after
 -- we've invoiced it.
 --
--- STATUS: DRAFT — not applied. Paste this file into the Supabase SQL editor,
+-- STATUS: applied 2026-12-08 (gate test passed). Was: Paste this file into the Supabase SQL editor,
 -- then supabase/tests/0139_invoice_credit_notes_test.sql, and trust only its
 -- final "0139 PASSED" row. Then change this line to applied and add the ledger
 -- row ('0139','invoice_credit_notes'). No PowerSync redeploy (in no stream).
