@@ -1,7 +1,7 @@
 -- ============================================================================
 -- job-documents uploads: only into jobs you can manage.
 --
--- STATUS: DRAFT — not applied. Paste this file into the Supabase SQL editor,
+-- STATUS: applied 2026-12-08 (gate test passed). Was: Paste this file into the Supabase SQL editor,
 -- then supabase/tests/0135_job_documents_insert_scope_test.sql, and trust only
 -- its final "0135 PASSED" row. Then change this line to applied, add the
 -- ledger row

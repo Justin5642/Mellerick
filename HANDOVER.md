@@ -608,7 +608,7 @@ accessible from within the app".
   documents on their jobs; storage INSERT in `job-documents` is open to any
   signed-in user for non-money paths (0047 — there was **no** per-job restrictive
   INSERT on storage, only UPDATE/DELETE, 0074), which is why the path is chosen
-  by the server and checked again on complete. **0135 (DRAFT, 3 Dec 2026)
+  by the server and checked again on complete. **0135 (applied 2026-12-08)
   closes it:** see "job-documents uploads only on your own jobs" below. Technicians READ every
   non-office-only `job_documents` row of every job (0065/0117; limited accounts
   only their own, 0110).
@@ -667,7 +667,7 @@ accessible from within the app".
   move or delete documents on the phone; no resumable uploads (a dropped
   connection restarts the file).
 
-**Backflow: log a test from a photo of the signed report (4 Dec 2026; migration `0136` DRAFT; PowerSync streams to redeploy after it; web + a small phone change, NEXT PHONE BUILD).**
+**Backflow: log a test from a photo of the signed report (4 Dec 2026; migration `0136` applied 2026-12-08, gate test passed; PowerSync streams redeployed; web + a small phone change, NEXT PHONE BUILD).**
 From the office: saving a test failed because Customer was required (Site stayed greyed out without one) and the
 Water Authority Property No. was required but is blank on the paper reports; there was no owner contact; and nobody
 was told when a device came due.
@@ -772,7 +772,7 @@ orders … something very neat and easily to track and transparent". Office/admi
 - **Before 0139:** the card says credit notes aren't switched on; issuing answers 409; the list page says so; PO
   states read no credits.
 
-**"Someone needs to come back" from Finish for today (4 Dec 2026; migration `0138` DRAFT; no PowerSync change; NEXT PHONE BUILD + web).**
+**"Someone needs to come back" from Finish for today (4 Dec 2026; migration `0138` applied 2026-12-08, gate test passed; no PowerSync change; NEXT PHONE BUILD + web).**
 Justin: "a function so the technicians can let the office know that someone needs to return to that site the next day".
 - **Phone** (`mobile/components/job/finish-for-today.tsx`): Finish for today has a **Someone needs to come back** tick box →
   why (Not finished / Waiting on materials / Inspection / test to do / Weather stopped work / Other — Other needs a note),
@@ -799,7 +799,7 @@ Justin: "a function so the technicians can let the office know that someone need
 - **Before 0138:** the route answers 409, so a queued request from the phone retries and ends as a reported dead letter (the
   day note itself still saves); the Schedule card doesn't show. Not checked in a browser or on a device.
 
-**Site Docs folder; a long booking note no longer freezes the phone's job screen (3 Dec 2026; migration `0134` DRAFT; NEXT PHONE BUILD).**
+**Site Docs folder; a long booking note no longer freezes the phone's job screen (3 Dec 2026; migration `0134` applied 2026-12-08, gate test passed; NEXT PHONE BUILD).**
 From the office's notebook list.
 - **Site Docs** — a folder for documents AND photos, right after Plans (`lib/document-folders.ts`, copied to
   `mobile/lib/documentFolders.ts`; Repairs already came with 0126). Key `site_docs` — NEW, not 0114's
@@ -820,7 +820,7 @@ From the office's notebook list.
   (e.g. by `backfill-recent-simpro-jobs.mjs`) have none until it is run again. Run
   `scripts/audit-job-documents.mjs` afterwards so priced Simpro attachments are made office-only.
 
-**job-documents uploads only on your own jobs (3 Dec 2026; migration `0135` DRAFT; no app change, no PowerSync redeploy).**
+**job-documents uploads only on your own jobs (3 Dec 2026; migration `0135` applied 2026-12-08, gate test passed; no app change, no PowerSync redeploy).**
 0047 left INSERT into the `job-documents` bucket open to any signed-in user for any non-money key, and 0074 scoped
 only UPDATE/DELETE to the job — so a technician could put a file under any job's folder (or no job at all) straight
 through the Storage API with the anon key. **`0135_job_documents_insert_scope.sql`** adds a RESTRICTIVE insert
@@ -2261,7 +2261,7 @@ assigned to attend", and "a percentage … of efficiency of logging on and off".
   `lib/staff-attendance-report.ts`, tested in `tests/unit/staff-attendance-report.test.ts`.
   Not checked in a browser.
 
-**Licences: PDFs and certificates (4 Dec 2026; migration `0137` DRAFT; web only; no PowerSync change).**
+**Licences: PDFs and certificates (4 Dec 2026; migration `0137` applied 2026-12-08, gate test passed; web only; no PowerSync change).**
 Jackie (office): "change it in the app so a photo or PDF can be uploaded … some are just certificates too, so
 update to populate this type of info" (a Statement of Attainment from a training organisation).
 - **Photo or PDF.** The Add / Renew licence form's file picker takes a photo or a PDF (no `capture`, so a phone
@@ -5512,11 +5512,6 @@ a shippable release.
 | **Staff licences: check it** | Justin | `0129` applied 2026-12-02 and recorded in the ledger. Log in as a technician and confirm My Licences shows only your own and Licences says it is for admins. Check the admins' `profiles.email` (the Monday summary goes there). |
 | **Password minimum 8** | Justin | Supabase dashboard → Authentication → Providers/Policies → Minimum password length = 8 (the website now asks for 8). |
 | **Rework bookings and search speed** | — | `0131` and `0132` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
-| **Site Docs folder (0134)** | Justin | Paste `supabase/migrations/0134_site_docs_folder.sql`, then `supabase/tests/0134_site_docs_folder_test.sql`; trust only `0134 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0134','site_docs_folder') on conflict do nothing;` |
-| **job-documents upload lock (0135)** | Justin | Paste `supabase/migrations/0135_job_documents_insert_scope.sql`, then `supabase/tests/0135_job_documents_insert_scope_test.sql`; trust only `0135 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0135','job_documents_insert_scope') on conflict do nothing;` |
-| **Backflow from the report photo (0136)** | Justin | Paste `supabase/migrations/0136_backflow_report_first.sql`, then `supabase/tests/0136_backflow_report_first_test.sql`; trust only `0136 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0136','backflow_report_first') on conflict do nothing;` Then redeploy the PowerSync streams (docs/powersync-deploy.md). The 30-day reminder goes to active office + admin `profiles.email`. |
-| **Licence PDFs and certificates (0137)** | Justin | Paste `supabase/migrations/0137_licence_pdf_certificates.sql`, then `supabase/tests/0137_licence_pdf_certificates_test.sql` (needs an active technician); trust only `0137 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0137','licence_pdf_certificates') on conflict do nothing;` |
-| **Return visit requests (0138)** | Justin | Paste `supabase/migrations/0138_return_visit_requests.sql`, then `supabase/tests/0138_return_visit_requests_test.sql` (needs an active technician and office/admin); trust only `0138 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0138','return_visit_requests') on conflict do nothing;` Then the web deploy and the next phone build. |
 | **Simpro attachments** | Justin | Run `node --env-file=.env.local scripts/sync-simpro-attachments.mjs` (dry run), then with `--commit`; then `scripts/audit-job-documents.mjs`. Needs the Simpro token and service-role key in `.env.local`. |
 | **Supervisor on jobs** | — | `0130` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |

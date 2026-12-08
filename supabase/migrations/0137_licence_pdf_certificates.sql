@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Staff licences: PDFs and certificates (Statements of Attainment).
 --
--- STATUS: DRAFT — not applied. Paste this file into the Supabase SQL editor, then
+-- STATUS: applied 2026-12-08 (gate test passed). Was: Paste this file into the Supabase SQL editor, then
 -- supabase/tests/0137_licence_pdf_certificates_test.sql, and trust only its
 -- final "0137 PASSED" row. Then change this line to applied and add the ledger
 -- row ('0137','licence_pdf_certificates'). No PowerSync change (licences are in
