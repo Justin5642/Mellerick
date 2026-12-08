@@ -719,7 +719,7 @@ was told when a device came due.
 - **Apply order:** paste 0136 → paste its test, trust only `0136 PASSED` → mark applied, ledger row
   `('0136','backflow_report_first')` → **redeploy the PowerSync streams** → deploy the web → next phone build.
 
-**Credit notes to builders (7 Dec 2026; migration `0139` DRAFT; web only; no PowerSync change).**
+**Credit notes to builders (7 Dec 2026; migration `0139` applied 2026-12-08, gate test passed; web only; no PowerSync change).**
 Justin: "Sometimes we have to supply credit notes for our builders when they delete something off our purchase
 orders … something very neat and easily to track and transparent". Office/admin only throughout (money).
 - **Issue one from the invoice** (`components/invoice/invoice-credit-notes.tsx` + `credit-note-dialog.tsx`, on every
@@ -2409,7 +2409,11 @@ rows now show the builder as billed (`billingName` — company first) and the
 Customer PO. Only invoices made in this app are searched — Simpro-era invoices
 live in Xero (the 0105 mirror has them, but this page doesn't read it).
 
-**Invoice numbers skip 1,000; Ready to Invoice opens the job and can be cleared (2 Dec 2026; migration `0133` DRAFT; web only).**
+**Invoice numbers skip 1,000; Ready to Invoice opens the job and can be cleared (2 Dec 2026; migration `0133` SUPERSEDED — never applied; web only).**
+- **Instead (8 Dec 2026, Justin — "a bit of crossover"):** the sequence was set by hand in the SQL editor so the
+  next app invoice is **28000** (`setval(…, 27999, true)`, refused if any invoice was already ≥ 28000) and its
+  comment stamped `0133 skipped forward to 27999 …`, so pasting 0133 now does nothing. Don't paste 0133 or add
+  its ledger row (its test expects a +1,000 jump). Invoices keyed straight into Xero must stay below 28000.
 Justin: "overlap with same invoice numbers … skip forward 1,000 invoices", "click on the job instead of just
 create invoice", and "some of them are saying not invoiced that are invoiced".
 - **`0133_invoice_number_skip.sql`:** sets the `invoices.invoice_number` serial to the greatest of its current
@@ -5508,13 +5512,11 @@ a shippable release.
 | **Staff licences: check it** | Justin | `0129` applied 2026-12-02 and recorded in the ledger. Log in as a technician and confirm My Licences shows only your own and Licences says it is for admins. Check the admins' `profiles.email` (the Monday summary goes there). |
 | **Password minimum 8** | Justin | Supabase dashboard → Authentication → Providers/Policies → Minimum password length = 8 (the website now asks for 8). |
 | **Rework bookings and search speed** | — | `0131` and `0132` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
-| **Invoice numbers +1,000 (0133)** | Justin | Paste `supabase/migrations/0133_invoice_number_skip.sql`, then `supabase/tests/0133_invoice_number_skip_test.sql`; trust only `0133 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0133','invoice_number_skip') on conflict do nothing;` Paste it once — a second paste does nothing. |
 | **Site Docs folder (0134)** | Justin | Paste `supabase/migrations/0134_site_docs_folder.sql`, then `supabase/tests/0134_site_docs_folder_test.sql`; trust only `0134 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0134','site_docs_folder') on conflict do nothing;` |
 | **job-documents upload lock (0135)** | Justin | Paste `supabase/migrations/0135_job_documents_insert_scope.sql`, then `supabase/tests/0135_job_documents_insert_scope_test.sql`; trust only `0135 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0135','job_documents_insert_scope') on conflict do nothing;` |
 | **Backflow from the report photo (0136)** | Justin | Paste `supabase/migrations/0136_backflow_report_first.sql`, then `supabase/tests/0136_backflow_report_first_test.sql`; trust only `0136 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0136','backflow_report_first') on conflict do nothing;` Then redeploy the PowerSync streams (docs/powersync-deploy.md). The 30-day reminder goes to active office + admin `profiles.email`. |
 | **Licence PDFs and certificates (0137)** | Justin | Paste `supabase/migrations/0137_licence_pdf_certificates.sql`, then `supabase/tests/0137_licence_pdf_certificates_test.sql` (needs an active technician); trust only `0137 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0137','licence_pdf_certificates') on conflict do nothing;` |
 | **Return visit requests (0138)** | Justin | Paste `supabase/migrations/0138_return_visit_requests.sql`, then `supabase/tests/0138_return_visit_requests_test.sql` (needs an active technician and office/admin); trust only `0138 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0138','return_visit_requests') on conflict do nothing;` Then the web deploy and the next phone build. |
-| **Credit notes to builders (0139)** | Justin | Paste `supabase/migrations/0139_invoice_credit_notes.sql`, then `supabase/tests/0139_invoice_credit_notes_test.sql` (needs an active technician and office/admin); trust only `0139 PASSED`. Ledger: `insert into supabase_migrations.schema_migrations (version,name) values ('0139','invoice_credit_notes') on conflict do nothing;` Web only — no PowerSync redeploy. |
 | **Simpro attachments** | Justin | Run `node --env-file=.env.local scripts/sync-simpro-attachments.mjs` (dry run), then with `--commit`; then `scripts/audit-job-documents.mjs`. Needs the Simpro token and service-role key in `.env.local`. |
 | **Supervisor on jobs** | — | `0130` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |
