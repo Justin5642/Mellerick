@@ -27,6 +27,18 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { CheckCircle2, RotateCcw, Save, Mic, AlertTriangle, Loader2 } from "lucide-react";
 import { userMessage } from "@/lib/user-message";
+import {
+  CAMERA_REPORT_FOLDER,
+  CAMERA_REPORT_NEEDED,
+  cameraStagesAmong,
+  clockedOnFinishedStage,
+  hasCameraReportOn,
+  repairBookedOn,
+  repairReportNote,
+  repairReportProblem,
+  REPAIR_REPORT_SOURCE,
+  type RepairBooking,
+} from "@/lib/finish-checks";
 import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
 interface Props {
@@ -35,7 +47,7 @@ interface Props {
   existingSignature?: string | null;
   voiceReportTranscript?: string | null;
   /** The signer's own bookings on this job, to pre-tick today's stage. */
-  myBookings?: StageBooking[];
+  myBookings?: (StageBooking & { is_repair?: boolean | null })[];
 }
 
 type OkPlan = Extract<CompletionPlan, { ok: true }>;
@@ -55,6 +67,11 @@ export function JobSignature({ jobId, currentUserId, existingSignature, voiceRep
   const [stagesError, setStagesError] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [stagesOnly, setStagesOnly] = useState<OkPlan | null>(null);
+  // What must be in first (Justin's notebook, 8 Dec 2026; lib/finish-checks.ts).
+  const [openCc, setOpenCc] = useState<string | null>(null);
+  const [cameraToday, setCameraToday] = useState<boolean | null>(null);
+  const [photosToday, setPhotosToday] = useState(0);
+  const [repairNote, setRepairNote] = useState("");
 
   const supabase = createClient();
 
@@ -77,6 +94,7 @@ export function JobSignature({ jobId, currentUserId, existingSignature, voiceRep
           .maybeSingle();
         if (!live) return;
         setStages(body.stages);
+        setOpenCc(open?.cost_center_id ?? null);
         setPicked(new Set(defaultStageTicks(body.stages, myBookings, dateKeyInBusinessTZ(new Date()), open?.cost_center_id ?? null)));
       } catch {
         if (live) setStagesError(true);
@@ -89,7 +107,38 @@ export function JobSignature({ jobId, currentUserId, existingSignature, voiceRep
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId, currentUserId]);
 
+  // The camera report and today's photos, read as the signed-in user.
+  useEffect(() => {
+    let live = true;
+    const today = dateKeyInBusinessTZ(new Date());
+    void (async () => {
+      const db = createClient();
+      const [docs, photos] = await Promise.all([
+        db.from("job_documents").select("folder, created_at").eq("job_id", jobId).eq("folder", CAMERA_REPORT_FOLDER).limit(50),
+        db.from("job_photos").select("created_at").eq("job_id", jobId).order("created_at", { ascending: false }).limit(200),
+      ]);
+      if (!live) return;
+      setCameraToday(docs.error ? null : hasCameraReportOn((docs.data ?? []) as { folder: string | null; created_at: string }[], today));
+      setPhotosToday(((photos.data ?? []) as { created_at: string }[]).filter((p) => dateKeyInBusinessTZ(p.created_at) === today).length);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [jobId]);
+
   const perStage = stages !== null && completionMode(stages) === "per-stage";
+  const todayKey = dateKeyInBusinessTZ(new Date());
+  const repairNeeded =
+    repairBookedOn((myBookings ?? []) as RepairBooking[], todayKey) ||
+    clockedOnFinishedStage(openCc, (stages ?? []).map((s) => ({ id: s.id, completed_at: s.completedAt })));
+
+  /** Why these stages (or the job) can't be completed yet, or null. */
+  function finishBlock(p: OkPlan): string | null {
+    const finishStages = (stages ?? []).map((s) => ({ id: s.id, name: s.name, companyName: s.costCentre }));
+    const ids = perStage ? p.stageIds : openStages(stages).map((s) => s.id);
+    if (cameraStagesAmong(finishStages, ids).length > 0 && cameraToday !== true) return CAMERA_REPORT_NEEDED;
+    return repairNeeded ? repairReportProblem({ note: repairNote, photosToday }) : null;
+  }
   const stagesLoading = stages === null && !stagesError;
   const plan = useMemo(() => planStageCompletion(stages, picked), [stages, picked]);
 
@@ -111,6 +160,8 @@ export function JobSignature({ jobId, currentUserId, existingSignature, voiceRep
   async function confirmedPlan(technician: boolean): Promise<OkPlan | null> {
     if (stagesLoading) { toast.error("Still checking the job's stages — try again in a moment."); return null; }
     if (!plan.ok) { toast.error(plan.problem); return null; }
+    const blocked = finishBlock(plan);
+    if (blocked) { toast.error(blocked); return null; }
     if (perStage) {
       const c = stageCompletionConfirm(plan);
       const who = technician ? "\n\nSigned off in your name, without the customer." : "";
@@ -167,6 +218,13 @@ export function JobSignature({ jobId, currentUserId, existingSignature, voiceRep
    */
   async function finish(p: OkPlan, completionNote: string, signedOffBy: string): Promise<void> {
     const date = new Date().toLocaleDateString("en-AU");
+    // A repair visit's report, as its own note (0140, a draft).
+    if (repairNeeded && repairNote.trim()) {
+      const { error: repairError } = await supabase
+        .from("job_notes")
+        .insert({ job_id: jobId, author_id: currentUserId, content: repairReportNote(repairNote), source: REPAIR_REPORT_SOURCE });
+      if (repairError) toast.error("The repair report wasn't saved — add it on the Notes tab.");
+    }
     if (p.closesJob) {
       const { error: jobError } = await supabase.from("jobs").update({
         completion_notes: completionNote,
@@ -331,6 +389,24 @@ export function JobSignature({ jobId, currentUserId, existingSignature, voiceRep
             <p className="flex items-center gap-2 text-sm font-medium text-amber-700">
               <AlertTriangle className="w-4 h-4" />{STAGES_UNCHECKED_WARNING}
             </p>
+          )}
+          {repairNeeded && (
+            <div className="space-y-1.5 rounded-md border border-orange-200 bg-orange-50 p-3">
+              <Label htmlFor="repair-note">What did you repair? (required — this is a repair visit)</Label>
+              <textarea
+                id="repair-note"
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                rows={3}
+                value={repairNote}
+                onChange={(e) => setRepairNote(e.target.value)}
+                placeholder="e.g. Replaced the cracked junction at the boundary trap"
+              />
+              <p className="text-xs text-slate-600">
+                {photosToday > 0
+                  ? `${photosToday} photo${photosToday === 1 ? "" : "s"} taken today ✓`
+                  : "Add at least one photo of the repair (Photos tab, Repairs folder) before finishing."}
+              </p>
+            </div>
           )}
           {perStage && (
             <div className="space-y-2">

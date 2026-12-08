@@ -5,7 +5,7 @@ import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, MIN_TOUCH } from "../../lib/theme";
 import { KeyboardSheet } from "../KeyboardSheet";
-import { manualClockOnCostCentre, type BookingWindow } from "../../lib/bookings";
+import { bookedVariationAt, manualClockOnCostCentre, type BookingWindow } from "../../lib/bookings";
 import { listJobClockStages, type ClockStage } from "../../lib/data/reads/clockStages";
 import { listJobClockVariations, openClockVariations, type ClockVariation } from "../../lib/data/reads/clockVariations";
 import { startStageLabel } from "../../lib/selfStartBooking";
@@ -100,7 +100,7 @@ export function useClockOnTarget(
   currentUserId: string
 ): {
   chooseClockOn: (
-    myBookings: BookingWindow[] | null | undefined,
+    myBookings: (BookingWindow & { variation_id?: string | null })[] | null | undefined,
     scheduledCostCenterId: string | null | undefined,
     opts?: { force?: boolean }
   ) => Promise<ClockOnPick | undefined>;
@@ -143,7 +143,7 @@ export function useClockOnTarget(
   }, []);
 
   const chooseClockOn = useCallback(
-    async (myBookings: BookingWindow[] | null | undefined, scheduledCostCenterId: string | null | undefined, opts?: { force?: boolean }) => {
+    async (myBookings: (BookingWindow & { variation_id?: string | null })[] | null | undefined, scheduledCostCenterId: string | null | undefined, opts?: { force?: boolean }) => {
       // Fresh when possible (a stage may have been completed since the screen
       // opened), but never holding a clock-on up for long: at most 4 s, then
       // whatever is known (nothing known = the old rule).
@@ -162,6 +162,22 @@ export function useClockOnTarget(
       // decided the stage, or when the sheet opens anyway.
       const repairOptions = (stages ?? []).filter((s) => !!s.completed_at);
       const mustAskRepairs = choice.kind === "use" && choice.costCenterId === null && repairOptions.length > 0;
+      // Booked for a variation (0140, a draft): the sheet opens on it, so the time goes
+      // there unless they say otherwise.
+      const bookedVariation = bookedVariationAt(myBookings, Date.now(), openVars.map((v) => v.id));
+      if (bookedVariation) {
+        return open(
+          {
+            mode: "clock-on",
+            stageOptions: choice.kind === "ask" ? (stages ?? []).filter((s) => choice.options.includes(s.id)) : [],
+            repairOptions,
+            fallbackCostCenterId: choice.kind === "use" ? choice.costCenterId : null,
+            variations: openVars,
+            currentVariationId: null,
+          },
+          `var:${bookedVariation}`
+        );
+      }
       if (choice.kind === "use" && openVars.length === 0 && !opts?.force && !mustAskRepairs) {
         return { costCenterId: choice.costCenterId, variationId: null, newVariation: null };
       }

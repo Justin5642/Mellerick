@@ -53,6 +53,14 @@ export function isMissingNoteColumn(error: { code?: string; message?: string } |
  * Postgres' undefined_table, which older versions passed through. Matched on
  * the code, never the message.
  */
+/** 0140's booking columns, read beside the rest on one job's bookings. */
+export const REPAIR_COLUMNS = "is_repair, variation_id";
+
+/** 0140 not applied: job_bookings has no is_repair / variation_id. */
+export function isMissingRepairColumns(error: { code?: string; message?: string } | null | undefined): boolean {
+  return !!error && (error.code === "42703" || error.code === "PGRST204") && /is_repair|variation_id/.test(error.message ?? "");
+}
+
 export function isMissingTable(error: { code?: string } | null | undefined): boolean {
   return !!error && (error.code === "PGRST205" || error.code === "42P01");
 }
@@ -71,6 +79,8 @@ interface RawBookingRow {
   missed_at?: string | null;
   missed_reason?: string | null;
   missed_note?: string | null;
+  is_repair?: boolean | number | null;
+  variation_id?: string | null;
 }
 
 function mapBooking(r: RawBookingRow): Booking {
@@ -89,6 +99,9 @@ function mapBooking(r: RawBookingRow): Booking {
     ...(r.missed_reason !== undefined
       ? { missed_at: r.missed_at ?? null, missed_reason: r.missed_reason ?? null, missed_note: r.missed_note ?? null }
       : {}),
+    // Repair visit / variation (0140): only when the read carried the columns.
+    ...(r.is_repair !== undefined ? { is_repair: bool(r.is_repair) ?? false } : {}),
+    ...(r.variation_id !== undefined ? { variation_id: r.variation_id ?? null } : {}),
   };
 }
 
@@ -98,7 +111,7 @@ function mapBooking(r: RawBookingRow): Booking {
 
 export const SQL_JOB_BOOKINGS = `
   SELECT b.id, b.job_id, b.staff_id, b.cost_center_id, b.starts_at, b.ends_at, b.daily, b.all_day, b.note,
-         b.missed_at, b.missed_reason, b.missed_note,
+         b.missed_at, b.missed_reason, b.missed_note, b.is_repair, b.variation_id,
          p.full_name AS staff_name
   FROM job_bookings b
   LEFT JOIN profiles p ON p.id = b.staff_id
@@ -132,7 +145,9 @@ export async function listJobBookings(jobId: string): Promise<JobBooking[] | nul
           .select(`${columns}, staff:profiles!job_bookings_staff_id_fkey(full_name)`)
           .eq("job_id", jobId)
           .order("starts_at");
-      let res = await read(`${COLUMNS}, ${NOTE_COLUMN}, ${MISSED_COLUMNS}`);
+      let res = await read(`${COLUMNS}, ${NOTE_COLUMN}, ${MISSED_COLUMNS}, ${REPAIR_COLUMNS}`);
+      // 0140 not applied: without the repair flag and variation.
+      if (isMissingRepairColumns(res.error)) res = await read(`${COLUMNS}, ${NOTE_COLUMN}, ${MISSED_COLUMNS}`);
       // 0121 not applied: without "Didn't make it"; 0109 not applied: without notes.
       if (isMissingMissedColumn(res.error)) res = await read(`${COLUMNS}, ${NOTE_COLUMN}`);
       if (isMissingNoteColumn(res.error)) res = await read(COLUMNS);

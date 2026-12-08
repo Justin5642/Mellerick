@@ -57,6 +57,13 @@ export interface JobBooking {
    * the column (readers retry without it — isMissingReworkColumn).
    */
   mistake_id?: string | null;
+  /**
+   * 0140, a draft: a repair visit — finishing it needs a note of what was done and a
+   * photo. Absent on a database without the column (isMissingRepairColumns).
+   */
+  is_repair?: boolean | null;
+  /** 0140: the variation this booking is for (job_variations); clock-on picks it. */
+  variation_id?: string | null;
 }
 
 export interface JobBookingWithNames extends JobBooking {
@@ -81,6 +88,22 @@ export const BOOKING_REWORK_COLUMN = "mistake_id";
 /** What PostgREST answers when job_bookings.mistake_id does not exist yet (0131 not applied). */
 export function isMissingReworkColumn(error: { code?: string; message?: string } | null | undefined): boolean {
   return !!error && (error.code === "42703" || error.code === "PGRST204") && /mistake_id/.test(error.message ?? "");
+}
+
+/** The repair flag and the booking's variation (0140), selected beside BOOKING_COLUMNS. */
+export const BOOKING_REPAIR_COLUMNS = "is_repair, variation_id";
+
+/** What PostgREST answers when 0140's booking columns don't exist yet. */
+export function isMissingRepairColumns(error: { code?: string; message?: string } | null | undefined): boolean {
+  return !!error && (error.code === "42703" || error.code === "PGRST204") && /is_repair|variation_id/.test(error.message ?? "");
+}
+
+/** A write without 0140's columns — the retry on a database without them. */
+export function withoutRepair<T extends { is_repair?: boolean | null; variation_id?: string | null }>(row: T): Omit<T, "is_repair" | "variation_id"> {
+  const { is_repair: _r, variation_id: _v, ...rest } = row;
+  void _r;
+  void _v;
+  return rest;
 }
 
 /** A write without its rework mistake — the retry on a database without 0131. */
@@ -266,6 +289,10 @@ export interface BookingDraft {
    * undefined = the dialog doesn't know (no 0131) — never written.
    */
   mistakeId?: string | null;
+  /** 0140: a repair visit. undefined = the dialog doesn't know (no 0140) — never written. */
+  isRepair?: boolean;
+  /** 0140: the variation the booking(s) are for. null = none; undefined = unknown — never written. */
+  variationId?: string | null;
 }
 
 export type BookingInsert = BookingWindowColumns & {
@@ -276,10 +303,13 @@ export type BookingInsert = BookingWindowColumns & {
   note?: string | null;
   /** Only present when there is one (0131). */
   mistake_id?: string | null;
+  /** Only present when set (0140). */
+  is_repair?: boolean;
+  variation_id?: string | null;
 };
 export type BookingUpdate = {
   id: string;
-  patch: Partial<BookingWindowColumns> & { staff_id?: string | null; cost_center_id?: string | null; note?: string | null; mistake_id?: string | null };
+  patch: Partial<BookingWindowColumns> & { staff_id?: string | null; cost_center_id?: string | null; note?: string | null; mistake_id?: string | null; is_repair?: boolean; variation_id?: string | null };
 };
 
 export interface BookingSavePlan {
@@ -330,6 +360,8 @@ export function planBookingSave(jobId: string, saved: readonly JobBooking[], row
       if (!sameBookingWindow(window, original)) Object.assign(patch, window);
       if (note !== normaliseBookingNote(original.note)) patch.note = note;
       if (row.mistakeId !== undefined && (row.mistakeId ?? null) !== (original.mistake_id ?? null)) patch.mistake_id = row.mistakeId ?? null;
+      if (row.isRepair !== undefined && row.isRepair !== (original.is_repair === true)) patch.is_repair = row.isRepair;
+      if (row.variationId !== undefined && (row.variationId ?? null) !== (original.variation_id ?? null)) patch.variation_id = row.variationId ?? null;
       if (Object.keys(patch).length > 0) plan.updates.push({ id: original.id, patch });
     }
     for (const staffId of rest) {
@@ -340,6 +372,8 @@ export function planBookingSave(jobId: string, saved: readonly JobBooking[], row
         ...window,
         ...(note ? { note } : null),
         ...(row.mistakeId ? { mistake_id: row.mistakeId } : null),
+        ...(row.isRepair ? { is_repair: true } : null),
+        ...(row.variationId ? { variation_id: row.variationId } : null),
       });
     }
   }
@@ -372,7 +406,11 @@ export async function loadJobBookings(
 ): Promise<{ bookings: JobBookingWithNames[]; error: string | null; missingTable: boolean }> {
   const read = (columns: string) =>
     supabase.from("job_bookings").select(columns).eq("job_id", jobId).order("starts_at", { ascending: true });
-  let { data, error } = await read(`${BOOKING_COLUMNS}, google_event_id, updated_at, ${BOOKING_NOTE_COLUMN}, ${MISSED_COLUMNS}, ${BOOKING_REWORK_COLUMN}`);
+  let { data, error } = await read(
+    `${BOOKING_COLUMNS}, google_event_id, updated_at, ${BOOKING_NOTE_COLUMN}, ${MISSED_COLUMNS}, ${BOOKING_REWORK_COLUMN}, ${BOOKING_REPAIR_COLUMNS}`,
+  );
+  // 0140 not applied: without the repair flag and variation.
+  if (isMissingRepairColumns(error)) ({ data, error } = await read(`${BOOKING_COLUMNS}, google_event_id, updated_at, ${BOOKING_NOTE_COLUMN}, ${MISSED_COLUMNS}, ${BOOKING_REWORK_COLUMN}`));
   // 0131 not applied: without the rework mistake.
   if (isMissingReworkColumn(error)) ({ data, error } = await read(`${BOOKING_COLUMNS}, google_event_id, updated_at, ${BOOKING_NOTE_COLUMN}, ${MISSED_COLUMNS}`));
   // 0121 not applied: without "Didn't make it".
@@ -441,6 +479,12 @@ const REFUSED = "That booking could not be changed — it may have been removed,
 
 export async function updateBooking(supabase: BookingWriteClient, id: string, patch: BookingUpdate["patch"]): Promise<BookingWriteResult> {
   let { error, count } = await supabase.from("job_bookings").update(patch, { count: "exact" }).eq("id", id);
+  // 0140 not applied: save the rest; a repair/variation-only edit has nothing left to write.
+  if (isMissingRepairColumns(error) && ("is_repair" in patch || "variation_id" in patch)) {
+    patch = withoutRepair(patch);
+    if (Object.keys(patch).length === 0) return { ok: true };
+    ({ error, count } = await supabase.from("job_bookings").update(patch, { count: "exact" }).eq("id", id));
+  }
   // 0131 not applied: save the rest; a rework-only edit has nothing left to write.
   if (isMissingReworkColumn(error) && "mistake_id" in patch) {
     patch = withoutRework(patch);
@@ -474,6 +518,11 @@ export async function insertBookings(
 ): Promise<{ ok: true; rows: JobBooking[] } | { ok: false; error: string }> {
   if (rows.length === 0) return { ok: true, rows: [] };
   let { data, error } = await supabase.from("job_bookings").insert(rows).select(BOOKING_COLUMNS);
+  // 0140 not applied: insert them without the repair flag and variation.
+  if (isMissingRepairColumns(error) && rows.some((r) => "is_repair" in r || "variation_id" in r)) {
+    rows = rows.map(withoutRepair);
+    ({ data, error } = await supabase.from("job_bookings").insert(rows).select(BOOKING_COLUMNS));
+  }
   // 0131 not applied: insert them without the rework mistake.
   if (isMissingReworkColumn(error) && rows.some((r) => "mistake_id" in r)) {
     rows = rows.map(withoutRework);

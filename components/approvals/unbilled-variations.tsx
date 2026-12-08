@@ -1,8 +1,13 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Receipt } from "lucide-react";
 import { variationQtyText } from "@/lib/variation-qty";
+import { waitingOn, type OfficeComment } from "@/lib/office-comments";
+import { OfficeComments, PoNeededPill, WaitingOnPill } from "./office-comments";
 
 export interface UnbilledVariation {
   id: string;
@@ -43,7 +48,16 @@ function daysSince(iso: string | null): number | null {
 // probe variation that must never be invoiced.
 export const isQaFixture = (v: { jobs?: { title?: string | null } | null }) => !!v.jobs?.title?.startsWith("QA FIXTURE");
 
-export function UnbilledVariations({ variations: all }: { variations: UnbilledVariation[] }) {
+export function UnbilledVariations({
+  variations: all,
+  commentsByJob = null,
+  poNeededByJob = {},
+}: {
+  variations: UnbilledVariation[];
+  commentsByJob?: Record<string, OfficeComment[]> | null;
+  poNeededByJob?: Record<string, number>;
+}) {
+  const [openComments, setOpenComments] = useState<string | null>(null);
   const variations = all.filter((v) => !isQaFixture(v));
   if (variations.length === 0) return null;
 
@@ -81,6 +95,10 @@ export function UnbilledVariations({ variations: all }: { variations: UnbilledVa
                     #{job.job_number} — {job.title}
                   </Link>
                   <p className="text-xs text-slate-500">{job.customers?.name ?? "—"}</p>
+                  <div className="flex flex-wrap gap-1.5 mt-1">
+                    <PoNeededPill count={poNeededByJob[job.id] ?? 0} />
+                    {commentsByJob && <WaitingOnPill comment={waitingOn(commentsByJob[job.id])} />}
+                  </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="text-sm font-semibold tabular-nums">{money(jobTotal)}</span>
@@ -116,6 +134,16 @@ export function UnbilledVariations({ variations: all }: { variations: UnbilledVa
                   been sent, or create a separate invoice from the job page.
                 </p>
               )}
+              {commentsByJob &&
+                (openComments === job.id ? (
+                  <div className="border-t pt-2">
+                    <OfficeComments jobId={job.id} comments={commentsByJob[job.id] ?? []} />
+                  </div>
+                ) : (
+                  <button type="button" className="text-xs text-blue-600 hover:underline" onClick={() => setOpenComments(job.id)}>
+                    Comments{commentsByJob[job.id]?.length ? ` (${commentsByJob[job.id].length})` : ""} — what are we waiting on?
+                  </button>
+                ))}
             </CardContent>
           </Card>
         );

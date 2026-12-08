@@ -252,6 +252,10 @@ const job_bookings = new Table({
   // 0131 (DRAFT): rework for a mistake — added by hand; office_job_bookings is
   // job_bookings.*, tech_job_bookings doesn't name it.
   mistake_id: column.text,
+  // 0140 (DRAFT — added by hand; regenerate after applying): repair visit and
+  // the variation the booking is for. tech_job_bookings lists both.
+  is_repair: column.integer,
+  variation_id: column.text,
 }, {
   indexes: {
     job_start: ['job_id', 'starts_at'],
@@ -372,6 +376,8 @@ const job_variations = new Table({
   attachment_file_name: column.text,
   // 0120 (draft — added by hand; regenerate after applying): office stream job_variations.*
   is_hourly: column.integer,
+  // 0140 (DRAFT — added by hand): the builder's PO for the variation (office stream only)
+  builder_po_number: column.text,
   sync_office: column.integer,
 }, {
   indexes: {

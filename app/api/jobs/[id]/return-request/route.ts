@@ -5,13 +5,15 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sendPushToUser } from "@/lib/push";
 import { reportError } from "@/lib/monitoring";
 import { isUuid } from "@/lib/booking-missed";
-import { isMissingReturnTable, returnRequestSummary, validateReturnRequest } from "@/lib/return-visit";
+import { isMissingReturnPoColumn, isMissingReturnTable, returnRequestSummary, validateReturnRequest } from "@/lib/return-visit";
 
 // "Someone needs to come back" (Justin, 4 Dec 2026; migration 0138, a draft
 // until applied). The phone's Finish for today queues this through its outbox
 // (`return-request` side effect), so it lands when there is signal.
 //
-//   POST { id, reason, wantedOn, note } → one job_return_requests row
+//   POST { id, reason, wantedOn, note, poNeeded? } → one job_return_requests row
+//   (poNeeded = repair work waiting on the builder's PO, 0140; dropped and
+//   retried without when the column isn't there yet)
 //
 // The row is written as the CALLER (RLS: the crew on their own jobs, or
 // office/admin). `id` is the phone's client id, so a retried POST is answered
@@ -39,14 +41,18 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (!body || !isUuid(jobId) || !isUuid(body.id)) {
     return NextResponse.json({ error: RETURN_SENTENCES.badRequest }, { status: 400 });
   }
-  const v = validateReturnRequest({ reason: body.reason, wantedOn: body.wantedOn, note: body.note });
+  const v = validateReturnRequest({ reason: body.reason, wantedOn: body.wantedOn, note: body.note, poNeeded: body.poNeeded });
   if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 });
 
   try {
     const supabase = await callerClient(request);
-    const { error } = await supabase
-      .from("job_return_requests")
-      .insert({ id: body.id, job_id: jobId, reason: v.reason, wanted_on: v.wantedOn, note: v.note });
+    const row: Record<string, unknown> = { id: body.id, job_id: jobId, reason: v.reason, wanted_on: v.wantedOn, note: v.note };
+    if (v.poNeeded) row.po_needed = true;
+    let { error } = await supabase.from("job_return_requests").insert(row);
+    if (error && v.poNeeded && isMissingReturnPoColumn(error)) {
+      delete row.po_needed;
+      ({ error } = await supabase.from("job_return_requests").insert(row));
+    }
     if (error) {
       if (error.code === "23505") return NextResponse.json({ ok: true, replay: true });
       if (isMissingReturnTable(error)) return NextResponse.json({ error: RETURN_SENTENCES.notSwitchedOn }, { status: 409 });
@@ -59,7 +65,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       return NextResponse.json({ error: RETURN_SENTENCES.failed }, { status: 500 });
     }
 
-    await notifyOffice(jobId, callerId ?? null, { reason: v.reason, wanted_on: v.wantedOn, note: v.note });
+    await notifyOffice(jobId, callerId ?? null, { reason: v.reason, wanted_on: v.wantedOn, note: v.note, po_needed: v.poNeeded });
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("return-request error:", err);
@@ -68,7 +74,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   }
 }
 
-async function notifyOffice(jobId: string, callerId: string | null, r: { reason: string; wanted_on: string | null; note: string | null }) {
+async function notifyOffice(jobId: string, callerId: string | null, r: { reason: string; wanted_on: string | null; note: string | null; po_needed: boolean }) {
   try {
     const admin = createAdminClient();
     const [{ data: job }, { data: staff }] = await Promise.all([

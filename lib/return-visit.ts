@@ -25,6 +25,8 @@ export interface ReturnRequestInput {
   /** YYYY-MM-DD, or null = not sure. */
   wantedOn: string | null;
   note: string | null;
+  /** 0140, a draft: repair work the builder must issue a PO for before it's done. */
+  poNeeded: boolean;
 }
 
 export type ReturnValidation = ({ ok: true } & ReturnRequestInput) | { ok: false; error: string };
@@ -40,7 +42,7 @@ function isDateKey(v: string): boolean {
 }
 
 /** The phone's form and the route both check with this; the words are shown as they are. */
-export function validateReturnRequest(input: { reason: unknown; wantedOn?: unknown; note?: unknown }): ReturnValidation {
+export function validateReturnRequest(input: { reason: unknown; wantedOn?: unknown; note?: unknown; poNeeded?: unknown }): ReturnValidation {
   if (!isReturnReason(input.reason)) return { ok: false, error: "Pick why someone needs to come back." };
   const noteRaw = typeof input.note === "string" ? input.note.trim() : "";
   if (noteRaw.length > RETURN_NOTE_MAX) return { ok: false, error: `Keep the note under ${RETURN_NOTE_MAX} characters.` };
@@ -50,7 +52,7 @@ export function validateReturnRequest(input: { reason: unknown; wantedOn?: unkno
     if (typeof input.wantedOn !== "string" || !isDateKey(input.wantedOn)) return { ok: false, error: "Pick a day, or Not sure." };
     wantedOn = input.wantedOn;
   }
-  return { ok: true, reason: input.reason, wantedOn, note: noteRaw || null };
+  return { ok: true, reason: input.reason, wantedOn, note: noteRaw || null, poNeeded: input.poNeeded === true };
 }
 
 /** Next working day after `todayKey` (Mon–Fri), the form's default. */
@@ -73,10 +75,19 @@ export function wantedOnLabel(wantedOn: string | null): string {
 }
 
 /** One line for a list or a push: "Not finished · Fri 5 Dec — Hook-up left". */
-export function returnRequestSummary(r: { reason: string; wanted_on: string | null; note: string | null }): string {
+export function returnRequestSummary(r: { reason: string; wanted_on: string | null; note: string | null; po_needed?: boolean | null }): string {
   const label = isReturnReason(r.reason) ? RETURN_REASON_LABELS[r.reason] : "Return visit";
   const note = r.note?.trim() ? ` — ${r.note.trim()}` : "";
-  return `${label} · ${wantedOnLabel(r.wanted_on)}${note}`;
+  const po = r.po_needed ? `${PO_NEEDED_LABEL} · ` : "";
+  return `${po}${label} · ${wantedOnLabel(r.wanted_on)}${note}`;
+}
+
+/** The tick box and the office's tag (0140). */
+export const PO_NEEDED_LABEL = "Repair — PO needed from builder";
+
+/** 0140 not applied: no po_needed / po_received_at columns. */
+export function isMissingReturnPoColumn(error: { code?: string } | null | undefined): boolean {
+  return error?.code === "42703" || error?.code === "PGRST204";
 }
 
 /** A missing 0138 table (0138 is a draft until applied). */

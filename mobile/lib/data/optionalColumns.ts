@@ -18,7 +18,9 @@
 // Matched on the error code AND the column's name, so a different missing
 // column (real drift) still fails loudly.
 export const OPTIONAL_COLUMNS: Readonly<Record<string, readonly string[]>> = {
-  job_bookings: ["note"],
+  // 0140 (draft): a repair visit and the booking's variation. Without them a
+  // queued booking still lands, as an ordinary booking.
+  job_bookings: ["note", "is_repair", "variation_id"],
   customers: ["billing_address"],
   job_photos: ["folder"],
   // 0120 (draft): time against a variation. Without the column a queued

@@ -17,6 +17,8 @@ import { NO_COST_CENTRE, type HoursGroup } from "@/lib/approved-hours";
 import type { PoLineOption } from "@/lib/invoice-hours";
 import { unallocatedHours } from "@/lib/time-allocation";
 import { userMessage } from "@/lib/user-message";
+import { OfficeComments, PoNeededPill, WaitingOnPill } from "./office-comments";
+import { waitingOn, type OfficeComment } from "@/lib/office-comments";
 
 const OVERTIME_LABELS: Record<string, string> = {
   unexpected_issue: "Unexpected issue",
@@ -43,12 +45,16 @@ interface Props {
   poLinesByJob?: Record<string, PoLineOption[]>;
   pendingVariations: any[];
   unbilledVariations: UnbilledVariation[];
+  /** Office comments per job (0140, a draft); null = not switched on / couldn't read — section hidden. */
+  commentsByJob?: Record<string, OfficeComment[]> | null;
+  /** Repairs on the job still waiting on the builder's PO (0140). */
+  poNeededByJob?: Record<string, number>;
 }
 
 // The list and both actions. The page (app/dashboard/approvals/page.tsx) loads
 // the rows and the viewer's role on the server and hands them in, so the screen
 // arrives filled instead of fetching after hydration.
-export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, poByJob = {}, poLinesByJob = {}, pendingVariations, unbilledVariations }: Props) {
+export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, poByJob = {}, poLinesByJob = {}, pendingVariations, unbilledVariations, commentsByJob = null, poNeededByJob = {} }: Props) {
   const supabase = createClient();
   const router = useRouter();
   const [jobs, setJobs] = useState(initialJobs);
@@ -200,7 +206,7 @@ export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, poByJob =
         </div>
       )}
 
-      <UnbilledVariations variations={unbilledVariations} />
+      <UnbilledVariations variations={unbilledVariations} commentsByJob={commentsByJob} poNeededByJob={poNeededByJob} />
 
       {pendingVariations.length > 0 && (
         <div className="space-y-3">
@@ -277,6 +283,8 @@ export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, poByJob =
                           <AlertTriangle className="w-3 h-3" />Exceeded hours
                         </span>
                       )}
+                      <PoNeededPill count={poNeededByJob[job.id] ?? 0} />
+                      {commentsByJob && <WaitingOnPill comment={waitingOn(commentsByJob[job.id])} />}
                     </div>
                   </div>
                   {expanded === job.id ? <ChevronUp className="w-4 h-4 text-slate-400 shrink-0 ml-4" /> : <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 ml-4" />}
@@ -308,6 +316,8 @@ export function ApprovalsClient({ role, jobs: initialJobs, hoursByJob, poByJob =
                     )}
 
                     <JobHoursPanel summary={hoursByJob[job.id]} poLines={poLinesByJob[job.id] ?? []} canAllocate={role === "admin" || role === "office"} onAllocated={() => router.refresh()} />
+
+                    {commentsByJob && <OfficeComments jobId={job.id} comments={commentsByJob[job.id] ?? []} />}
 
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-slate-600">Notes (required if sending back)</label>

@@ -408,6 +408,9 @@ export function JobNotes({ jobId, notes, onUpdate, currentUserId, stageNotes, on
                   {note.source === "day_finish" && (
                     <span className="text-xs text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">End of day</span>
                   )}
+                  {note.source === "repair_report" && (
+                    <span className="text-xs text-orange-700 bg-orange-50 px-1.5 py-0.5 rounded">Repair report</span>
+                  )}
                   {note.source === "stage_complete" && (
                     <span className="text-xs text-green-700 bg-green-50 px-1.5 py-0.5 rounded">Stage sign-off</span>
                   )}

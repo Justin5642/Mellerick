@@ -19,6 +19,7 @@ import {
 } from "../../lib/documentFolders";
 import { pickPhoto } from "../../lib/pickPhoto";
 import { documentPickerAvailable, isPickedImage, isPickedPdf, pickedBaseName } from "../../lib/documentPicker";
+import { rememberCameraReport } from "../../lib/cameraReport";
 import { loadSitePlans, pickJobDocument, prepareDocument, uploadJobDocumentFile, type SitePlan } from "../../lib/jobDocumentUpload";
 import { userMessage } from "../../lib/userMessage";
 import { toast } from "../Toast";
@@ -189,6 +190,8 @@ export function JobDocumentsTab({ jobId, canUpload = false }: { jobId: string; c
         onProgress: setProgress,
       });
       setUpload(null);
+      // A camera report in today (Justin, 8 Dec 2026): Finish / Stage complete on a camera stage now go ahead.
+      if (folder === "camera_inspections") void rememberCameraReport(jobId);
       await loadDocuments();
       if (folder && res.folder === null) {
         toast.info(`Uploaded under Other — the ${documentFolderLabel(upload.folder)} folder isn't switched on yet.`);

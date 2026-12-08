@@ -596,6 +596,11 @@ export function JobNotesTab({
                 <Text style={styles.scheduleTagText}>End of day</Text>
               </View>
             )}
+            {item.source === "repair_report" && (
+              <View style={styles.scheduleTag}>
+                <Text style={styles.scheduleTagText}>Repair report</Text>
+              </View>
+            )}
             {item.source === "stage_complete" && (
               <View style={styles.scheduleTag}>
                 <Text style={styles.scheduleTagText}>Stage sign-off</Text>

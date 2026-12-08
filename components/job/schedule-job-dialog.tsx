@@ -42,6 +42,7 @@ import { Label } from "@/components/ui/label";
 import { BookingCostCentreSelect } from "./booking-cost-centre-select";
 import { BookingReworkSelect } from "./booking-rework-select";
 import { loadReworkOptions, reworkLabel, type ReworkOptions } from "@/lib/booking-rework";
+import { bookingVariationLabel, loadBookingExtrasOptions, type BookingExtrasOptions } from "@/lib/booking-variation";
 import { bookingCostCentreProblem, defaultBookingCostCentre, type BookingLineOption, type CompanyCostCentreOption } from "@/lib/booking-cost-centre";
 import { loadCompanyCostCentres } from "@/lib/booking-cost-centre-client";
 import { Check, ChevronDown, Pencil, Plus, Trash2, User } from "lucide-react";
@@ -113,6 +114,9 @@ function rowFromBooking(b: JobBookingWithNames): Row {
     note: b.note ?? "",
     // undefined = the bookings were read without 0131's column: never written.
     mistakeId: "mistake_id" in b ? b.mistake_id ?? null : undefined,
+    // undefined = read without 0140, a draft's columns: never written.
+    isRepair: "is_repair" in b ? b.is_repair === true : undefined,
+    variationId: "variation_id" in b ? b.variation_id ?? null : undefined,
     allDayDecided: true,
   };
 }
@@ -146,6 +150,8 @@ function newRow(after: Row | undefined, defaultCostCenterId: string | null): Row
       schedule: { ...after.schedule, startDateKey: today, endDateKey: today },
       note: after.note ?? "",
       mistakeId: after.mistakeId === undefined ? undefined : null,
+      isRepair: after.isRepair,
+      variationId: after.variationId,
       allDayDecided: true,
     };
   }
@@ -204,6 +210,8 @@ export function ScheduleJobDialog({
   const [leaveConfirm, setLeaveConfirm] = useState(false);
   // Rework for a mistake (0131): the job's mistakes, once per opening.
   const [rework, setRework] = useState<ReworkOptions>({ ready: false, mistakes: [], categories: [] });
+  // Repair visits and bookings for a variation (0140): the job's open variations, once per opening.
+  const [extras, setExtras] = useState<BookingExtrasOptions>({ ready: false, variations: [] });
   const isAdmin = staff.find((s) => s.id === currentUserId)?.role === "admin";
   const staffById = useMemo(() => new Map(staff.map((s) => [s.id, s])), [staff]);
   // Every booking needs a cost centre (19 Nov 2026): the job's PO lines, plus
@@ -267,6 +275,9 @@ export function ScheduleJobDialog({
     let live = true;
     void loadReworkOptions(supabaseClient as never, jobId).then((r) => {
       if (live) setRework(r);
+    });
+    void loadBookingExtrasOptions(supabaseClient as never, jobId).then((r) => {
+      if (live) setExtras(r);
     });
     return () => {
       live = false;
@@ -582,6 +593,8 @@ export function ScheduleJobDialog({
                     </p>
                     {row.note?.trim() && <p className="text-xs text-amber-700 truncate">Note: {row.note.trim()}</p>}
                     {row.mistakeId && <p className="text-xs font-medium text-rose-700 truncate">{reworkLabel(row.mistakeId, rework.mistakes)}</p>}
+                    {row.isRepair && <p className="text-xs font-medium text-orange-700 truncate">Repair visit — note and photo needed to finish</p>}
+                    {row.variationId && <p className="text-xs font-medium text-violet-700 truncate">{bookingVariationLabel(row.variationId, extras.variations)}</p>}
                     {(leaveWarnings.get(row.key) ?? []).map((line) => (
                       <p key={line} className="text-xs font-medium text-rose-700">{line}</p>
                     ))}
@@ -675,6 +688,48 @@ export function ScheduleJobDialog({
                         clock-on/clock-off.
                       </p>
                     </div>
+
+                    {extras.ready && (
+                      <div className="space-y-3">
+                        <label className="flex items-start gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            className="mt-1 h-4 w-4"
+                            checked={row.isRepair === true}
+                            onChange={(e) => updateRow(row.key, (r) => ({ ...r, isRepair: e.target.checked }))}
+                          />
+                          <span>
+                            <span className="font-medium">Repair visit</span>
+                            <span className="block text-xs text-slate-500">
+                              The technician must write what they fixed and take at least one photo before they can finish
+                              for the day or complete the stage.
+                            </span>
+                          </span>
+                        </label>
+                        <div className="space-y-1.5">
+                          <Label htmlFor={`variation-${row.key}`}>For a variation?</Label>
+                          <select
+                            id={`variation-${row.key}`}
+                            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                            value={row.variationId ?? ""}
+                            onChange={(e) => updateRow(row.key, (r) => ({ ...r, variationId: e.target.value || null }))}
+                          >
+                            <option value="">No — stage work</option>
+                            {extras.variations.map((v) => (
+                              <option key={v.id} value={v.id}>
+                                {v.label}
+                                {v.status === "pending" || v.status === "pending_approval" ? " (not approved yet)" : ""}
+                              </option>
+                            ))}
+                          </select>
+                          <p className="text-xs text-slate-400">
+                            {extras.variations.length === 0
+                              ? "This job has no variations yet — add one on the Variations tab first."
+                              : "Their clock-on picks this variation, so the time goes on it instead of the stage's hours."}
+                          </p>
+                        </div>
+                      </div>
+                    )}
 
                     {rework.ready && (
                       <div className="space-y-2">

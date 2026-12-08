@@ -1,5 +1,6 @@
 "use client";
 
+import { isMissingVariationPoColumn, variationsCustomerPo } from "@/lib/variation-po";
 import { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -220,12 +221,17 @@ function NewInvoiceForm() {
   useEffect(() => {
     async function loadUnbilledVariations() {
       if (!form.job_id) { setUnbilledVariations([]); return; }
-      const { data } = await supabase
-        .from("job_variations")
-        .select("id, variation_type_id, custom_name, quantity, unit, rate, total_amount, variation_types(name)")
-        .eq("job_id", form.job_id)
-        .in("status", ["approved", "auto_approved"])
-        .is("invoice_id", null);
+      const read = (columns: string) =>
+        supabase
+          .from("job_variations")
+          .select(columns)
+          .eq("job_id", form.job_id)
+          .in("status", ["approved", "auto_approved"])
+          .is("invoice_id", null);
+      const base = "id, variation_type_id, custom_name, quantity, unit, rate, total_amount, variation_types(name)";
+      // The builder's PO for the variation (0140, a draft); retried without it before 0140.
+      let { data, error } = await read(`${base}, builder_po_number`);
+      if (isMissingVariationPoColumn(error)) ({ data, error } = await read(base));
       setUnbilledVariations((data as any) ?? []);
     }
     loadUnbilledVariations();
@@ -236,10 +242,17 @@ function NewInvoiceForm() {
   // once, instead of leaving them as suggestions to click.
   const autoAddVariations = searchParams.get("with_variations") === "1";
   const autoAdded = useRef(false);
+  const variationPoRef = useRef<string | null>(null);
   useEffect(() => {
     if (!autoAddVariations || autoAdded.current || unbilledVariations.length === 0) return;
     autoAdded.current = true;
     unbilledVariations.forEach((v) => addVariationToInvoice(v));
+    // Their builder PO (0140) becomes the Customer PO, unless typed already.
+    const po = variationsCustomerPo(unbilledVariations as { builder_po_number?: string | null }[]);
+    if (po && !poTouched) {
+      variationPoRef.current = po;
+      setForm((prev) => ({ ...prev, customer_po: po }));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoAddVariations, unbilledVariations]);
 
@@ -253,7 +266,8 @@ function NewInvoiceForm() {
         return;
       }
       const { data } = await supabase.from("jobs").select("customer_po").eq("id", form.job_id).single();
-      setForm((prev) => ({ ...prev, customer_po: data?.customer_po ?? "" }));
+      // A variation's own builder PO (0140), once set, wins over the job's.
+      setForm((prev) => ({ ...prev, customer_po: variationPoRef.current ?? data?.customer_po ?? "" }));
     }
     prefillCustomerPo();
     // eslint-disable-next-line react-hooks/exhaustive-deps

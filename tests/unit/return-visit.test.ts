@@ -15,7 +15,7 @@ import { returnScheduleHref } from "@/lib/return-visit-data";
 describe("rules", () => {
   it("needs a known reason", () => {
     expect(validateReturnRequest({ reason: "lunch" }).ok).toBe(false);
-    expect(validateReturnRequest({ reason: "not_finished" })).toEqual({ ok: true, reason: "not_finished", wantedOn: null, note: null });
+    expect(validateReturnRequest({ reason: "not_finished" })).toEqual({ ok: true, reason: "not_finished", wantedOn: null, note: null, poNeeded: false });
   });
   it("Other needs a note; notes are trimmed and capped", () => {
     expect(validateReturnRequest({ reason: "other", note: "  " }).ok).toBe(false);
