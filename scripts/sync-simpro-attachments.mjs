@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
  * Simpro job attachment (photos/plans/documents) sync — direct API version.
+ * SUPERSEDED (9 Dec 2026) by scripts/simpro-attachments-audit.mjs, which checks every
+ * job, copies only what is missing and files it in folders. Kept for reference.
  *
  * WHY THIS EXISTS: the Simpro MCP tool used to migrate job records
  * (see migrate-simpro-jobs.mjs) has no attachments endpoint, so none of

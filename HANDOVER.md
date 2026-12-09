@@ -870,12 +870,20 @@ From the office's notebook list.
   had no scroll, so a long booking note pushed **Got it** off the screen and the pop-up blocked everything —
   the office had to delete the note on the web. The notes now scroll inside a box capped at 80% of the screen,
   Got it stays below them, and a tap outside also closes it. Reaches phones with the next build.
-- **Simpro attachments not copied over:** nothing changed in code. `scripts/sync-simpro-attachments.mjs` copies
-  Simpro job attachments into Photos / Documents (dry run by default, `--commit` to write; re-runs skip files
-  already copied by `simpro_file_id`). It needs `SIMPRO_BUILD_URL`, `SIMPRO_ACCESS_TOKEN`, the Supabase URL and
-  service-role key in `.env.local`, so it is run from a machine that has them — jobs migrated after the last run
-  (e.g. by `backfill-recent-simpro-jobs.mjs`) have none until it is run again. Run
-  `scripts/audit-job-documents.mjs` afterwards so priced Simpro attachments are made office-only.
+- **Simpro attachments not copied over:** `scripts/simpro-attachments-audit.mjs` (9 Dec 2026) checks EVERY
+  Simpro-linked job: lists its Simpro attachments (no download), compares them with the app by `simpro_file_id`
+  (both tables, all rows — the old `sync-simpro-attachments.mjs` read only the first 1,000 "already copied" ids)
+  and writes `scripts/data/simpro-attachments-jobs-<ts>.csv` (per job: in Simpro, in the app, missing, status —
+  complete / partly copied / none copied / no files) and `…-files-<ts>.csv` (per file: folder, Photos or
+  Documents, hidden or not, result). `--commit` copies what's missing and files it: folder from the Simpro
+  folder's name, else the file name (`scripts/lib/simpro-attachments.mjs`, tested in
+  `tests/unit/simpro-attachments.test.ts`); re-files copied rows still under Other (never one someone filed).
+  **Money:** copied documents are hidden from technicians unless a CAD drawing or a plan with no money name; an
+  image named like an invoice / PO / quote goes to Documents, hidden; videos and files over 50 MB aren't copied.
+  Needs `SIMPRO_BUILD_URL`, `SIMPRO_ACCESS_TOKEN`, the Supabase URL and service-role key in `.env.local`, so it is
+  run from a machine that has them: check → `--job=<n>` test → `--commit`, then
+  `scripts/audit-job-documents.mjs --simpro-only --commit` (reads the PDFs, hides any with prices). Not run
+  against live Simpro (written where Simpro isn't reachable).
 
 **job-documents uploads only on your own jobs (3 Dec 2026; migration `0135` applied 2026-12-08, gate test passed; no app change, no PowerSync redeploy).**
 0047 left INSERT into the `job-documents` bucket open to any signed-in user for any non-money key, and 0074 scoped
@@ -5570,7 +5578,7 @@ a shippable release.
 | **Password minimum 8** | Justin | Supabase dashboard → Authentication → Providers/Policies → Minimum password length = 8 (the website now asks for 8). |
 | **Notebook 8 Dec: apply 0140** | Justin | Paste `0140_repairs_variations_office_comments.sql`, then its test; trust only `0140 PASSED`. Ledger `('0140','repairs_variations_office_comments')`. Then **redeploy the PowerSync streams**, deploy the web, ship the phone build. |
 | **Rework bookings and search speed** | — | `0131` and `0132` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
-| **Simpro attachments** | Justin | Run `node --env-file=.env.local scripts/sync-simpro-attachments.mjs` (dry run), then with `--commit`; then `scripts/audit-job-documents.mjs`. Needs the Simpro token and service-role key in `.env.local`. |
+| **Simpro attachments** | Justin | `node --env-file=.env.local scripts/simpro-attachments-audit.mjs` (check only; send me the jobs CSV), then `--job=<n>` with `--commit` on one job, then `--commit` for all; then `scripts/audit-job-documents.mjs --simpro-only --commit`. Needs the Simpro token and service-role key in `.env.local`. |
 | **Supervisor on jobs** | — | `0130` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Maestro flow 02** | Avi | Needs `ADMIN_EMAIL` / `ADMIN_PASSWORD` in the environment. The login subflow deliberately skips when a session already exists, so a password never passes through a script — which is why flows 01/03/04 could be run and 02 could not. |
 
