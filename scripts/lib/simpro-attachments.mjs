@@ -43,6 +43,7 @@ export function extOf(name) {
  * first (the office filed it there on purpose), then the file name.
  * Order matters: "camera inspection" must win over "inspection".
  */
+/** @type {Array<[string, RegExp]>} */
 const FOLDER_RULES = [
   ["camera_inspections", /\b(cctv|camera|pipe[\s_-]*inspection|drain[\s_-]*inspection|video[\s_-]*inspection)/i],
   ["repairs", /\b(repair|rectif|defect)/i],
@@ -64,7 +65,12 @@ export function simproFolderName(file) {
   return typeof f.Name === "string" ? f.Name : "";
 }
 
-/** Which app folder a Simpro attachment belongs in, or null for "Other". */
+/**
+ * Which app folder a Simpro attachment belongs in, or null for "Other".
+ * @param {string | null | undefined} simproFolder
+ * @param {string | null | undefined} fileName
+ * @returns {string | null}
+ */
 export function folderFor(simproFolder, fileName) {
   const folder = (simproFolder ?? "").trim();
   const bare = (fileName ?? "").replace(/\.[a-z0-9]+$/i, "").replace(/[_]+/g, " ");
@@ -92,6 +98,10 @@ export function isImage(fileName, mimeType) {
  *   { kind: "document", officeOnly }       job_documents
  *   { kind: "skip", reason }               not copied (videos — shared by link
  *                                          (Justin, 1 Dec 2026) — and files too big)
+ */
+/**
+ * @param {{ fileName: string, mimeType?: string | null, bytes?: number, folder: string | null }} file
+ * @returns {{ kind: "photo" } | { kind: "document", officeOnly: boolean } | { kind: "skip", reason: string }}
  */
 export function placementFor({ fileName, mimeType, bytes, folder }) {
   if (isVideo(fileName, mimeType)) return { kind: "skip", reason: "video — share it by Google Drive / Dropbox link" };
