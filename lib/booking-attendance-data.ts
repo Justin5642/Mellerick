@@ -20,6 +20,7 @@ export const ATTENDANCE_CHUNK = 100;
 
 type Filterable<T> = RangeableQuery<T> & {
   in: (column: string, values: readonly string[]) => Filterable<T>;
+  or: (filters: string) => Filterable<T>;
   eq: (column: string, value: string) => Filterable<T>;
   gte: (column: string, value: string) => Filterable<T>;
   lt: (column: string, value: string) => Filterable<T>;

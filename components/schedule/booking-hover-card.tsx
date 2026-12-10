@@ -13,6 +13,7 @@
 // on any press, scroll, Esc, and when a drag, a resize, the booking menu or a
 // pick mode starts — the board passes `suppressed` for those.
 import Link from "next/link";
+import { PO_NEEDED } from "@/lib/po-needed-notes";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, CalendarClock, MapPin, Navigation, StickyNote, User, Users } from "lucide-react";
@@ -159,6 +160,7 @@ export function BookingHoverCard({
   leaveText,
   actualText = null,
   doneText = null,
+  poNeededText = null,
   onPointerEnter,
   onPointerLeave,
 }: {
@@ -176,6 +178,8 @@ export function BookingHoverCard({
   actualText?: string | null;
   /** "Finished for the day at 3:12 pm" or "Stage signed off at 3:12 pm" (lib/booking-done-for-day.ts; office/admin only). */
   doneText?: string | null;
+  /** The technician's note asking for a PO that day (lib/po-needed-notes.ts) — office/admin only. */
+  poNeededText?: string | null;
   onPointerEnter: () => void;
   onPointerLeave: () => void;
 }) {
@@ -211,12 +215,18 @@ export function BookingHoverCard({
         </span>
       </div>
 
-      {(overText || leaveText || d.attendance || doneText) && (
+      {(overText || leaveText || d.attendance || doneText || poNeededText) && (
         <div className="mt-2 space-y-1">
           {doneText && (
             <p data-hover-done className="rounded bg-emerald-50 px-2 py-1 font-semibold text-emerald-800">
               ✓ {doneText}
             </p>
+          )}
+          {poNeededText && (
+            <div data-hover-po-needed className="rounded border border-red-300 bg-red-50 px-2 py-1 text-red-800">
+              <p className="font-extrabold uppercase tracking-wide">{PO_NEEDED} — charge the builder</p>
+              <p className="whitespace-pre-line">{poNeededText}</p>
+            </div>
           )}
           {d.attendance && (
             <p className={cn("rounded px-2 py-1 font-semibold", d.attendance.startsWith(DIDNT_MAKE_IT) ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-800")}>
