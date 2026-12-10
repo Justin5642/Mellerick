@@ -74,6 +74,8 @@ export type BoardBooking = JobBooking & {
   not_attended?: boolean;
   /** The days its technician finished for the day / signed a stage off (lib/booking-done-for-day.ts) — office/admin only. */
   done_days?: string[];
+  /** Days its technician's note asked for a PO, with the note (lib/po-needed-notes.ts) — office/admin only. */
+  po_needed_days?: { dateKey: string; text: string }[];
 };
 
 /**

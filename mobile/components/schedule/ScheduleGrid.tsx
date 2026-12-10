@@ -75,6 +75,7 @@ import {
 import { bookingOverHours, formatOverHours, type HoursByJob, type OverHours } from "../../lib/overHours";
 import { isMissed, missedDetailText, missedTagText, NOT_ATTENDED } from "../../lib/bookingAttendance";
 import { DONE_FOR_DAY, isDoneOn } from "../../lib/bookingDoneForDay";
+import { PO_NEEDED } from "../../lib/poNeededNotes";
 import { leaveColour, leaveDayLabel, leaveRangeLabel, NEEDS_REASSIGNING, type LeaveConflict, type LeaveDay, type LeaveIndex } from "../../lib/staffLeave";
 import type { DayGap } from "../../lib/todoBoard";
 import {
@@ -879,6 +880,9 @@ function Block({ placed, top, view, rowStaffId, staffNames, others, saveState, r
   // "Done for the day" (1 Dec 2026, lib/bookingDoneForDay.ts): its technician
   // finished for the day on this booked day — green, still an open job.
   const doneToday = !completed && isDoneOn(booking, day.dateKey);
+  // "PO needed" (10 Dec 2026, lib/poNeededNotes.ts): its technician's note that
+  // day asked for a PO — red so the office charges the builder. Open jobs only.
+  const poToday = completed ? null : booking.po_needed_days?.find((d) => d.dateKey === day.dateKey) ?? null;
   const blocked = moveBlockedReason(job, booking);
   const source: BoardCell = { staffId: rowStaffId, dateKey: day.dateKey };
   const narrow = view === "week" || width < 120;
@@ -964,6 +968,7 @@ function Block({ placed, top, view, rowStaffId, staffNames, others, saveState, r
     names.join(", "),
     completed ? "completed" : null,
     doneToday ? DONE_FOR_DAY : null,
+    poToday ? `${PO_NEEDED}: ${poToday.text}` : null,
     reassign ? NEEDS_REASSIGNING : null,
     booking.added_by_technician ? ADDED_BY_TECHNICIAN : null,
     isMissed(booking) ? missedDetailText(booking) : booking.not_attended ? NOT_ATTENDED : null,
@@ -992,6 +997,7 @@ function Block({ placed, top, view, rowStaffId, staffNames, others, saveState, r
           saveState === "failed" && styles.blockFailed,
           over && !reassign && styles.blockOver,
           reassign && styles.blockReassign,
+          poToday && styles.blockPo,
         ]}
       >
         <View style={styles.blockTop}>
@@ -1008,6 +1014,8 @@ function Block({ placed, top, view, rowStaffId, staffNames, others, saveState, r
         <Text style={[styles.blockTitle, completed && styles.doneText]} numberOfLines={1}>
           {completed ? "Completed · " : ""}
           {doneToday ? <Text style={styles.selfStartText}>✓ {DONE_FOR_DAY} · </Text> : null}
+          {poToday ? <Text style={styles.poText}> {PO_NEEDED} </Text> : null}
+          {poToday ? " · " : null}
           {reassign ? <Text style={styles.reassignText}>{NEEDS_REASSIGNING} · </Text> : null}
           {booking.added_by_technician ? (
             <Text style={styles.selfStartText}>
@@ -1106,6 +1114,8 @@ const styles = StyleSheet.create({
   overText: { color: "#b45309", fontWeight: "800" },
   missedText: { color: "#b91c1c", fontWeight: "800" },
   notAttendedText: { color: "#b45309", fontWeight: "800" },
+  blockPo: { borderColor: "#dc2626", borderWidth: 2, borderLeftWidth: 4 },
+  poText: { color: "#ffffff", backgroundColor: "#dc2626", fontWeight: "800" },
   blockReassign: { borderColor: "#e11d48", borderWidth: 2, borderLeftWidth: 4 },
   reassignText: { color: "#be123c", fontWeight: "800" },
   selfStartText: { color: "#047857", fontWeight: "800" },

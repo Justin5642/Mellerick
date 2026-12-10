@@ -10,7 +10,7 @@ function mockBuilder(table: string) {
   calls.push({ table, chain });
   let range: [number, number] = [0, 999];
   const b: Record<string, unknown> = {};
-  for (const m of ["select", "in", "eq", "gte", "lt", "order"]) {
+  for (const m of ["select", "in", "eq", "gte", "lt", "order", "or"]) {
     b[m] = (...a: unknown[]) => (chain.push([m, ...(m === "in" ? [a[0], (a[1] as unknown[]).length] : a)]), b);
   }
   b.range = (from: number, to: number) => {
@@ -23,8 +23,9 @@ function mockBuilder(table: string) {
 }
 jest.mock("../../supabase", () => ({ supabase: { from: (t: string) => mockBuilder(t) } }));
 
-import { ACTUAL_ENTRY_COLUMNS, ATTENDANCE_ENTRY_COLUMNS, listActualEntries, listActualJobLabels, listAttendanceEntries, listDoneNotes } from "./attendance";
+import { ACTUAL_ENTRY_COLUMNS, ATTENDANCE_ENTRY_COLUMNS, listActualEntries, listActualJobLabels, listAttendanceEntries, listDoneNotes, listPoNotes } from "./attendance";
 import { DONE_NOTE_COLUMNS } from "../../bookingDoneForDay";
+import { PO_NOTE_COLUMNS } from "../../poNeededNotes";
 
 beforeEach(() => {
   calls.length = 0;
@@ -116,5 +117,28 @@ describe("listDoneNotes (Done for the day on the Schedule tab)", () => {
     fail = true;
     expect(await listDoneNotes(["j1"], "x")).toBeNull();
     expect(await listDoneNotes([], "x")).toEqual([]);
+  });
+});
+
+describe("listPoNotes (PO needed on the Schedule tab)", () => {
+  it("reads notes mentioning a PO from the window", async () => {
+    rows = [{ id: "n1", job_id: "j1", author_id: "t", content: "Downpipe broken, PO needed", created_at: "2026-12-10T04:12:00Z" }];
+    const out = await listPoNotes(["j1", "j1"], "2026-10-11T13:00:00Z");
+    expect(calls[0].table).toBe("job_notes");
+    expect(calls[0].chain).toEqual(
+      expect.arrayContaining([
+        ["select", PO_NOTE_COLUMNS],
+        ["in", "job_id", 1],
+        ["or", "content.ilike.%po%,content.ilike.%p.o%,content.ilike.%purchase order%"],
+        ["gte", "created_at", "2026-10-11T13:00:00Z"],
+      ])
+    );
+    expect(out).toEqual([{ id: "n1", job_id: "j1", author_id: "t", content: "Downpipe broken, PO needed", created_at: "2026-12-10T04:12:00Z" }]);
+  });
+
+  it("null on a failed read; [] for no jobs", async () => {
+    fail = true;
+    expect(await listPoNotes(["j1"], "x")).toBeNull();
+    expect(await listPoNotes([], "x")).toEqual([]);
   });
 });

@@ -1538,7 +1538,7 @@ list. No stream change; nothing written.
   clipboard text above) and the print page, toasts at the bottom on desktop
   and 390 px. Phone not checked on a device.
 
-**"PO needed" in red on the schedule (10 Dec 2026; no migration; web board only).**
+**"PO needed" in red on the schedule (10 Dec 2026; no migration; web board + phone office Schedule tab).**
 Justin: a technician's note asking for a PO ("Downpipe 90 was broken, PO needed", Angus, #857) should "pop up on
 the scheduling screen under the done for the day tick … in red so it's obvious to charge them & look for the notes".
 - **Rule** `lib/po-needed-notes.ts` (pure, tested in `tests/unit/po-needed-notes.test.ts`): a booking's day is flagged
@@ -1551,8 +1551,12 @@ the scheduling screen under the done for the day tick … in red so it's obvious
   read shows no flags. The note's text is shown (office reads job_notes anyway; no money in the rule).
 - **Board** (`team-schedule-view.tsx`, via `PoNeededContext`): a white-on-red **PO needed** tag right after "✓ Done for
   the day" on the block's title line, a red border (open jobs), the note on hover; the hover card has a red box "PO
-  NEEDED — CHARGE THE BUILDER" with the note; the List tab lists "PO needed · Angus — <note>". Not on the phone's
-  office Schedule tab yet. Not checked in a browser.
+  NEEDED — CHARGE THE BUILDER" with the note; the List tab lists "PO needed · Angus — <note>". On the phone's
+  office Schedule tab too (10 Dec 2026): `mobile/lib/poNeededNotes.ts` is the rule copied byte for byte below
+  the imports (`tests/unit/po-needed-notes-mirror.test.ts`), read by `listPoNotes` (`mobile/lib/data/reads/attendance.ts`,
+  online, best-effort, office/admin); a red **PO needed** tag and red border on the block (Day and Week), a "PO needed ·"
+  prefix on List rows, and the note in red in the booking's menu. `BoardBooking.po_needed_days` (both mirrors). Reaches
+  phones with the next build (no native module). Not checked in a browser or on a device.
 
 **Help in the phone app: how-to topics offline, "Ask" online (2 Dec 2026; no migration, no stream change; NEXT PHONE BUILD + web deploy).**
 Justin: "a help function to show the boys how to do anything they ask in the Mellerick Field app".
