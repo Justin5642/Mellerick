@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { Fragment, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -80,6 +80,7 @@ import { NotAttendedSummary, type NotAttendedRow } from "./not-attended-summary"
 import { shortSiteAddress } from "@/lib/not-attended-list";
 import { DONE_FOR_DAY, doneDetailText, isDoneAnyDay, isDoneOn, type DoneDay } from "@/lib/booking-done-for-day";
 import { DoneForDayTag } from "./done-for-day-tag";
+import { PO_NEEDED, poNeededOn, type PoNeededDay } from "@/lib/po-needed-notes";
 import { isMissed, missedTagText, NOT_ATTENDED, type NotAttendedItem } from "@/lib/booking-attendance";
 import { ADDED_BY_TECHNICIAN } from "@/lib/self-start-booking";
 import {
@@ -512,18 +513,34 @@ function blockStyle(job: BoardJob, over: OverHours | null | undefined, reassign:
   return style;
 }
 
+/** A red border on a block whose technician asked for a PO that day (10 Dec 2026). */
+function withPoBorder(style: React.CSSProperties, po: boolean): React.CSSProperties {
+  return po ? { ...style, borderColor: "#dc2626", borderWidth: 2, borderLeftWidth: 4 } : style;
+}
+
+// "PO needed" per booking day (10 Dec 2026, lib/po-needed-notes.ts) —
+// office/admin only; empty for technicians. A context, so every block (both
+// views and the drag overlay) reads it without threading another prop.
+const NO_PO: Record<string, PoNeededDay[]> = {};
+const PoNeededContext = createContext<Record<string, PoNeededDay[]>>(NO_PO);
+function usePoNeeded(bookingId: string, dateKey: string): PoNeededDay | null {
+  return poNeededOn(useContext(PoNeededContext), bookingId, dateKey);
+}
+
 type BlockBodyProps = { entry: BoardEntry; tag: TileTag; reassign?: boolean; over?: OverHours | null; view: "day" | "week" };
 
 function BlockBody({ entry, tag, reassign, over, view }: BlockBodyProps) {
   const { job, booking } = entry;
   const completed = isClosedJob(job);
   const doneToday = !completed && isDoneOn(booking, entry.day.dateKey);
+  const po = usePoNeeded(booking.id, entry.day.dateKey);
   // Every flag sits at the front of the title line, as on the phone's block
   // (1 Dec 2026): a block is three lines tall, and tags on lines of their own
   // were cut off at its bottom edge, half drawn. The whole line is on hover.
   const flags = [
     completed ? (job.status === "completed" ? "Completed" : statusLabel(job.status)) : null,
     doneToday ? `✓ ${DONE_FOR_DAY}` : null,
+    po ? `${PO_NEEDED}: ${po.text}` : null,
     isMissed(booking) ? missedTagText(booking) : booking.not_attended ? NOT_ATTENDED : null,
     booking.added_by_technician ? `${ADDED_BY_TECHNICIAN}${booking.running ? " · on now" : ""}` : null,
     reassign ? NEEDS_REASSIGNING : null,
@@ -546,6 +563,12 @@ function BlockBody({ entry, tag, reassign, over, view }: BlockBodyProps) {
             ✓ {DONE_FOR_DAY} ·{" "}
           </span>
         )}
+        {po && (
+          <span className="rounded-sm bg-red-600 px-1 font-extrabold text-white" data-po-needed={entry.day.dateKey}>
+            {PO_NEEDED}
+          </span>
+        )}
+        {po && " "}
         <BookingAttendanceTag booking={booking} inline />
         <AddedByTechnicianTag booking={booking} inline />
         {booking.mistake_id && <span className="font-extrabold text-rose-700" title="Rework for a mistake — time on it counts as the mistake's cost">Rework · </span>}
@@ -709,6 +732,8 @@ function DraggableBlock({
   resizeState?: ChipResizeState;
 }) {
   const { job, booking } = entry;
+  const poHit = usePoNeeded(booking.id, entry.day.dateKey);
+  const poFlag = !isClosedJob(job) && !!poHit;
   const { setNodeRef, listeners, isDragging } = useDraggable({
     id: `${booking.id}@${weekCellId(source.staffId, source.dateKey)}`,
     data: { bookingId: booking.id, source, entry },
@@ -752,7 +777,7 @@ function DraggableBlock({
       >
         <div
           className={cn("@container h-full overflow-hidden rounded-lg py-[3px] hover:brightness-[0.97]", handles ? "px-2.5" : "px-1.5")}
-          style={blockStyle(job, over, reassign, isDoneOn(booking, entry.day.dateKey))}
+          style={withPoBorder(blockStyle(job, over, reassign, isDoneOn(booking, entry.day.dateKey)), poFlag)}
         >
           <BlockBody entry={entry} tag={tag} reassign={reassign} over={over} view={view} />
         </div>
@@ -1051,14 +1076,22 @@ const boardCollision: CollisionDetection = (args) => {
 /** Everyone booked on a job, in booking order, once each. */
 /** The List tab's "Didn't make it" / "Not attended" lines for a job's bookings (27 Nov 2026). */
 function ListAttendanceTags({ bookings, staffById, todayKey }: { bookings: readonly BoardBooking[]; staffById: Map<string, StaffMember>; todayKey: string }) {
+  const poMap = useContext(PoNeededContext);
   const flagged = bookings.filter((b) => b.missed_reason || b.not_attended);
   const done = bookings.filter((b) => isDoneAnyDay(b));
-  if (flagged.length === 0 && done.length === 0) return null;
+  const po = bookings.flatMap((b) => (poMap[b.id] ?? []).map((d) => ({ b, d })));
+  if (flagged.length === 0 && done.length === 0 && po.length === 0) return null;
   const who = (b: BoardBooking) => (b.staff_id ? staffById.get(b.staff_id)?.full_name : null);
   return (
     <div className="flex flex-wrap gap-x-3">
       {done.map((b) => (
         <DoneForDayTag key={`done-${b.id}`} booking={b} todayKey={todayKey} who={who(b)} className="text-xs" />
+      ))}
+      {po.map(({ b, d }) => (
+        <span key={`po-${b.id}-${d.dateKey}`} className="text-xs font-extrabold text-red-700" title={d.text} data-po-needed={d.dateKey}>
+          <span className="rounded-sm bg-red-600 px-1 text-white">{PO_NEEDED}</span>
+          {who(b) ? ` · ${who(b)}` : ""} — {d.text.length > 80 ? `${d.text.slice(0, 79)}…` : d.text}
+        </span>
       ))}
       {flagged.map((b) => (
         <BookingAttendanceTag key={b.id} booking={b} who={who(b)} className="text-xs" />
@@ -1099,6 +1132,7 @@ export function TeamScheduleView({
   overHours = null,
   notAttended = NO_NOT_ATTENDED,
   doneForDay = NO_DONE,
+  poNeeded = NO_PO,
   actuals = null,
   actualJobs = NO_ACTUAL_JOBS,
 }: {
@@ -1123,6 +1157,8 @@ export function TeamScheduleView({
   notAttended?: NotAttendedItem[];
   /** Each booking's "Done for the day" days with when (lib/booking-done-for-day.ts) — office/admin only; {} otherwise. */
   doneForDay?: Record<string, DoneDay[]>;
+  /** "PO needed" notes per booking day (lib/po-needed-notes.ts) — office/admin only; {} otherwise. */
+  poNeeded?: Record<string, PoNeededDay[]>;
   /**
    * What was actually clocked (lib/schedule-actuals.ts) — office/admin only;
    * null for a technician, or when the read failed (nothing drawn then).
@@ -2471,6 +2507,7 @@ export function TeamScheduleView({
     // Dark mode (Dec 2026): the board's blocks are tinted in each status's own
     // colours (lib/schedule-block-tones.ts), so it stays a light island —
     // app/globals.css leaves anything inside [data-keep-light] alone.
+    <PoNeededContext.Provider value={poNeeded}>
     <div data-keep-light className="dark:rounded-xl dark:bg-white dark:p-3 dark:text-slate-900">
     <Tabs value={tab} onValueChange={(v) => typeof v === "string" && setTab(v)}>
       <TabsList variant="line">
@@ -2962,7 +2999,7 @@ export function TeamScheduleView({
             <TodoDragCard job={activeTodo} />
           ) : activeEntry && !menu ? (
             <div className="w-48 rounded-lg bg-white shadow-lg rotate-1" style={{ height: BLOCK_HEIGHT }}>
-              <div className="h-full overflow-hidden rounded-lg px-1.5 py-[3px]" style={blockStyle(activeEntry.job, overOn(activeEntry), reassignOn(activeEntry), isDoneOn(activeEntry.booking, activeEntry.day.dateKey))}>
+              <div className="h-full overflow-hidden rounded-lg px-1.5 py-[3px]" style={withPoBorder(blockStyle(activeEntry.job, overOn(activeEntry), reassignOn(activeEntry), isDoneOn(activeEntry.booking, activeEntry.day.dateKey)), !isClosedJob(activeEntry.job) && !!poNeededOn(poNeeded, activeEntry.booking.id, activeEntry.day.dateKey))}>
                 <BlockBody entry={activeEntry} tag={tagFor(activeEntry)} reassign={reassignOn(activeEntry)} over={overOn(activeEntry)} view={viewMode} />
               </div>
             </div>
@@ -3143,6 +3180,10 @@ export function TeamScheduleView({
             navigateUrl={wazeUrl(entry.job.sites)}
             completed={isClosedJob(entry.job)}
             overText={over?.text ?? null}
+            poNeededText={(() => {
+              const p = poNeededOn(poNeeded, entry.booking.id, entry.day.dateKey);
+              return p && !isClosedJob(entry.job) ? p.text : null;
+            })()}
             doneText={(() => {
               const d = doneForDay[entry.booking.id]?.find((x) => x.dateKey === entry.day.dateKey);
               return d && !isClosedJob(entry.job) ? doneDetailText(d) : null;
@@ -3280,5 +3321,6 @@ export function TeamScheduleView({
       </Dialog>
     </Tabs>
     </div>
+    </PoNeededContext.Provider>
   );
 }

@@ -47,6 +47,8 @@ import {
 import { scheduleActuals, type ScheduleActuals } from "@/lib/schedule-actuals";
 import { doneCandidateJobIds, doneDayKeys, doneDaysByBooking, withoutDoneBookings, type DoneDay } from "@/lib/booking-done-for-day";
 import { loadDoneNotes } from "@/lib/booking-done-for-day-data";
+import { poNeededByBooking, type PoNeededDay } from "@/lib/po-needed-notes";
+import { loadPoNotes } from "@/lib/po-needed-notes-data";
 
 const BOARD_COLUMNS =
   // priority, description, customers.company and the site's full address +
@@ -287,7 +289,7 @@ export default async function SchedulePage() {
   // technician (time on a job they weren't booked on shows too). Ids and
   // timestamps only; null = the read failed and nothing is drawn.
   const nowIso = new Date().toISOString();
-  const [poRows, missingProfiles, costCenterRows, overHours, attendanceEntries, actualEntries, doneNotes] = await Promise.all([
+  const [poRows, missingProfiles, costCenterRows, overHours, attendanceEntries, actualEntries, doneNotes, poNotes] = await Promise.all([
     todoIds.length > 0
       ? supabase.from("purchase_orders_public").select("job_id, total_hours").in("job_id", todoIds).then(({ data }) => data)
       : null,
@@ -317,7 +319,13 @@ export default async function SchedulePage() {
     doneJobIds.length > 0
       ? loadDoneNotes(supabase as unknown as AttendanceClient, doneJobIds, businessDayRange(leaveRange.from).dayStartIso)
       : null,
+    // "PO needed" (10 Dec 2026, lib/po-needed-notes.ts) — office/admin only:
+    // the technician's own note asking for a PO, on a booked day, in red.
+    doneJobIds.length > 0
+      ? loadPoNotes(supabase as unknown as AttendanceClient, doneJobIds, businessDayRange(leaveRange.from).dayStartIso)
+      : null,
   ]);
+  const poNeeded: Record<string, PoNeededDay[]> = poNotes ? poNeededByBooking(rawBookings, poNotes) : {};
   const doneForDay: Record<string, DoneDay[]> = doneNotes ? doneDaysByBooking(rawBookings, doneNotes) : {};
   const doneKeys = doneDayKeys(doneForDay);
   const actuals: ScheduleActuals | null = actualEntries ? scheduleActuals(actualEntries, rawBookings, Date.parse(nowIso)) : null;
@@ -422,6 +430,7 @@ export default async function SchedulePage() {
         overHours={overHours}
         notAttended={notAttended}
         doneForDay={doneForDay}
+        poNeeded={poNeeded}
         actuals={actuals}
         actualJobs={actuals ? actualJobs : undefined}
         viewerId={viewer?.user?.id ?? null}

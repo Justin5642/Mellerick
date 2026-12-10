@@ -1538,6 +1538,22 @@ list. No stream change; nothing written.
   clipboard text above) and the print page, toasts at the bottom on desktop
   and 390 px. Phone not checked on a device.
 
+**"PO needed" in red on the schedule (10 Dec 2026; no migration; web board only).**
+Justin: a technician's note asking for a PO ("Downpipe 90 was broken, PO needed", Angus, #857) should "pop up on
+the scheduling screen under the done for the day tick … in red so it's obvious to charge them & look for the notes".
+- **Rule** `lib/po-needed-notes.ts` (pure, tested in `tests/unit/po-needed-notes.test.ts`): a booking's day is flagged
+  when ITS technician wrote a `job_notes` row on that job that Melbourne day (a booked day — 0071/0079 rules) whose
+  text asks for a PO (`mentionsPoNeeded`: "PO needed / required / req'd / to be raised", "need a PO", "purchase
+  order required"; whole words — "repo", "deposit", "possible" never match). Any note source (day note, stage sign-off,
+  plain note). Display only — nothing written, nothing cleared (it stays on that day as a record).
+- **Read** `lib/po-needed-notes-data.ts` `loadPoNotes`: office/admin only, as the CALLER (RLS), the same candidate jobs
+  as Done for the day, notes from the board's first day mentioning "po" / "purchase order", chunked and paged; a failed
+  read shows no flags. The note's text is shown (office reads job_notes anyway; no money in the rule).
+- **Board** (`team-schedule-view.tsx`, via `PoNeededContext`): a white-on-red **PO needed** tag right after "✓ Done for
+  the day" on the block's title line, a red border (open jobs), the note on hover; the hover card has a red box "PO
+  NEEDED — CHARGE THE BUILDER" with the note; the List tab lists "PO needed · Angus — <note>". Not on the phone's
+  office Schedule tab yet. Not checked in a browser.
+
 **Help in the phone app: how-to topics offline, "Ask" online (2 Dec 2026; no migration, no stream change; NEXT PHONE BUILD + web deploy).**
 Justin: "a help function to show the boys how to do anything they ask in the Mellerick Field app".
 - **Where:** a **Help** button at the top of My Jobs (beside Sign out) and at the top-right of the job
