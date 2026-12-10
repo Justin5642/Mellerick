@@ -1551,7 +1551,7 @@ the scheduling screen under the done for the day tick … in red so it's obvious
   read shows no flags. The note's text is shown (office reads job_notes anyway; no money in the rule).
 - **Board** (`team-schedule-view.tsx`, via `PoNeededContext`): a white-on-red **PO needed** tag right after "✓ Done for
   the day" on the block's title line, a red border (open jobs), the note on hover; the hover card has a red box "PO
-  NEEDED — CHARGE THE BUILDER" with the note; the List tab lists "PO needed · Angus — <note>". Not on the phone's
+  NEEDED — CHARGE THE BUILDER" with the note; the List tab lists "PO needed · Angus — <note>". On the phone's
   office Schedule tab too (10 Dec 2026): `mobile/lib/poNeededNotes.ts` is the rule copied byte for byte below
   the imports (`tests/unit/po-needed-notes-mirror.test.ts`), read by `listPoNotes` (`mobile/lib/data/reads/attendance.ts`,
   online, best-effort, office/admin); a red **PO needed** tag and red border on the block (Day and Week), a "PO needed ·"
