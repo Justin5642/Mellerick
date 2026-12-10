@@ -10,6 +10,7 @@ import { supabase } from "../../supabase";
 import type { AttendanceEntry } from "../../bookingAttendance";
 import type { ActualEntry } from "../../scheduleActuals";
 import { DONE_FOR_DAY_SOURCES, DONE_NOTE_COLUMNS, type DoneNote } from "../../bookingDoneForDay";
+import { PO_NOTE_COLUMNS, type PoNote } from "../../poNeededNotes";
 import { chunkIds, mergeResults, readAllPages } from "./pagedRows";
 import { unwrapRows, type SupabaseResult } from "./unwrap";
 
@@ -19,6 +20,7 @@ type Row = Record<string, unknown>;
 interface Query extends PromiseLike<SupabaseResult<Row[]>> {
   select(columns: string): Query;
   in(column: string, values: readonly unknown[]): Query;
+  or(filters: string): Query;
   eq(column: string, value: unknown): Query;
   gte(column: string, value: unknown): Query;
   lt(column: string, value: unknown): Query;
@@ -160,6 +162,48 @@ export async function listDoneNotes(jobIds: readonly string[], fromIso: string):
     }));
   } catch (e) {
     console.warn("[schedule] done-for-day unavailable:", e);
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// "PO needed" on the office Schedule tab (10 Dec 2026; rules in
+// lib/poNeededNotes.ts, the web's lib/po-needed-notes-data.ts is the same
+// read): the candidate jobs' notes from the window's first day on whose text
+// mentions a PO (narrowed in the database; the rule decides). Online,
+// best-effort. Office/admin only — the screen asks only for them. null =
+// couldn't read; nothing is flagged.
+// ---------------------------------------------------------------------------
+
+export async function listPoNotes(jobIds: readonly string[], fromIso: string): Promise<PoNote[] | null> {
+  const ids = Array.from(new Set(jobIds));
+  if (ids.length === 0) return [];
+  try {
+    const res = mergeResults(
+      await Promise.all(
+        chunkIds(ids).map((part) =>
+          readAllPages<Row>((from, to) =>
+            db
+              .from("job_notes")
+              .select(PO_NOTE_COLUMNS)
+              .in("job_id", part)
+              .or("content.ilike.%po%,content.ilike.%p.o%,content.ilike.%purchase order%")
+              .gte("created_at", fromIso)
+              .order("id")
+              .range(from, to)
+          )
+        )
+      )
+    );
+    return unwrapRows(res, "listPoNotes").map((r) => ({
+      id: text(r.id) ?? "",
+      job_id: text(r.job_id),
+      author_id: text(r.author_id),
+      content: text(r.content),
+      created_at: text(r.created_at),
+    }));
+  } catch (e) {
+    console.warn("[schedule] po-needed notes unavailable:", e);
     return null;
   }
 }

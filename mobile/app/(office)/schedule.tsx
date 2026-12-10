@@ -91,7 +91,8 @@ import { useIsAdmin, useIsOfficeOrAdmin } from "../../design/guards/useRole";
 // allow, and a count above the grid. Hours only; office/admin only.
 import { bookingOverHours, formatOverHours, jobsOverHours, overHoursHeadline, type HoursByJob } from "../../lib/overHours";
 import { listJobHours } from "../../lib/data/reads/overHours";
-import { listActualEntries, listActualJobLabels, listAttendanceEntries, listDoneNotes } from "../../lib/data/reads/attendance";
+import { listActualEntries, listActualJobLabels, listAttendanceEntries, listDoneNotes, listPoNotes } from "../../lib/data/reads/attendance";
+import { PO_NEEDED, poNeededByBooking } from "../../lib/poNeededNotes";
 import { doneCandidateJobIds, doneDayKeys, doneDaysByBooking, DONE_FOR_DAY, isDoneOn } from "../../lib/bookingDoneForDay";
 import { scheduleActuals, type ActualEntry } from "../../lib/scheduleActuals";
 import { attendanceCandidateJobIds, isMissed, missedTagText, NOT_ATTENDED, notAttendedBookings } from "../../lib/bookingAttendance";
@@ -479,10 +480,33 @@ export default function ScheduleScreen() {
     };
   }, [attendanceInput, canTodo]);
   const isNotAttended = useCallback((id: string) => notAttendedIds.has(id) && !(id in doneDays), [notAttendedIds, doneDays]);
+  // "PO needed" (10 Dec 2026, lib/poNeededNotes.ts) — office/admin, online,
+  // best-effort, display only: the booking's technician wrote a note that day
+  // asking for a PO ("Downpipe 90 was broken, PO needed"). Same candidate
+  // jobs and window as Done for the day. Red on the block, the List row and
+  // the booking's menu, so the office charges the builder.
+  const [poNeeded, setPoNeeded] = useState<Record<string, { dateKey: string; text: string }[]>>({});
+  useEffect(() => {
+    const { window, list } = attendanceInput;
+    const jobIds = canTodo ? doneCandidateJobIds(list, window) : [];
+    if (jobIds.length === 0) {
+      setPoNeeded({});
+      return;
+    }
+    let live = true;
+    void listPoNotes(jobIds, businessDayRange(window.fromKey).dayStartIso).then((notes) => {
+      if (!live) return;
+      const map = notes ? poNeededByBooking(list, notes) : {};
+      setPoNeeded(Object.fromEntries(Object.entries(map).map(([id, days]) => [id, days.map((d) => ({ dateKey: d.dateKey, text: d.text }))])));
+    });
+    return () => {
+      live = false;
+    };
+  }, [attendanceInput, canTodo]);
 
   // Every booking on the grid: the real ones, plus a read-only stand-in for
   // any job without bookings (job_bookings missing, or a read that failed).
-  const realBookings = useMemo<(JobBooking & Pick<BoardBooking, "added_by_technician" | "running" | "not_attended" | "done_days">)[]>(() => {
+  const realBookings = useMemo<(JobBooking & Pick<BoardBooking, "added_by_technician" | "running" | "not_attended" | "done_days" | "po_needed_days">)[]>(() => {
     const seen = new Set<string>();
     const out: JobBooking[] = [];
     for (const b of [...(bookings ?? []), ...(doneBookings ?? [])]) {
@@ -500,8 +524,9 @@ export default function ScheduleScreen() {
       added_by_technician: isAddedByTechnician(b, roleOf),
       not_attended: isNotAttended(b.id),
       ...(doneDays[b.id] ? { done_days: doneDays[b.id] } : null),
+      ...(poNeeded[b.id] ? { po_needed_days: poNeeded[b.id] } : null),
     }));
-  }, [bookings, doneBookings, staff, isNotAttended, doneDays]);
+  }, [bookings, doneBookings, staff, isNotAttended, doneDays, poNeeded]);
   // Actual clocked time beside each booking (27 Nov 2026, lib/scheduleActuals.ts)
   // — office/admin, online, best-effort, display only: every work entry
   // clocked on in the days shown (up to now), matched to its booking, or
@@ -1522,7 +1547,7 @@ export default function ScheduleScreen() {
                 title={item.job.title}
                 // Rows under "Earlier" have no day heading above them, so they
                 // carry their own date.
-                subtitle={`${item.booking && canTodo && item.job.status !== "completed" && isDoneOn({ done_days: doneDays[item.booking.id] }, day.dateKey) ? `✓ ${DONE_FOR_DAY} · ` : ""}${item.booking && isMissed(item.booking) ? `${missedTagText(item.booking)} · ` : item.booking && canTodo && isNotAttended(item.booking.id) ? `${NOT_ATTENDED} · ` : ""}${canTodo && overHours && bookingOverHours({ job_id: item.job.id, cost_center_id: item.booking?.cost_center_id ?? null }, overHours) ? "⚠ Over hours · " : ""}${item.booking && reassign.get(item.booking.id)?.some((c) => c.dateKey === day.dateKey) ? `${NEEDS_REASSIGNING} · ` : ""}${section.earlier ? `${businessDayLabel(day.startIso)} · ` : ""}${item.job.customers?.name ?? "—"} · ${item.who ?? "Unassigned"}${count > 1 ? ` · Day ${index + 1} of ${count}` : ""}`}
+                subtitle={`${item.booking && canTodo && item.job.status !== "completed" && poNeeded[item.booking.id]?.some((d) => d.dateKey === day.dateKey) ? `${PO_NEEDED} · ` : ""}${item.booking && canTodo && item.job.status !== "completed" && isDoneOn({ done_days: doneDays[item.booking.id] }, day.dateKey) ? `✓ ${DONE_FOR_DAY} · ` : ""}${item.booking && isMissed(item.booking) ? `${missedTagText(item.booking)} · ` : item.booking && canTodo && isNotAttended(item.booking.id) ? `${NOT_ATTENDED} · ` : ""}${canTodo && overHours && bookingOverHours({ job_id: item.job.id, cost_center_id: item.booking?.cost_center_id ?? null }, overHours) ? "⚠ Over hours · " : ""}${item.booking && reassign.get(item.booking.id)?.some((c) => c.dateKey === day.dateKey) ? `${NEEDS_REASSIGNING} · ` : ""}${section.earlier ? `${businessDayLabel(day.startIso)} · ` : ""}${item.job.customers?.name ?? "—"} · ${item.who ?? "Unassigned"}${count > 1 ? ` · Day ${index + 1} of ${count}` : ""}`}
                 status={item.job.status}
                 leading={
                   <View style={styles.timeCol}>
@@ -1591,6 +1616,13 @@ export default function ScheduleScreen() {
                   const over = bookingOverHours(menuItem.booking, overHours);
                   return over ? <Text style={styles.sheetOver}>⚠ {over.text}</Text> : null;
                 })()
+              : null}
+            {menuItem && canTodo && menuItem.booking && menuItem.job.status !== "completed"
+              ? (poNeeded[menuItem.booking.id] ?? []).map((d) => (
+                  <Text key={d.dateKey} style={styles.sheetPo}>
+                    {PO_NEEDED} — charge the builder ({businessDayLabel(`${d.dateKey}T12:00:00+10:00`)}): {d.text}
+                  </Text>
+                ))
               : null}
             {menuItem && menuItem.job.status === "completed" ? (
               <Text style={styles.sheetDone}>Completed — its schedule can no longer be changed.</Text>
@@ -1825,6 +1857,7 @@ const styles = StyleSheet.create({
   noticeText: { flex: 1, fontSize: 12, color: colors.slate900, lineHeight: 16 },
   sheetNames: { fontSize: 13, color: colors.slate700, marginBottom: 6 },
   sheetDone: { fontSize: 13, color: colors.slate500, paddingVertical: 10 },
+  sheetPo: { fontSize: 13, color: "#b91c1c", fontWeight: "700", marginBottom: 6 },
   sheetOver: { fontSize: 13, color: "#b45309", fontWeight: "700", marginBottom: 6 },
   overBar: {
     flexDirection: "row",
