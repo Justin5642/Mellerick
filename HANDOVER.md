@@ -829,6 +829,19 @@ orders … something very neat and easily to track and transparent". Office/admi
 - **Before 0139:** the card says credit notes aren't switched on; issuing answers 409; the list page says so; PO
   states read no credits.
 
+**A minus amount is a credit note, not an invoice (11 Dec 2026; no migration; web only).**
+Emma (#619 Flourmill): typing -$200 on an invoice saved a negative *tax invoice*, and the invoice page's **Issue credit
+note** button was greyed out with its reason only in a hover tooltip (invisible on a tablet).
+- **New / Edit Invoice** refuse to save when the lines add up to less than $0 (`isNegativeInvoice`, `lib/negative-invoice.ts`;
+  the button is disabled too) and show a red box (`components/invoice/negative-invoice-notice.tsx`): one **"Credit note of
+  $200 ex GST on INV-x"** link per issued invoice on the job with something left to credit (`creditTargets`: not draft /
+  cancelled, positive, credits netted; read as the caller). No job, or none issued yet → says what to do instead.
+- The link (`creditNoteHref`) opens that invoice at `?credit=200&credit_desc=…#credit-notes`; the Credit notes card opens
+  the dialog once with that amount as a line (`parseCreditPrefill`) — the office still picks the reason, PO and issues it.
+- **Credit notes card:** when Issue credit note can't be used, the reason is written on the card ("Why you can't issue one
+  here: …") — a draft invoice (send it first, or change it), cancelled, fully credited, or the invoice itself below $0
+  ("delete this one, open the invoice it reduces"). Tests `tests/unit/negative-invoice.test.ts`. Not checked in a browser.
+
 **"Someone needs to come back" from Finish for today (4 Dec 2026; migration `0138` applied 2026-12-08, gate test passed; no PowerSync change; NEXT PHONE BUILD + web).**
 Justin: "a function so the technicians can let the office know that someone needs to return to that site the next day".
 - **Phone** (`mobile/components/job/finish-for-today.tsx`): Finish for today has a **Someone needs to come back** tick box →

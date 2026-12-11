@@ -24,6 +24,8 @@ import { variationLineDescription } from "@/lib/variation-qty";
 import { CONTACT_NAME_MAX, invoiceContactColumns, isMissingInvoiceContactColumn, withoutContactColumns } from "@/lib/invoice-contact";
 import { ProgressClaimFields, emptyClaimDraft, claimColumns, claimDraftFromInvoice, type ClaimDraft } from "@/components/invoice/progress-claim-fields";
 import { userMessage } from "@/lib/user-message";
+import { isNegativeInvoice } from "@/lib/negative-invoice";
+import { NegativeInvoiceNotice } from "@/components/invoice/negative-invoice-notice";
 
 interface LineItem { name: string; description: string; quantity: string; unit_price: string; variationId?: string; }
 interface JobOption {
@@ -482,6 +484,8 @@ function NewInvoiceForm() {
     if (!form.customer_id) newErrors.customer_id = true;
     if (lineItems.every(i => !i.name)) newErrors.lineItems = true;
     if (Object.keys(newErrors).length > 0) { setErrors(newErrors); return; }
+    // A minus total is a credit note on the invoice it reduces, never a tax invoice (lib/negative-invoice.ts).
+    if (isNegativeInvoice(subtotal)) { toast.error("This adds up to less than $0 — issue a credit note instead (see the red box)."); return; }
     const claimCols = claimColumns(claim);
     if (!claimCols.ok) { toast.error(claimCols.error); return; }
     setLoading(true);
@@ -843,12 +847,19 @@ function NewInvoiceForm() {
               <div className="flex justify-between text-slate-600"><span>GST (10%)</span><span>${gst.toFixed(2)}</span></div>
               <div className="flex justify-between font-bold text-slate-900 text-base border-t pt-1.5"><span>Total</span><span>${total.toFixed(2)}</span></div>
             </div>
+            {isNegativeInvoice(subtotal) && (
+              <NegativeInvoiceNotice
+                jobId={form.job_id || null}
+                subtotal={subtotal}
+                description={lineItems.find(i => (parseFloat(i.unit_price) || 0) * (parseFloat(i.quantity) || 0) < 0)?.name ?? ""}
+              />
+            )}
           </CardContent>
         </Card>
 
         <div className="flex justify-end gap-3">
           <Link href="/dashboard/invoices"><Button variant="outline" type="button">Cancel</Button></Link>
-          <Button type="submit" disabled={loading}>{loading ? "Saving..." : "Create Invoice"}</Button>
+          <Button type="submit" disabled={loading || isNegativeInvoice(subtotal)}>{loading ? "Saving..." : "Create Invoice"}</Button>
         </div>
       </form>
     </div>

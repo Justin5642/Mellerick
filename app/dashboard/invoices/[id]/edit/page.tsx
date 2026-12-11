@@ -20,6 +20,8 @@ import { PaymentTermsField } from "@/components/invoice/payment-terms-field";
 import { melbourneDay } from "@/lib/invoice-terms";
 import { CONTACT_NAME_MAX, invoiceContactColumns, isMissingInvoiceContactColumn, withoutContactColumns } from "@/lib/invoice-contact";
 import { userMessage } from "@/lib/user-message";
+import { isNegativeInvoice } from "@/lib/negative-invoice";
+import { NegativeInvoiceNotice } from "@/components/invoice/negative-invoice-notice";
 
 // `source` rides along unchanged so lines built by "Apply hourly rate" stay
 // marked as hours lines when this screen re-saves them (0098). Without it a
@@ -133,6 +135,8 @@ export default function EditInvoicePage() {
     if (!form.title.trim()) newErrors.title = true;
     if (lineItems.every(i => !i.name)) newErrors.lineItems = true;
     if (Object.keys(newErrors).length > 0) { setErrors(newErrors); return; }
+    // A minus total is a credit note on the invoice it reduces, never a tax invoice (lib/negative-invoice.ts).
+    if (isNegativeInvoice(subtotal)) { toast.error("This adds up to less than $0 — issue a credit note instead (see the red box)."); return; }
     const claimCols = claimColumns(claim);
     if (!claimCols.ok) { toast.error(claimCols.error); return; }
     setLoading(true);
@@ -345,12 +349,19 @@ export default function EditInvoicePage() {
               <div className="flex justify-between text-slate-600"><span>GST (10%)</span><span>${gst.toFixed(2)}</span></div>
               <div className="flex justify-between font-bold text-slate-900 text-base border-t pt-1.5"><span>Total</span><span>${total.toFixed(2)}</span></div>
             </div>
+            {isNegativeInvoice(subtotal) && (
+              <NegativeInvoiceNotice
+                jobId={jobId}
+                subtotal={subtotal}
+                description={lineItems.find(i => (parseFloat(i.unit_price) || 0) * (parseFloat(i.quantity) || 0) < 0)?.name ?? ""} excludeInvoiceId={id}
+              />
+            )}
           </CardContent>
         </Card>
 
         <div className="flex justify-end gap-3">
           <Link prefetch={false} href={`/dashboard/invoices/${id}`}><Button variant="outline" type="button">Cancel</Button></Link>
-          <Button type="submit" disabled={loading}>{loading ? "Saving..." : "Save Changes"}</Button>
+          <Button type="submit" disabled={loading || isNegativeInvoice(subtotal)}>{loading ? "Saving..." : "Save Changes"}</Button>
         </div>
       </form>
     </div>

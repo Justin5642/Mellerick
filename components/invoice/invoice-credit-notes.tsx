@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Ban, CheckCircle2, FileDown, Mail, ReceiptText, Send } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +21,7 @@ import {
   type CreditNoteLineRow,
   type CreditNoteRow,
 } from "@/lib/credit-notes";
+import { parseCreditPrefill } from "@/lib/negative-invoice";
 import { CreditNoteDialog, type CreditInvoice, type CreditPo } from "./credit-note-dialog";
 
 // The invoice page's Credit notes card (0139, a draft until applied): what the
@@ -61,6 +62,30 @@ export function InvoiceCreditNotes({
   const [voidFor, setVoidFor] = useState<CreditNoteRow | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
+  const room = credits ? creditRoom(invoice.subtotal, credits) : 0;
+  const blocked =
+    invoice.status === "draft"
+      ? "This invoice hasn't been sent — change the invoice instead."
+      : invoice.status === "cancelled"
+        ? "This invoice is cancelled."
+        : Number(invoice.subtotal) < 0
+          ? "This invoice is below $0. A credit note goes on the invoice it reduces — delete this one, then open that invoice and press Issue credit note."
+          : room <= 0
+            ? "The whole invoice has been credited."
+            : null;
+
+  // Arrived from New / Edit Invoice with a minus amount (?credit=200): open the
+  // dialog once, holding that amount as a line (lib/negative-invoice.ts).
+  const searchParams = useSearchParams();
+  const prefill = parseCreditPrefill(searchParams.get("credit"), searchParams.get("credit_desc"));
+  const [prefillUsed, setPrefillUsed] = useState(false);
+  useEffect(() => {
+    if (prefill && !prefillUsed && credits !== null && !blocked) {
+      setPrefillUsed(true);
+      setIssueOpen(true);
+    }
+  }, [prefill, prefillUsed, credits, blocked]);
+
   if (credits === null) {
     return (
       <Card>
@@ -71,15 +96,6 @@ export function InvoiceCreditNotes({
   }
 
   const net = invoiceNet(invoice, credits);
-  const room = creditRoom(invoice.subtotal, credits);
-  const blocked =
-    invoice.status === "draft"
-      ? "This invoice hasn't been sent — change the invoice instead."
-      : invoice.status === "cancelled"
-        ? "This invoice is cancelled."
-        : room <= 0
-          ? "The whole invoice has been credited."
-          : null;
 
   async function pushXero(c: CreditNoteRow) {
     setBusy(c.id);
@@ -102,6 +118,8 @@ export function InvoiceCreditNotes({
         </Button>
       </CardHeader>
       <CardContent className="space-y-4">
+        {/* The reason the button is greyed out, on screen — a tooltip never shows on a tablet (Emma, 11 Dec 2026). */}
+        {blocked && <p className="text-sm text-slate-600">Why you can&apos;t issue one here: {blocked}</p>}
         {credits.length > 0 && (
           <div className="grid grid-cols-2 gap-3 rounded-md bg-slate-50 p-3 text-sm sm:grid-cols-5">
             <Fig label="Invoiced" value={money(net.invoiced)} />
@@ -223,6 +241,7 @@ export function InvoiceCreditNotes({
         invoice={invoice}
         pos={pos}
         credits={credits}
+        prefill={prefillUsed ? prefill : null}
         onIssued={() => router.refresh()}
       />
       <SendCreditDialog note={sendFor} defaultTo={invoice.customers?.email ?? ""} onClose={() => setSendFor(null)} onSent={() => router.refresh()} />
