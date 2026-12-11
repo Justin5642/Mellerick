@@ -64,6 +64,7 @@ export function CreditNoteDialog({
   invoice,
   pos,
   credits,
+  prefill,
   onIssued,
 }: {
   open: boolean;
@@ -71,6 +72,8 @@ export function CreditNoteDialog({
   invoice: CreditInvoice;
   pos: CreditPo[];
   credits: CreditNoteRow[];
+  /** From a minus amount on New / Edit Invoice: start with this as a line (lib/negative-invoice.ts). */
+  prefill?: { amount: number; description: string } | null;
   onIssued: () => void;
 }) {
   const defaultPo = useMemo(
@@ -90,11 +93,17 @@ export function CreditNoteDialog({
     if (!open) return;
     setClientId(crypto.randomUUID());
     setReason("po_item_removed");
-    setDescription("");
+    setDescription(prefill?.description ?? "");
     setPoId(defaultPo);
     setLowerPo(true);
-    setLines([]);
+    setLines(
+      prefill
+        ? [{ key: newKey(), itemId: null, name: prefill.description || "Credit", description: "", quantity: "1", unit_price: prefill.amount.toFixed(2) }]
+        : []
+    );
     setError(null);
+    // prefill is read when the dialog opens; a new object each render mustn't reset it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, defaultPo]);
 
   const items = invoice.invoice_items ?? [];
