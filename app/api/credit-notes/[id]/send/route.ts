@@ -10,6 +10,7 @@ import { formatInvoiceNumber } from "@/lib/utils";
 import { creditNoteFileName, creditReasonLabel, formatCreditNumber } from "@/lib/credit-notes";
 import { loadCreditNoteContext, renderCreditNotePdf } from "@/lib/credit-notes-data";
 import { recipientList, recordInvoiceEvent } from "@/lib/invoice-events";
+import { incompleteAddresses, incompleteAddressMessage } from "@/lib/email-address";
 
 // Email a credit note to the builder (0139, a draft until applied).
 // Office/admin, every read as the caller. A void credit note isn't sent.
@@ -32,6 +33,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const { note, invoice } = loaded.context;
     if (note.status === "void") return NextResponse.json({ error: "This credit note is void, so it isn't sent." }, { status: 409 });
 
+    // Check every typed entry, not just those recipientList kept ("emma" alone has no @).
+    const typed = typeof body.to === "string" && body.to.trim()
+      ? body.to.split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean)
+      : [];
+    const bad = incompleteAddresses(typed);
+    if (bad.length > 0) {
+      return NextResponse.json({ error: incompleteAddressMessage(bad) }, { status: 400 });
+    }
     const to = recipientList(typeof body.to === "string" && body.to.trim() ? body.to : invoice.customers?.email ?? "");
     if (to.length === 0) {
       return NextResponse.json(
@@ -66,7 +75,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
     if (sendError) {
       console.error("credit note email refused:", sendError.message);
-      return NextResponse.json({ error: "The email service refused the credit note. Try again." }, { status: 502 });
+      return NextResponse.json({ error: "The email service refused the credit note. Check the email address, then try again." }, { status: 502 });
     }
 
     await recordInvoiceEvent(supabase, note.invoice_id, "credit_note_emailed", {

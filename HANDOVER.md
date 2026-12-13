@@ -841,6 +841,10 @@ note** button was greyed out with its reason only in a hover tooltip (invisible 
 - **Credit notes card:** when Issue credit note can't be used, the reason is written on the card ("Why you can't issue one
   here: …") — a draft invoice (send it first, or change it), cancelled, fully credited, or the invoice itself below $0
   ("delete this one, open the invoice it reduces"). Tests `tests/unit/negative-invoice.test.ts`. Not checked in a browser.
+- **Emailing a credit note to an incomplete address** (Emma, 11 Dec 2026: "emma@mellerick" with no .com → "The email service
+  refused the credit note"). `POST /api/credit-notes/[id]/send` now checks each typed address first (`lib/email-address.ts`,
+  tested in `tests/unit/email-address.test.ts`) and answers "emma@mellerick isn't a complete email address — check it …";
+  the refusal sentence also says to check the address.
 
 **"Someone needs to come back" from Finish for today (4 Dec 2026; migration `0138` applied 2026-12-08, gate test passed; no PowerSync change; NEXT PHONE BUILD + web).**
 Justin: "a function so the technicians can let the office know that someone needs to return to that site the next day".
