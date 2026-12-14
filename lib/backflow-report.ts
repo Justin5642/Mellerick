@@ -169,7 +169,15 @@ export function cleanReportValue(field: ReportField, raw: unknown): string {
     return "";
   }
   if (NUMBERS.includes(field)) {
-    const n = typeof raw === "number" ? raw : Number(String(raw).trim());
+    // "" (the reader's "not on the report") must stay empty — Number("") is 0.
+    // "350 kPa" or "DN25" give their number.
+    let n: number;
+    if (typeof raw === "number") n = raw;
+    else {
+      const m = String(raw).match(/\d+(?:\.\d+)?/);
+      if (!m) return "";
+      n = Number(m[0]);
+    }
     return Number.isFinite(n) && n >= 0 && n < 100000 ? String(Math.round(n * 10) / 10) : "";
   }
   const t = String(raw).trim().replace(/\s+/g, " ");

@@ -12,7 +12,7 @@ import {
   reportProblems,
   type ReportForm,
 } from "@/lib/backflow-report";
-import { cleanReportRead } from "@/lib/backflow-report-read";
+import { REPORT_READ_SCHEMA, cleanReportRead } from "@/lib/backflow-report-read";
 import { backflowReminderEmail, lastPassDate, reminderContact, reminderLine } from "@/lib/backflow-reminders";
 
 // Backflow tests logged from the photo of the signed report (0136).
@@ -390,5 +390,27 @@ describe("POST /api/backflow/reports", () => {
   it("refuses a file that isn't a picture", async () => {
     const res = await POST(saveReq({ ...filled() }, new Uint8Array([0x25, 0x50, 0x44, 0x46])));
     expect(res.status).toBe(415);
+  });
+});
+
+describe("the reader's schema stays inside the structured-output limits (14 Dec 2026)", () => {
+  // 39 nullable (anyOf) boxes broke every read: the API allows 16 union-typed
+  // parameters and 24 optional ones per request, and answers anything over with a 400.
+  it("has no union-typed parameter and nothing optional", () => {
+    const props = REPORT_READ_SCHEMA.properties as Record<string, Record<string, unknown>>;
+    const unions = Object.values(props).filter((p) => "anyOf" in p || Array.isArray(p.type));
+    expect(unions).toEqual([]);
+    expect([...REPORT_READ_SCHEMA.required].sort()).toEqual(Object.keys(props).sort());
+  });
+
+  it("reads the all-text answer: empty stays empty, yes/no and numbers as text", () => {
+    const raw: Record<string, unknown> = { is_report: true, unsure: [] };
+    for (const k of REPORT_FIELDS) raw[k] = "";
+    raw.size_mm = "25";
+    raw.mains_pressure_kpa = "350 kPa";
+    raw.check_valve_1_leaked = "no";
+    raw.strainer_cleaned = "yes";
+    const read = cleanReportRead(raw);
+    expect(read.values).toEqual({ size_mm: "25", mains_pressure_kpa: "350", check_valve_1_leaked: "no", strainer_cleaned: "yes" });
   });
 });

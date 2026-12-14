@@ -727,6 +727,11 @@ was told when a device came due.
   (`mobile/lib/data/reads/backflow.ts`, `device-row.tsx`); `backflow_devices` stream lists `address_line1, suburb,
   postcode` (schema.ts by hand). Remote reads retry without them on 42703. **Not on the phone yet:** the photo-first
   form (a follow-up if the testers want it there; the web page works in the phone's browser, camera included).
+- **Photo read fixed (14 Dec 2026):** the reader's schema had 39 nullable (`anyOf`) boxes, and structured outputs allow
+  16 union-typed parameters per request, so every read got a 400 and nothing filled in ("details are not auto populating
+  once photo is added"). Every box is now a plain string ("" = not on the report, numbers as text, yes/no as an enum),
+  and `cleanReportValue` keeps "" empty. `tests/unit/backflow-report.test.ts` checks the schema has no union and nothing
+  optional. **Any new Claude reader: keep under 16 nullable fields and 24 optional ones**, or use plain strings like this.
 - **Before 0136:** the new page's save fails ("The device couldn't be saved"), the reminder cron answers `{skipped}`,
   the list/detail read without the address. **Not checked** in a browser or against live Anthropic/Storage/Resend.
 - **Apply order:** paste 0136 → paste its test, trust only `0136 PASSED` → mark applied, ledger row
