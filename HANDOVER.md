@@ -732,6 +732,9 @@ was told when a device came due.
   once photo is added"). Every box is now a plain string ("" = not on the report, numbers as text, yes/no as an enum),
   and `cleanReportValue` keeps "" empty. `tests/unit/backflow-report.test.ts` checks the schema has no union and nothing
   optional. **Any new Claude reader: keep under 16 nullable fields and 24 optional ones**, or use plain strings like this.
+  Still failing after that (14 Dec 2026): `max_tokens` was 4000, and Opus 5.5 always thinks first with the thinking counted
+  against it, so a full report could stop at `max_tokens` ("ran out of room"). Now 16000 (as the supplier-invoice reader),
+  and the route's `maxDuration` 120 s.
 - **Before 0136:** the new page's save fails ("The device couldn't be saved"), the reminder cron answers `{skipped}`,
   the list/detail read without the address. **Not checked** in a browser or against live Anthropic/Storage/Resend.
 - **Apply order:** paste 0136 → paste its test, trust only `0136 PASSED` → mark applied, ledger row

@@ -102,7 +102,9 @@ export async function readReportPhoto(file: Buffer, mime: ReportImageMime, clien
   if (file.length > MAX_REPORT_PHOTO_BYTES) throw new ReportReadError("This photo is too large to read (over 5 MB). Fill the details in by hand.");
   const response = await client.beta.messages.parse({
     model: REPORT_READ_MODEL,
-    max_tokens: 4000,
+    // Opus 5.5 always thinks first, and the thinking counts against this
+    // limit; 39 boxes plus the thinking ran past 4000 on a full report.
+    max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort: "low", format: jsonSchemaOutputFormat(REPORT_READ_SCHEMA) },

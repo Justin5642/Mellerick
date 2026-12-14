@@ -9,7 +9,7 @@ import { ReportReadError, readReportPhoto, reportReaderFailure, sniffReportImage
 // return what is written on it, plus the fields the reader wasn't sure of, to
 // PREFILL the Log test report form (0136, a draft until applied). Nothing is stored here.
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 export async function POST(request: NextRequest) {
   const guard = await requireRole(request, ["admin", "office", "technician"]);
