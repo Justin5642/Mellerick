@@ -725,8 +725,21 @@ was told when a device came due.
   scenarios with the place check dropped; money sweep intact.
 - **Phone:** the Backflow list and device screen show the device's own street when it has no customer
   (`mobile/lib/data/reads/backflow.ts`, `device-row.tsx`); `backflow_devices` stream lists `address_line1, suburb,
-  postcode` (schema.ts by hand). Remote reads retry without them on 42703. **Not on the phone yet:** the photo-first
-  form (a follow-up if the testers want it there; the web page works in the phone's browser, camera included).
+  postcode` (schema.ts by hand). Remote reads retry without them on 42703.
+- **Photo-first form on the phone (14 Dec 2026; NEXT PHONE BUILD, no native module).** Justin: "does the photo save and
+  upload in bad reception areas" → "add it to the phone app". Backflow tab → **Log test report (photo)**, and on each
+  device **Log test from report photo** (`?device=`; "Enter by hand instead" keeps the old form) →
+  `mobile/app/backflow/report.tsx`. Take / choose the photo (shrunk by `prepareImageForUpload`); with signal it is read
+  by the same route (`mobile/lib/backflowReportRead.ts`, online; "Read photo again" when it fails), amber boxes as on the
+  web; without signal the tester types the boxes. Rules are the web's, copied byte for byte below the imports at
+  `mobile/lib/backflowReport.ts` (`tests/unit/backflow-report-mirror.test.ts`), so what is queued is what the server
+  accepts. **Save goes through the outbox**: the photo is staged in `outbox-attachments/` and ONE side effect
+  `backflow-report` (`BackflowReportsRepository`) POSTs it as multipart with the form to `/api/backflow/reports`
+  (unchanged; idempotent on the phone's `testId`), 120 s limit; the staged photo is deleted only after the server
+  answers OK. `Outbox.referencedAttachmentUris` now also counts a side effect's `payload.photoKey`, so the orphan sweep
+  keeps it. Tests: `repositories/backflowReports.test.ts`, `gateway.backflowReport.test.ts`. **Not on the phone:** "Link to
+  a job" (the web page has it); the photo is kept only once Save is pressed (before that it can be retaken from the paper).
+  Not checked on a device.
 - **Photo read fixed (14 Dec 2026):** the reader's schema had 39 nullable (`anyOf`) boxes, and structured outputs allow
   16 union-typed parameters per request, so every read got a 400 and nothing filled in ("details are not auto populating
   once photo is added"). Every box is now a plain string ("" = not on the report, numbers as text, yes/no as an enum),

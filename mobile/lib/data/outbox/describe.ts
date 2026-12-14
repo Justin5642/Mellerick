@@ -31,6 +31,7 @@ const TABLE_LABELS: Record<string, string> = {
 
 const EFFECT_LABELS: Record<string, string> = {
   "assign-technicians": "Assigning technicians",
+  "backflow-report": "Saving a backflow test report",
   "backflow-submit": "Submitting a backflow test",
   "booking-cost-centre": "Setting the bookings' cost centre",
   "booking-missed": "\"Didn't make it\" on a booking",

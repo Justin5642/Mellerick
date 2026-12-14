@@ -532,9 +532,11 @@ export class Outbox {
     const all = await this.store.all();
     return new Set(
       all
-        .filter((o) => o.kind === "write" && o.status !== "done")
-        .map((o) => (o as WriteOperation).attachmentLocalPath)
-        .filter((p): p is string => Boolean(p))
+        .filter((o) => o.status !== "done")
+        // A write's attachment, or a side effect that sends a staged file
+        // itself (backflow-report's photoKey).
+        .map((o) => (o.kind === "write" ? o.attachmentLocalPath : o.payload.photoKey))
+        .filter((p): p is string => typeof p === "string" && p.length > 0)
     );
   }
 

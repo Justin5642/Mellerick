@@ -25,6 +25,7 @@ import { BackflowRepository } from "./repositories/backflow";
 import { SettingsRepository } from "./repositories/settings";
 import { VariationsRepository } from "./repositories/variations";
 import { TruckLoadsRepository } from "./repositories/truckLoads";
+import { BackflowReportsRepository } from "./repositories/backflowReports";
 
 // The wired offline stack a screen consumes: repositories for writes, the sync
 // engine to drive them out, and the outbox for the pending/failed badge.
@@ -49,6 +50,7 @@ export interface DataLayer {
   settings: SettingsRepository;
   variations: VariationsRepository;
   truckLoads: TruckLoadsRepository;
+  backflowReports: BackflowReportsRepository;
   /**
    * Discard `userId`'s queued work and every staged attachment no remaining
    * operation needs. For a sign-out the user has CONFIRMED (lib/signOutFlow.ts)
@@ -102,6 +104,7 @@ export function createDataLayer(deps: DataLayerDeps): DataLayer {
   const settings = new SettingsRepository(outbox, ids);
   const variations = new VariationsRepository(outbox, ids);
   const truckLoads = new TruckLoadsRepository(outbox, ids);
+  const backflowReports = new BackflowReportsRepository(outbox, ids);
   async function clearLocalWorkFor(userId: string): Promise<void> {
     await outbox.clearForOwner(userId);
     // No grace period, unlike the drain's orphan sweep: nothing is being
@@ -115,5 +118,5 @@ export function createDataLayer(deps: DataLayerDeps): DataLayer {
       if (!referencedKeys.has(attachmentKey(file.uri))) await deps.gateway.cleanupAttachment(file.uri); // never throws
     }
   }
-  return { clearLocalWorkFor, outbox, engine, timeEntries, photos, notes, stageNotes, signature, voiceReport, finance, customers, inventory, equipment, jobBilling, approvals, schedule, jobs, backflow, settings, variations, truckLoads };
+  return { clearLocalWorkFor, outbox, engine, timeEntries, photos, notes, stageNotes, signature, voiceReport, finance, customers, inventory, equipment, jobBilling, approvals, schedule, jobs, backflow, settings, variations, truckLoads, backflowReports };
 }
