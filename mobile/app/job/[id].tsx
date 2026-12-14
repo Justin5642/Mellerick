@@ -456,9 +456,16 @@ export default function JobDetailScreen() {
   // and a refused write would otherwise sit failed in the outbox.
   const viewOnly =
     !isOfficeOrAdmin && assignmentKnown && !!userId && !assignedStaff.some((a) => a.id === userId);
-  // On the job: office, the lead (jobs.assigned_to — known offline too) or the crew.
+  // On the job: office, the lead (jobs.assigned_to — known offline too), the crew,
+  // or anyone with their own booking on it (0079 puts every booked technician on
+  // the crew). Bookings read from the phone, so this still holds when the crew
+  // read failed on a weak signal — which used to hide the Documents upload buttons.
   const onJob =
-    isOfficeOrAdmin || (!!userId && (job.assigned_to === userId || assignedStaff.some((a) => a.id === userId)));
+    isOfficeOrAdmin ||
+    (!!userId &&
+      (job.assigned_to === userId ||
+        assignedStaff.some((a) => a.id === userId) ||
+        (bookings ?? []).some((b) => b.staff_id === userId)));
   const visibleTabs = (viewOnly ? TABS.filter((t) => VIEW_ONLY_TABS.has(t.key)) : TABS)
     .filter((t) => (t.key !== "dayworks" || onJob) && (t.key !== "mistakes" || onJob) && (t.key !== "pos" || isOfficeOrAdmin))
     // "Photos (2 waiting)" while photos are still in this phone's outbox.
