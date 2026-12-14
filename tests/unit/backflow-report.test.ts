@@ -12,7 +12,7 @@ import {
   reportProblems,
   type ReportForm,
 } from "@/lib/backflow-report";
-import { REPORT_READ_SCHEMA, cleanReportRead } from "@/lib/backflow-report-read";
+import { REPORT_READ_SCHEMA, cleanReportRead, readReportPhoto } from "@/lib/backflow-report-read";
 import { backflowReminderEmail, lastPassDate, reminderContact, reminderLine } from "@/lib/backflow-reminders";
 
 // Backflow tests logged from the photo of the signed report (0136).
@@ -412,5 +412,18 @@ describe("the reader's schema stays inside the structured-output limits (14 Dec 
     raw.strainer_cleaned = "yes";
     const read = cleanReportRead(raw);
     expect(read.values).toEqual({ size_mm: "25", mains_pressure_kpa: "350", check_valve_1_leaked: "no", strainer_cleaned: "yes" });
+  });
+});
+
+describe("the reader call leaves room for thinking (14 Dec 2026)", () => {
+  it("asks for at least 16000 tokens and fills from the answer", async () => {
+    const parsed: Record<string, unknown> = { is_report: true, unsure: [] };
+    for (const k of REPORT_FIELDS) parsed[k] = "";
+    parsed.make = "WATTS";
+    const parse = vi.fn().mockResolvedValue({ stop_reason: "end_turn", parsed_output: parsed });
+    const client = { beta: { messages: { parse } } } as unknown as Parameters<typeof readReportPhoto>[2];
+    const read = await readReportPhoto(Buffer.from([0xff, 0xd8, 0xff, 0x00]), "image/jpeg", client);
+    expect(parse.mock.calls[0][0].max_tokens).toBeGreaterThanOrEqual(16000);
+    expect(read.values).toEqual({ make: "WATTS" });
   });
 });
