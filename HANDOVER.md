@@ -591,6 +591,9 @@ accessible from within the app".
   videos** (Justin, 1 Dec 2026): camera-inspection videos are shared as Google
   Drive / Dropbox links, not uploaded to the app — the picker, the routes and
   the byte check all refuse them.
+- **Upload buttons on a weak signal (14 Dec 2026):** "on the job" now also counts the technician's own booking
+  (read from the phone), not only the crew list (a network read). On one bar of signal the crew read failed and the
+  Take photo / Add photo / Choose file buttons vanished for a booked technician (#2573). Next phone build.
 - **Upload path — signed upload URL, not base64 through Vercel** (the old
   `POST …/documents` caps at 3 MB; Vercel at 4.5 MB). Rules
   `lib/job-document-upload.ts`, phone calls `mobile/lib/jobDocumentUpload.ts`:
