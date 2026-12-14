@@ -41,8 +41,17 @@ import {
 } from "../../lib/documentFolders";
 import { lastPhotoFolder, rememberPhotoFolder } from "../../lib/photoFolderMemory";
 import { userMessage } from "../../lib/userMessage";
+import {
+  clearCameraIntent,
+  clearDraft,
+  draftUri,
+  loadDraft,
+  rememberCameraIntent,
+  saveDraft,
+  setDraftCoords,
+} from "../../lib/photoDraft";
 import { toast } from "../Toast";
-import { subscribeUploadProgress, uploadLabel, uploadState, waitingBadge, waitingPhotos } from "../../lib/data/uploadProgress";
+import { failedPhotoCount, subscribeUploadProgress, uploadLabel, uploadState, waitingBadge, waitingPhotos } from "../../lib/data/uploadProgress";
 
 interface Photo {
   id: string;
@@ -57,6 +66,8 @@ interface PendingPhoto {
   uri: string;
   capturedAt: Date;
   coords: { lat: number; lng: number } | null;
+  /** The kept copy (lib/photoDraft.ts) — cleared once saved or discarded on purpose. */
+  draftFile: string | null;
 }
 
 const PHOTO_TYPES = ["before", "after", "general"] as const;
@@ -122,6 +133,18 @@ export function JobPhotosTab({
   // Photos still in this phone's outbox, and their upload progress (UX audit,
   // Dec 2026): each shows "Waiting to upload" / "Uploading 45%" until it lands.
   const [waiting, setWaiting] = useState<Map<string, string>>(new Map());
+  const [failed, setFailed] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+  async function retryFailed() {
+    if (!layer) return;
+    setRetrying(true);
+    try {
+      await layer.outbox.retryDead();
+      await layer.engine.flush().catch(() => {});
+    } finally {
+      setRetrying(false);
+    }
+  }
   const [, setProgressTick] = useState(0);
   useEffect(() => {
     if (!layer) return;
@@ -129,7 +152,11 @@ export function JobPhotosTab({
     const read = () => {
       layer.outbox
         .snapshot()
-        .then((ops) => live && setWaiting(waitingPhotos(ops, jobId)))
+        .then((ops) => {
+          if (!live) return;
+          setWaiting(waitingPhotos(ops, jobId));
+          setFailed(failedPhotoCount(ops, jobId));
+        })
         .catch(() => {});
     };
     read();
@@ -385,19 +412,78 @@ export function JobPhotosTab({
       Alert.alert("Permission needed", "Camera access is required");
       return;
     }
+    // Android can restart the app while the camera is open; this lets the
+    // restarted app find the photo (lib/photoDraft.ts, PendingPhotoRecovery).
+    await rememberCameraIntent(jobId, photoType);
     // Full quality here: this frame only feeds the stamp preview, and the
     // stamped capture is downscaled + compressed ONCE in addPhotoFromUri.
-    const result = await ImagePicker.launchCameraAsync({ quality: 1 });
+    let result: ImagePicker.ImagePickerResult;
+    try {
+      result = await ImagePicker.launchCameraAsync({ quality: 1 });
+    } finally {
+      await clearCameraIntent();
+    }
     if (result.canceled || !result.assets?.length) return;
 
     const capturedAt = new Date();
+    // Keep the photo FIRST, before anything else can go wrong: until Use
+    // Photo it existed only on this screen, and was lost to a phone call, the
+    // OS closing the app, or a tap on Close.
+    let uri = result.assets[0].uri;
+    let draftFile: string | null = null;
+    try {
+      const draft = await saveDraft(jobId, uri, { capturedAt, coords: null, photoType });
+      draftFile = draft.file;
+      uri = draftUri(draft);
+    } catch {
+      // Couldn't copy it: carry on with the camera's own file, as before.
+    }
+    setPendingType(photoType);
+    setPending({ uri, capturedAt, coords: null, draftFile });
+
     setLocating(true);
     const coords = await getLocationBestEffort();
     setLocating(false);
-
-    setPendingType(photoType);
-    setPending({ uri: result.assets[0].uri, capturedAt, coords });
+    if (coords) {
+      setPending((p) => (p && p.capturedAt === capturedAt ? { ...p, coords } : p));
+      if (draftFile) void setDraftCoords(jobId, draftFile, coords);
+    }
   }
+
+  // Close / Retake / Android back on the stamp preview: the photo isn't saved
+  // yet, so ask before throwing it away.
+  function discardPending(then?: () => void) {
+    if (!pending || saving) return;
+    const p = pending;
+    Alert.alert("Discard this photo?", "It hasn't been saved to the job yet.", [
+      { text: "Keep it", style: "cancel" },
+      {
+        text: "Discard",
+        style: "destructive",
+        onPress: () => {
+          setPending(null);
+          if (p.draftFile) void clearDraft(jobId, p.draftFile);
+          then?.();
+        },
+      },
+    ]);
+  }
+
+  // A photo taken here but never saved (the app closed, a call came in, the
+  // screen was left) comes back for its Use Photo.
+  useEffect(() => {
+    if (readOnly) return;
+    let cancelled = false;
+    void loadDraft(jobId).then((d) => {
+      if (cancelled || !d) return;
+      setPendingType(d.photoType);
+      setPending((p) => p ?? { uri: draftUri(d), capturedAt: new Date(d.capturedAt), coords: d.coords, draftFile: d.file });
+      toast.info("A photo you took wasn't saved yet — check it and press Use Photo.");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [jobId, readOnly]);
 
   async function handleGalleryPick() {
     const type = (await chooseType()) ?? photoType;
@@ -428,6 +514,8 @@ export function JobPhotosTab({
       const capturedUri = await shotRef.current?.capture?.();
       if (!capturedUri) throw new Error("Could not stamp photo");
       await addPhotoFromUri(capturedUri, pendingType, folder);
+      // Queued in the outbox now (its own copy), so the kept one can go.
+      if (pending.draftFile) void clearDraft(jobId, pending.draftFile);
       setPending(null);
     } catch (e) {
       toast.error(`Upload failed: ${userMessage(e, "Please try again.")}`);
@@ -551,6 +639,22 @@ export function JobPhotosTab({
         </View>
       )}
 
+      {failed > 0 && (
+        <View style={[styles.waitingBanner, { backgroundColor: "#fef2f2", borderColor: "#fecaca" }]}>
+          <Text style={[styles.waitingBannerText, { color: "#991b1b" }]} maxFontSizeMultiplier={1.4}>
+            {failed === 1 ? "1 photo" : `${failed} photos`} {"couldn't upload. It's still on this phone."}
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => void retryFailed()}
+            disabled={retrying}
+            style={{ minHeight: MIN_TOUCH, justifyContent: "center" }}
+          >
+            <Text style={{ color: "#991b1b", fontWeight: "700", fontSize: 14 }}>{retrying ? "Sending…" : "Try again"}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       {/* An inline banner rather than ScreenError: this tab renders inside the job
           screen's ScrollView (so ScreenError's own ScrollView can't nest), and
           replacing the grid would hide photos already held on the device, which
@@ -608,7 +712,7 @@ export function JobPhotosTab({
         })
       )}
 
-      <Modal visible={!!pending} animationType="slide" onRequestClose={() => !saving && setPending(null)}>
+      <Modal visible={!!pending} animationType="slide" onRequestClose={() => discardPending()}>
         <View style={styles.previewScreen}>
           {pending && (
             <ViewShot ref={shotRef} options={{ format: "jpg", quality: 0.85 }} style={styles.shotWrap}>
@@ -645,9 +749,9 @@ export function JobPhotosTab({
           )}
 
           {/* A visible way out, top-left, outside the ViewShot so it is never
-              stamped into the photo. Same as Retake: nothing is saved. */}
+              stamped into the photo. Asks first: the photo isn't saved yet. */}
           <View style={[styles.previewClose, { top: insets.top + 8 }]}>
-            <ModalCloseButton onPress={() => setPending(null)} label="Close" tone="dark" disabled={saving} />
+            <ModalCloseButton onPress={() => discardPending()} label="Close" tone="dark" disabled={saving} />
           </View>
 
           <View style={styles.previewControls}>
@@ -666,7 +770,7 @@ export function JobPhotosTab({
             <View style={styles.previewButtonRow}>
               <TouchableOpacity accessibilityRole="button"
                 style={[styles.previewButton, styles.retakeButton]}
-                onPress={() => setPending(null)}
+                onPress={() => discardPending(() => void handleCameraCapture())}
                 disabled={saving}
               >
                 <Text style={styles.retakeButtonText}>Retake</Text>

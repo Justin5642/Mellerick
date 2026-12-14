@@ -65,3 +65,12 @@ describe("waiting photos", () => {
     expect(waitingBadge(0)).toBeNull();
   });
 });
+
+describe("failedPhotoCount", () => {
+  it("counts this job's refused photo uploads only", () => {
+    const op = (status: string, jobId: string, table = "job_photos") =>
+      ({ kind: "write", op: "insert", table, status, rowId: Math.random().toString(), payload: { job_id: jobId } }) as never;
+    const { failedPhotoCount } = jest.requireActual("./uploadProgress");
+    expect(failedPhotoCount([op("dead", "j1"), op("dead", "j1"), op("pending", "j1"), op("dead", "j2"), op("dead", "j1", "job_notes")], "j1")).toBe(2);
+  });
+});

@@ -62,6 +62,19 @@ export function waitingPhotos(ops: readonly Operation[], jobId: string): Map<str
   return out;
 }
 
+/**
+ * This job's photos the server refused after every retry ('dead'). They used
+ * to drop off the grid with no word, which reads as a lost photo; the file is
+ * still on the phone and Try again (retryDead) sends it again.
+ */
+export function failedPhotoCount(ops: readonly Operation[], jobId: string): number {
+  let n = 0;
+  for (const o of ops) {
+    if (o.kind === "write" && o.table === "job_photos" && o.op === "insert" && o.status === "dead" && o.payload.job_id === jobId) n++;
+  }
+  return n;
+}
+
 /** How many photos of this job are still waiting in the outbox. */
 export function waitingPhotoCount(ops: readonly Operation[], jobId: string): number {
   return waitingPhotos(ops, jobId).size;
