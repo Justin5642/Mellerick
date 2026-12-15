@@ -203,6 +203,7 @@ function RootNavigation() {
           test/screens/header-safe-area.test.ts keeps that pairing true. */}
       <Stack.Screen name="backflow/[id]" options={{ headerShown: true, title: "Backflow Device" }} />
       <Stack.Screen name="backflow/new" options={{ headerShown: true, title: "Register Device" }} />
+      <Stack.Screen name="backflow/report" options={{ headerShown: true, title: "Log Test Report" }} />
       <Stack.Screen name="backflow-test/[id]" options={{ headerShown: true, title: "Log Backflow Test" }} />
     </Stack>
   );

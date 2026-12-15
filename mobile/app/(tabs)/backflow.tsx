@@ -91,6 +91,12 @@ export default function BackflowScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* The usual way to log a test (14 Dec 2026): photo of the signed report first. */}
+      <TouchableOpacity accessibilityRole="button" style={styles.reportButton} onPress={() => router.push("/backflow/report")}>
+        <Ionicons name="camera" size={18} color="#fff" />
+        <Text style={styles.reportButtonText}>Log test report (photo)</Text>
+      </TouchableOpacity>
+
       <FlatList
         data={rows}
         keyExtractor={(r) => r.device.id}
@@ -116,6 +122,18 @@ const styles = StyleSheet.create({
   },
   headerLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
   headerLogo: { width: 34, height: 34 },
+  reportButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    minHeight: 48,
+    marginHorizontal: 16,
+    marginTop: 12,
+    borderRadius: 10,
+    backgroundColor: colors.blue600,
+  },
+  reportButtonText: { color: "#fff", fontWeight: "700", fontSize: 15 },
   addButton: {
     width: MIN_TOUCH,
     height: MIN_TOUCH,

@@ -113,7 +113,11 @@ export type SideEffectKind =
   // "Someone needs to come back" from Finish for today (0138, a draft until
   // applied): POST to the job's return-request route, idempotent on the
   // phone's request id. The office gets a push and a list on the schedule.
-  | "return-request";
+  | "return-request"
+  // A backflow test from the photo of its signed report (14 Dec 2026): a
+  // multipart POST of the staged photo + the form to /api/backflow/reports,
+  // idempotent on the phone's testId. The photo is payload.photoKey.
+  | "backflow-report";
 
 export interface SideEffectOperation {
   kind: "side_effect";

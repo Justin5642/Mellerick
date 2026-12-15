@@ -312,7 +312,20 @@ const sideEffectPath: Record<SideEffectKind, (p: Record<string, unknown>) => str
   "booking-missed": (p) => `/api/jobs/${p.jobId}/bookings/${p.bookingId}/missed`,
   "cartage-load": (p) => `/api/jobs/${p.jobId}/cartage-loads`,
   "return-request": (p) => `/api/jobs/${p.jobId}/return-request`,
+  "backflow-report": () => `/api/backflow/reports`,
 };
+
+/** A side effect that sends a staged file as multipart instead of JSON. */
+function multipartBody(effect: SideEffectKind, payload: Record<string, unknown>): FormData | null {
+  if (effect !== "backflow-report") return null;
+  const key = payload.photoKey;
+  if (typeof key !== "string" || !key) throw new Error("backflow-report: no report photo queued with it");
+  const body = new FormData();
+  // React Native's FormData streams a { uri, name, type } file from disk.
+  body.append("file", { uri: resolveAttachmentUri(`${OUTBOX_ATTACHMENT_DIR}${key}`, OUTBOX_ATTACHMENT_DIR), name: "report.jpg", type: "image/jpeg" } as unknown as Blob);
+  body.append("data", JSON.stringify(payload.data ?? {}));
+  return body;
+}
 
 /**
  * How long a side-effect call may hang before the drain gives up on it.
@@ -346,19 +359,22 @@ export const apiBridge: ApiBridge = {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
 
+    const form = multipartBody(effect, payload);
     let res: Response;
     try {
       res = await fetchWithTimeout(
         `${API_BASE_URL}${sideEffectPath[effect](payload)}`,
         {
           method: "POST",
+          // multipart sets its own Content-Type (with the boundary).
           headers: {
-            "Content-Type": "application/json",
+            ...(form ? {} : { "Content-Type": "application/json" }),
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
-          body: JSON.stringify(payload),
+          body: form ?? JSON.stringify(payload),
         },
-        SIDE_EFFECT_TIMEOUT_MS
+        // A photo on one bar of signal needs longer than a JSON call.
+        form ? STORAGE_TIMEOUT_MS : SIDE_EFFECT_TIMEOUT_MS
       );
     } catch (e) {
       // A timeout surfaces as a bare "Aborted"/"timed out", which tells whoever
@@ -373,5 +389,9 @@ export const apiBridge: ApiBridge = {
       throw new TransientSyncError(`${effect}: ${reason}`);
     }
     if (!res.ok) throw syncError(`${effect}: HTTP ${res.status}`, res.status);
+    // The server has the photo now; drop the staged copy. Never throws.
+    if (form && typeof payload.photoKey === "string") {
+      await FileSystem.deleteAsync(`${OUTBOX_ATTACHMENT_DIR}${payload.photoKey}`, { idempotent: true }).catch(() => {});
+    }
   },
 };

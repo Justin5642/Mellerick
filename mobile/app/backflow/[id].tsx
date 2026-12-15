@@ -176,9 +176,12 @@ export default function BackflowDeviceScreen() {
       {address && <Text style={styles.subtitle}>{address}</Text>}
       <Text style={styles.subtitle}>{getWaterAuthorityLabel(device.water_authority)}</Text>
 
-      <TouchableOpacity style={styles.logButton} onPress={() => router.push(`/backflow-test/${device.id}`)}>
-        <Ionicons name="add-circle-outline" size={18} color="#fff" />
-        <Text style={styles.logButtonText}>Log Test</Text>
+      <TouchableOpacity accessibilityRole="button" style={styles.logButton} onPress={() => router.push(`/backflow/report?device=${device.id}`)}>
+        <Ionicons name="camera" size={18} color="#fff" />
+        <Text style={styles.logButtonText}>Log test from report photo</Text>
+      </TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" onPress={() => router.push(`/backflow-test/${device.id}`)} style={{ alignSelf: "center", minHeight: 44, justifyContent: "center" }}>
+        <Text style={{ color: colors.blue600, fontWeight: "600", fontSize: 14 }}>Enter by hand instead</Text>
       </TouchableOpacity>
 
       <ScrollView style={styles.content} contentContainerStyle={{ paddingBottom: 40 }}>
