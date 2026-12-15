@@ -680,6 +680,24 @@ accessible from within the app".
   move or delete documents on the phone; no resumable uploads (a dropped
   connection restarts the file).
 
+**Camera photos kept until they are saved (14 Dec 2026; no migration; phone only, NEXT PHONE BUILD).**
+Justin: "we are losing photos that the boys are taking". The timestamp camera held a photo only on screen between the
+camera closing and **Use Photo** on the stamp preview, and never wrote it to the camera roll, so it was lost by: ✕ Close,
+Retake or the Android back button (no question asked); leaving the screen, a call, or the OS closing the app in the
+background; and on Android the OS killing the app WHILE the camera is open (the photo came back to a fresh start nobody
+was listening for). Now:
+- the capture is copied to `photo-drafts/` in the app's documents the moment the camera returns, and remembered per job
+  (`mobile/lib/photoDraft.ts`, AsyncStorage, tested) until Use Photo queues it or the tech discards it;
+- Close / Retake / back ask "Discard this photo?"; Retake then reopens the camera;
+- the Photos tab reopens an unsaved photo ("A photo you took wasn't saved yet");
+- Android: before the camera opens the job is remembered; on start-up `usePendingPhotoRecovery`
+  (`mobile/lib/pendingPhotoRecovery.ts`, root layout) asks `ImagePicker.getPendingResultAsync()` for a photo that came
+  back to a restart, keeps it and opens that job's Photos tab;
+- photos the server refused after every retry used to drop off the grid silently; the tab now says "N photos couldn't
+  upload. It's still on this phone." with **Try again** (`failedPhotoCount`, `outbox.retryDead`).
+- **Not changed (still ways to lose a photo):** "Sign out anyway" with unsynced photos deletes them (it warns first);
+  Gallery picks are copied straight into the outbox, as before. Not checked on a device.
+
 **Backflow: log a test from a photo of the signed report (4 Dec 2026; migration `0136` applied 2026-12-08, gate test passed; PowerSync streams redeployed; web + a small phone change, NEXT PHONE BUILD).**
 From the office: saving a test failed because Customer was required (Site stayed greyed out without one) and the
 Water Authority Property No. was required but is blank on the paper reports; there was no owner contact; and nobody

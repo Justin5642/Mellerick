@@ -23,6 +23,7 @@ import { AuthProvider, useAuth } from "../lib/auth-context";
 import { useSignOut } from "../lib/useSignOut";
 import { usePushRegistration } from "../lib/push/usePushRegistration";
 import { useNotificationTaps } from "../lib/push/notificationTaps";
+import { usePendingPhotoRecovery } from "../lib/pendingPhotoRecovery";
 import { LocationTrackingProvider } from "../lib/location-tracking";
 import { DataProvider } from "../lib/data/DataProvider";
 import { PowerSyncProvider } from "../lib/data/PowerSyncProvider";
@@ -54,6 +55,7 @@ function RootNavigation() {
   // permission / credentials / the device_tokens table — never blocks the UI).
   usePushRegistration();
   useNotificationTaps();
+  usePendingPhotoRecovery();
   const role = profile?.role;
   const isTech = role === "technician";
   const isOffice = role === "office" || role === "admin";
