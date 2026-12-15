@@ -199,6 +199,8 @@ export interface ImportedLeave {
   end: string;
   hours: number;
   title: string | null;
+  /** Unpaid in Xero (Leave Without Pay, unpaid RDOs…): still on the schedule, never counted as paid hours. */
+  unpaid: boolean;
 }
 
 /** Statuses that mean the leave is approved — scheduled or already paid. */
@@ -206,8 +208,9 @@ const APPROVED = new Set(["SCHEDULED", "PROCESSED"]);
 
 /**
  * One approved leave application → one staff_leave row, or null when there is
- * nothing to record (requested or rejected only, unpaid, no hours, or before
- * `since`). Hours are the sum of its approved pay periods' units.
+ * nothing to record (requested or rejected only, no hours, or before `since`).
+ * Hours are the sum of its approved pay periods' units. Unpaid leave is kept
+ * (flagged) so it shows on the schedule — the person is away all the same.
  */
 export function leaveFromXero(app: XeroLeaveApplication, leaveTypes: XeroLeaveType[], since: string): ImportedLeave | null {
   if (!app.leaveApplicationID || !app.employeeID) return null;
@@ -215,7 +218,6 @@ export function leaveFromXero(app: XeroLeaveApplication, leaveTypes: XeroLeaveTy
   const end = xeroDate(app.endDate) ?? start;
   if (!start || !end || end < since) return null;
   const type = leaveTypes.find((t) => t.leaveTypeID === app.leaveTypeID);
-  if (type && type.isPaidLeave === false) return null;
   const hours = round2(
     (app.leavePeriods ?? [])
       .filter((p) => APPROVED.has(String(p.leavePeriodStatus ?? "").toUpperCase()))
@@ -230,6 +232,7 @@ export function leaveFromXero(app: XeroLeaveApplication, leaveTypes: XeroLeaveTy
     end,
     hours,
     title: app.title?.trim() || type?.name || null,
+    unpaid: type?.isPaidLeave === false,
   };
 }
 

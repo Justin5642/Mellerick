@@ -4145,6 +4145,7 @@ export type Database = {
           staff_id: string
           start_date: string
           start_time: string | null
+          unpaid: boolean
           end_time: string | null
         }
         Insert: {
@@ -4159,6 +4160,7 @@ export type Database = {
           staff_id: string
           start_date: string
           start_time?: string | null
+          unpaid?: boolean
           end_time?: string | null
         }
         Update: {
@@ -4173,6 +4175,7 @@ export type Database = {
           staff_id?: string
           start_date?: string
           start_time?: string | null
+          unpaid?: boolean
           end_time?: string | null
         }
         Relationships: [

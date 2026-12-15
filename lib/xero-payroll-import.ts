@@ -6,7 +6,8 @@
 //            values always come from Xero, never from the page) and write only
 //            what the admin ticked.
 //
-// On demand only. Nothing here is scheduled (Justin, 15 Nov 2026).
+// Pay and balances are on demand only (Justin, 15 Nov 2026). Leave also syncs
+// by itself for the schedule — lib/xero-leave-sync.ts (15 Dec 2026).
 //
 // `db` is the admin's own session: staff_cost_profiles and staff_leave are
 // admin-only by RLS (0014), and the routes check the admin role first.
@@ -88,8 +89,15 @@ export function xeroErrorInfo(e: unknown): { status: number | undefined; retryAf
 const PAGE = 100;
 const MAX_PAGES = 20;
 
-/** Everything the import needs from Xero, for current employees, leave ending on or after `since`. */
-export async function fetchPayroll(since: string, today: string): Promise<PayrollSnapshot> {
+type PayrollCall = <T>(what: string, fn: () => Promise<{ body: T }>) => Promise<T>;
+interface PayrollReader {
+  xero: Awaited<ReturnType<typeof getRefreshedXero>>["xero"];
+  tenantId: string;
+  call: PayrollCall;
+}
+
+/** A connected Xero with payroll access, and a call wrapper that waits out Xero's rate limit. */
+async function payrollReader(): Promise<PayrollReader> {
   const { xero, tenantId } = await getRefreshedXero();
   const granted = tokenScopes(xero.readTokenSet().access_token);
   const missing = PAYROLL_SCOPES.filter((s) => !granted.includes(s));
@@ -103,7 +111,7 @@ export async function fetchPayroll(since: string, today: string): Promise<Payrol
   // per employee plus a few. Running it a few times in a row (preview, import,
   // preview again) hit that on 15 Nov 2026 ("Couldn't read leave from
   // Xero."), so a 429 — or a hiccup with no status — waits and tries again.
-  const call = async <T,>(what: string, fn: () => Promise<{ body: T }>): Promise<T> => {
+  const call: PayrollCall = async <T,>(what: string, fn: () => Promise<{ body: T }>): Promise<T> => {
     for (let attempt = 1; ; attempt++) {
       try {
         return (await fn()).body;
@@ -126,7 +134,11 @@ export async function fetchPayroll(since: string, today: string): Promise<Payrol
       }
     }
   };
+  return { xero, tenantId, call };
+}
 
+/** Current employees from Xero's list (no pay templates). */
+async function listCurrentEmployees({ xero, tenantId, call }: PayrollReader, today: string): Promise<XeroEmployee[]> {
   const listed: XeroEmployee[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
     const body = await call("employees", () => xero.payrollAUApi.getEmployees(tenantId, undefined, undefined, undefined, page) as any);
@@ -134,7 +146,78 @@ export async function fetchPayroll(since: string, today: string): Promise<Payrol
     listed.push(...batch);
     if (batch.length < PAGE) break;
   }
-  const current = listed.filter((e) => e.employeeID && isCurrentEmployee(e, today));
+  return listed.filter((e) => e.employeeID && isCurrentEmployee(e, today));
+}
+
+/**
+ * Approved leave of the given employees ending on or after `since`.
+ * `complete` is false when Xero had more pages than we read — then a leave
+ * missing from the list can't be taken to mean it was cancelled.
+ */
+async function readLeave(
+  { xero, tenantId, call }: PayrollReader,
+  leaveTypes: XeroLeaveType[],
+  since: string,
+  employeeIds: Set<string | undefined>
+): Promise<{ leave: ImportedLeave[]; complete: boolean }> {
+  const applications: XeroLeaveApplication[] = [];
+  let complete = false;
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const body = await call("leave", () => xero.payrollAUApi.getLeaveApplications(tenantId, undefined, undefined, undefined, page) as any);
+    const batch = ((body as any).leaveApplications ?? []) as XeroLeaveApplication[];
+    applications.push(...batch);
+    if (batch.length < PAGE) {
+      complete = true;
+      break;
+    }
+  }
+  const leave = applications
+    .map((a) => leaveFromXero(a, leaveTypes, since))
+    .filter((l): l is ImportedLeave => !!l && employeeIds.has(l.xeroEmployeeId));
+  return { leave, complete };
+}
+
+/** A staff_leave row for one Xero leave application. */
+export function xeroLeaveRow(l: ImportedLeave, staffId: string, createdBy: string | null) {
+  return {
+    staff_id: staffId,
+    leave_type: l.leaveType,
+    start_date: l.start,
+    end_date: l.end,
+    hours: l.hours,
+    notes: l.title ? `From Xero: ${l.title}` : "From Xero",
+    created_by: createdBy,
+    xero_leave_application_id: l.xeroLeaveApplicationId,
+    unpaid: l.unpaid,
+  };
+}
+
+/** The `unpaid` column (0141 — a draft, not applied yet) isn't there. */
+export function isMissingUnpaidColumn(e: { code?: string; message?: string } | null | undefined): boolean {
+  return !!e && (e.code === "42703" || e.code === "PGRST204") && /unpaid/i.test(e.message ?? "");
+}
+
+/**
+ * Insert Xero leave rows. Before 0141 there is no `unpaid` column: paid leave
+ * is inserted without it, and unpaid leave is left out (it would otherwise be
+ * counted as paid hours in Reports).
+ */
+export async function insertXeroLeave(db: SupabaseClient, rows: ReturnType<typeof xeroLeaveRow>[]) {
+  if (!rows.length) return { error: null, count: 0, skippedUnpaid: 0 };
+  const first = await db.from("staff_leave").insert(rows, { count: "exact" });
+  if (!isMissingUnpaidColumn(first.error)) return { error: first.error, count: first.count, skippedUnpaid: 0 };
+  const paid = rows.filter((r) => !r.unpaid).map(({ unpaid: _u, ...r }) => r);
+  const skippedUnpaid = rows.length - paid.length;
+  if (!paid.length) return { error: null, count: 0, skippedUnpaid };
+  const second = await db.from("staff_leave").insert(paid, { count: "exact" });
+  return { error: second.error, count: second.count, skippedUnpaid };
+}
+
+/** Everything the import needs from Xero, for current employees, leave ending on or after `since`. */
+export async function fetchPayroll(since: string, today: string): Promise<PayrollSnapshot> {
+  const reader = await payrollReader();
+  const { xero, tenantId, call } = reader;
+  const current = await listCurrentEmployees(reader, today);
 
   // The list leaves out pay templates; each employee is one more call. A few at
   // a time keeps well under Xero's 60-calls-a-minute limit for a small team.
@@ -151,20 +234,22 @@ export async function fetchPayroll(since: string, today: string): Promise<Payrol
   const items = await call("pay items", () => xero.payrollAUApi.getPayItems(tenantId) as any);
   const earningsRates = ((items as any).payItems?.earningsRates ?? []) as XeroEarningsRate[];
   const leaveTypes = ((items as any).payItems?.leaveTypes ?? []) as XeroLeaveType[];
-
-  const applications: XeroLeaveApplication[] = [];
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const body = await call("leave", () => xero.payrollAUApi.getLeaveApplications(tenantId, undefined, undefined, undefined, page) as any);
-    const batch = ((body as any).leaveApplications ?? []) as XeroLeaveApplication[];
-    applications.push(...batch);
-    if (batch.length < PAGE) break;
-  }
-  const currentIds = new Set(employees.map((e) => e.employeeID));
-  const leave = applications
-    .map((a) => leaveFromXero(a, leaveTypes, since))
-    .filter((l): l is ImportedLeave => !!l && currentIds.has(l.xeroEmployeeId));
+  const { leave } = await readLeave(reader, leaveTypes, since, new Set(employees.map((e) => e.employeeID)));
 
   return { employees, earningsRates, leaveTypes, leave };
+}
+
+/** Just the leave, for the schedule's leave sync: a handful of Xero calls, no pay templates. */
+export async function fetchLeaveOnly(
+  since: string,
+  today: string
+): Promise<{ employees: XeroEmployee[]; leave: ImportedLeave[]; complete: boolean }> {
+  const reader = await payrollReader();
+  const employees = await listCurrentEmployees(reader, today);
+  const items = await reader.call("pay items", () => reader.xero.payrollAUApi.getPayItems(reader.tenantId) as any);
+  const leaveTypes = ((items as any).payItems?.leaveTypes ?? []) as XeroLeaveType[];
+  const { leave, complete } = await readLeave(reader, leaveTypes, since, new Set(employees.map((e) => e.employeeID)));
+  return { employees, leave, complete };
 }
 
 // ---------------------------------------------------------------------------
@@ -409,18 +494,9 @@ export async function applyImport(db: SupabaseClient, snap: PayrollSnapshot, sel
         (l) => l.xeroEmployeeId === sel.xeroEmployeeId && !imported.has(l.xeroLeaveApplicationId) && !enteredByHand(l, sel.staffId, handEntered)
       );
       if (fresh.length) {
-        const { error: leaveErr, count } = await db.from("staff_leave").insert(
-          fresh.map((l) => ({
-            staff_id: sel.staffId,
-            leave_type: l.leaveType,
-            start_date: l.start,
-            end_date: l.end,
-            hours: l.hours,
-            notes: l.title ? `From Xero: ${l.title}` : "From Xero",
-            created_by: adminId,
-            xero_leave_application_id: l.xeroLeaveApplicationId,
-          })),
-          { count: "exact" }
+        const { error: leaveErr, count } = await insertXeroLeave(
+          db,
+          fresh.map((l) => xeroLeaveRow(l, sel.staffId, adminId))
         );
         if (leaveErr) {
           result.failures.push({

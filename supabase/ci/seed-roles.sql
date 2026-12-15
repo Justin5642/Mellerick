@@ -284,6 +284,13 @@ insert into staff_cost_profiles (staff_id, hourly_rate, super_rate, workers_comp
 values ('11111111-1111-1111-1111-111111111111', 45.00, 11.50, 3.50, 17.50, 12000.00, 145.00)
 on conflict (staff_id) do nothing;
 
+-- Leave (0014, admin-only): `unpaid` (0141) matches the sweep's "paid" pattern,
+-- so the table needs a row or the sweep goes data-blind on it.
+insert into staff_leave (id, staff_id, leave_type, start_date, end_date, hours, unpaid)
+values ('a0a0a0a0-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+        'other', '2026-01-05', '2026-01-05', 7.60, true)
+on conflict (id) do nothing;
+
 -- `registration` is text, not money, but the sweep matches on column NAME, so
 -- leaving it null would leave that column unproven just like an empty table.
 insert into equipment (id, name, category, registration, purchase_cost, insurance_annual,

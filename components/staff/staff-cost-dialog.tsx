@@ -23,6 +23,8 @@ interface LeaveEntry {
   end_date: string;
   hours: number;
   notes: string | null;
+  /** Unpaid leave from Xero (0141 — a draft, not applied yet): shown on the schedule, not paid hours. */
+  unpaid?: boolean | null;
   /** Part-day hours (0112 — a draft, not applied yet); absent on a database without them. */
   start_time?: string | null;
   end_time?: string | null;
@@ -366,6 +368,7 @@ export function StaffCostDialog({ staffId, staffName, open, onOpenChange, initia
                           {formatDate(l.start_date)} – {formatDate(l.end_date)}
                         </span>
                         <span className="ml-2 font-semibold text-slate-800">{Number(l.hours).toFixed(1)}h</span>
+                        {l.unpaid && <span className="ml-2 text-xs font-medium text-amber-700">Unpaid</span>}
                         {l.start_time && l.end_time && (
                           <span className="ml-2 text-xs text-slate-500">{l.start_time.slice(0, 5)}–{l.end_time.slice(0, 5)}</span>
                         )}
