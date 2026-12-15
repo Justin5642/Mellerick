@@ -1369,8 +1369,9 @@ schedule so nobody books them; bookings already on those days get flagged.
 - **Source — no new place to enter leave.** `staff_leave` (0014): one row per
   period, `start_date..end_date`, total `hours`, `leave_type` (sick / annual /
   public_holiday / long_service / other), `notes`. Entered by an admin in
-  Staff → Cost & Leave → **Leave Log**, or imported from Xero Payroll leave
-  applications (0101, `lib/xero-payroll-import.ts`). Admin-only by RLS, and
+  Staff → Cost & Leave → **Leave Log**, or from Xero Payroll leave
+  applications (0101 import; since 15 Dec 2026 also synced every two hours —
+  "Leave and RDOs from Xero reach the schedule by themselves"). Admin-only by RLS, and
   it stays that way. 0112 adds optional `start_time`/`end_time` (Melbourne
   wall-clock, both or neither) for a **part day**, set from the same Leave
   Log form ("From / To (part day)"); Xero imports leave them null.
@@ -1441,6 +1442,30 @@ schedule so nobody books them; bookings already on those days get flagged.
   window before 0079. Uses the mirrored `bookingLeaveConflicts` and the same
   online leave read, so offline it says nothing; a withheld type reads
   "Unavailable".
+
+**Leave and RDOs from Xero reach the schedule by themselves (15 Dec 2026; migration `0141` DRAFT — not applied; web only; no PowerSync change).**
+Justin: "leave dates & RDO's aren't showing in the schedule view" (Xero's Leave page listed annual leave, RDOs and
+Leave Without Pay over Christmas; the board showed everyone "8 h free"). The schedule reads `staff_leave` (0112), and
+Xero leave only got there when an admin pressed Staff → Import from Xero — which also skipped unpaid leave.
+- **Sync** `GET /api/xero/sync-leave` (`requireCronSecret`, then the service role; `vercel.json` `25 */2 * * *` — every
+  two hours). `lib/xero-leave-sync.ts`: a few Xero calls (employees list, pay items, leave applications — no pay
+  templates, `fetchLeaveOnly`), people paired by the import's own `matchStaff` (earlier link, email, exact name), leave
+  ending from 60 days back. Approved leave (SCHEDULED / PROCESSED periods) not in the app → added (`From Xero: <title>`,
+  `created_by` null) unless the same leave was typed in by hand (`enteredByHand`); changed in Xero → dates / hours / type
+  updated; cancelled or deleted in Xero → removed, only if it hasn't finished, the person was paired this run and Xero's
+  list was read to the end. Rules `planLeaveSync` (pure, `tests/unit/xero-leave-sync.test.ts`). Pay rates and balances
+  stay on demand (Import from Xero). Xero not connected / no payroll access → `{skipped}`.
+- **Unpaid leave** (Leave Without Pay, unpaid RDOs — Xero's `isPaidLeave: false`) is now kept, flagged
+  (`ImportedLeave.unpaid`), by both the sync and Import from Xero, so the person shows as away. RDOs and LWOP are
+  leave type `other` ("Leave", amber on the board). **`0141_staff_leave_unpaid.sql`** adds `staff_leave.unpaid boolean
+  not null default false` (explicit grants, asserted); Reports leaves unpaid leave out of paid hours; the Leave Log
+  tags it "Unpaid". Gate test `supabase/tests/0141_staff_leave_unpaid_test.sql` (7 scenarios). Checked on a scratch
+  Postgres 16 (minimal shim + 0112's `schedule_leave`): applies twice, `0141 PASSED`; fails naming the scenario with
+  the not-null dropped and with a loose read policy.
+- **Before 0141:** paid leave syncs as above; unpaid leave is left out (`insertXeroLeave` retries without the column),
+  so LWOP won't show until 0141 is in. Reports reads without the column.
+- **Apply:** paste 0141 → paste its test, trust only `0141 PASSED` → mark applied, ledger row
+  `('0141','staff_leave_unpaid')`. Deploy the web; the first run is within two hours. Not checked against live Xero.
 
 **Sick today in one click, and drag a booking's hours in Day view (29 Nov 2026; no migration; web only).**
 Justin: "a more simplistic way to mark someone is sick for the day … usually
@@ -5624,6 +5649,7 @@ a shippable release.
 | **Job templates** | Justin | `0128` applied 2026-12-02 and recorded in the ledger. Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
 | **Staff licences: check it** | Justin | `0129` applied 2026-12-02 and recorded in the ledger. Log in as a technician and confirm My Licences shows only your own and Licences says it is for admins. Check the admins' `profiles.email` (the Monday summary goes there). |
 | **Password minimum 8** | Justin | Supabase dashboard → Authentication → Providers/Policies → Minimum password length = 8 (the website now asks for 8). |
+| **Unpaid leave on the schedule: apply 0141** | Justin | Paste `0141_staff_leave_unpaid.sql`, then its test; trust only `0141 PASSED`. Ledger `('0141','staff_leave_unpaid')`. Paid leave and RDOs sync from Xero without it; Leave Without Pay needs it. |
 | **Notebook 8 Dec: apply 0140** | Justin | Paste `0140_repairs_variations_office_comments.sql`, then its test; trust only `0140 PASSED`. Ledger `('0140','repairs_variations_office_comments')`. Then **redeploy the PowerSync streams**, deploy the web, ship the phone build. |
 | **Rework bookings and search speed** | — | `0131` and `0132` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Simpro attachments** | Justin | `node --env-file=.env.local scripts/simpro-attachments-audit.mjs` (check only; send me the jobs CSV), then `--job=<n>` with `--commit` on one job, then `--commit` for all; then `scripts/audit-job-documents.mjs --simpro-only --commit`. Needs the Simpro token and service-role key in `.env.local`. |

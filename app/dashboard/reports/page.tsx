@@ -78,7 +78,14 @@ export default async function ReportsPage() {
     // the 1000-row cap and start under-reporting utilisation.
     return Promise.all([
       fetchAllRows((c) => supabase.from("staff_cost_profiles").select(STAFF_COST_COLUMNS, c).order("staff_id")),
-      fetchAllRows((c) => supabase.from("staff_leave").select("staff_id, leave_type, hours", c).gte("start_date", cutoffDate).order("id")),
+      // Unpaid leave (0141 — a draft, not applied yet; from Xero) is on the schedule but isn't paid hours.
+      // Before 0141 there is no column: read without it (no unpaid rows exist then).
+      fetchAllRows((c) => supabase.from("staff_leave").select("staff_id, leave_type, hours, unpaid", c).gte("start_date", cutoffDate).order("id")).then(
+        (r) =>
+          !r.ok && (r.code === "42703" || r.code === "PGRST204")
+            ? fetchAllRows((c) => supabase.from("staff_leave").select("staff_id, leave_type, hours", c).gte("start_date", cutoffDate).order("id"))
+            : r
+      ),
       fetchAllRows((c) =>
         supabase.from("time_entries").select("staff_id, hours", c).eq("entry_type", "work").gte("clock_in", cutoffIso).not("hours", "is", null).order("id")
       ),
@@ -186,6 +193,7 @@ export default async function ReportsPage() {
     const sickByStaff = new Map<string, number>();
     const leaveByStaff = new Map<string, number>();
     (leaveEntries ?? []).forEach((l: any) => {
+      if (l.unpaid) return;
       const hours = Number(l.hours ?? 0);
       leaveByStaff.set(l.staff_id, (leaveByStaff.get(l.staff_id) ?? 0) + hours);
       if (l.leave_type === "sick") {

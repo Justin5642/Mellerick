@@ -124,11 +124,15 @@ describe("leave", () => {
       end: "2026-11-02",
       hours: 30.4,
       title: "Holiday",
+      unpaid: false,
     });
   });
 
-  it("skips unpaid, unapproved, and leave that ended before the import window", () => {
-    expect(leaveFromXero({ ...app, leaveTypeID: "unpaid" }, leaveTypes, "2025-07-01")).toBeNull();
+  it("keeps unpaid leave, flagged, so it shows on the schedule", () => {
+    expect(leaveFromXero({ ...app, leaveTypeID: "unpaid" }, leaveTypes, "2025-07-01")).toMatchObject({ unpaid: true, leaveType: "other" });
+  });
+
+  it("skips unapproved leave and leave that ended before the import window", () => {
     expect(leaveFromXero({ ...app, leavePeriods: [{ numberOfUnits: 7.6, leavePeriodStatus: "REJECTED" }] }, leaveTypes, "2025-07-01")).toBeNull();
     expect(leaveFromXero(app, leaveTypes, "2026-12-01")).toBeNull();
   });
