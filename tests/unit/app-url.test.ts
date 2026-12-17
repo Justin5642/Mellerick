@@ -27,7 +27,7 @@ afterEach(() => {
 describe("appUrl", () => {
   it("falls back to production when nothing is configured", () => {
     expect(appUrl()).toBe(PRODUCTION_APP_URL);
-    expect(PRODUCTION_APP_URL).toBe("https://mellerick-app.vercel.app");
+    expect(PRODUCTION_APP_URL).toBe("https://office.mellerick.com");
   });
 
   it("prefers APP_URL, then NEXT_PUBLIC_APP_URL, and drops a trailing slash", () => {
@@ -49,13 +49,13 @@ describe("POST /api/auth/forgot-password", () => {
   it("ignores the request host when building the reset link", async () => {
     await POST(req("evil.example"));
     const opts = resetPasswordForEmail.mock.calls[0][1] as { redirectTo: string };
-    expect(opts.redirectTo).toBe("https://mellerick-app.vercel.app/update-password");
+    expect(opts.redirectTo).toBe("https://office.mellerick.com/update-password");
   });
 
   it("does not echo Supabase's error text", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     resetPasswordForEmail.mockResolvedValueOnce({ error: { status: 400, message: "Unable to validate email address: invalid format" } });
-    const res = await POST(req("mellerick-app.vercel.app"));
+    const res = await POST(req("office.mellerick.com"));
     expect(res.status).toBe(400);
     expect((await res.json()).error).not.toMatch(/validate/);
   });
@@ -63,7 +63,7 @@ describe("POST /api/auth/forgot-password", () => {
   it("keeps the rate-limit status so the page can say 'wait'", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     resetPasswordForEmail.mockResolvedValueOnce({ error: { status: 429, message: "email rate limit exceeded" } });
-    const res = await POST(req("mellerick-app.vercel.app"));
+    const res = await POST(req("office.mellerick.com"));
     expect(res.status).toBe(429);
   });
 });

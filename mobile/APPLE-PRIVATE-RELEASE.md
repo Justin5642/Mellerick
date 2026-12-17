@@ -39,8 +39,8 @@ lock; the store route only decides who can download it.
   screen, at the bottom of My Jobs, and on the office More screen. They open
   the web pages below. (These links reach phones from the next build.)
 - Public pages on the web app:
-  - Privacy policy: `https://mellerick-app.vercel.app/privacy`
-  - Account deletion: `https://mellerick-app.vercel.app/delete-account`
+  - Privacy policy: `https://office.mellerick.com/privacy`
+  - Account deletion: `https://office.mellerick.com/delete-account`
 
 Open both in a private browser window once to check they load without signing
 in.
@@ -134,7 +134,7 @@ Same page as Step 4 (Distribution → the 1.0 version):
 | Field | What to enter |
 |---|---|
 | Promotional text, Description, Keywords | From the listing copy in OneDrive (`DevOps/Mellerick Plumbing/Apple/`) |
-| Support URL | `https://mellerick-app.vercel.app/privacy` (it has the contact email), or mellerick.com's contact page |
+| Support URL | `https://office.mellerick.com/privacy` (it has the contact email), or mellerick.com's contact page |
 | Marketing URL | Leave blank |
 | Copyright | `2026 Mellerick Pty Ltd` |
 | Build | **Add Build** → pick the build from Step 1 |
@@ -164,7 +164,7 @@ Then, in the left sidebar under **General**:
 - **App Information**: Category **Business**; Content Rights: does not contain
   third-party content. Age Rating → **Edit** → answer **None / No** to every
   question → result 4+.
-- **App Privacy** → Privacy Policy URL: `https://mellerick-app.vercel.app/privacy`.
+- **App Privacy** → Privacy Policy URL: `https://office.mellerick.com/privacy`.
   Data collection → **Yes**, then tick, each as **linked to the user**, **not
   used for tracking**, purpose **App Functionality**:
   - Contact Info: **Name**, **Email Address**
