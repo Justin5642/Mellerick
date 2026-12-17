@@ -1,9 +1,11 @@
-// Xero Payroll leave → staff_leave, by itself, so leave and RDOs approved in
+// Xero Payroll leave → staff_leave, so leave and RDOs approved in
 // Xero show on the schedule (Justin, 15 Dec 2026: "leave dates & RDOs aren't
 // showing in the schedule view"). Before this, leave only reached the app when
 // an admin pressed Staff → Import from Xero.
 //
-// Runs from the cron /api/xero/sync-leave with the service role. Leave only:
+// Runs when the office presses "Sync leave from Xero" on the Schedule page
+// (POST /api/xero/sync-leave; no timer since 17 Dec 2026), with the service role
+// after the role check. Leave only:
 // pay rates and balances stay on demand (the Import from Xero page).
 //
 //   new in Xero              → added (unless the same leave was typed in by hand)
@@ -189,3 +191,4 @@ export async function syncLeaveFromXero(db: SupabaseClient, today: string): Prom
   }
   return result;
 }
+

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { TeamScheduleView } from "@/components/schedule/team-schedule-view";
+import { XeroLeaveSyncButton } from "@/components/schedule/xero-leave-sync-button";
 import { BUSINESS_TIME_ZONE } from "@/lib/date";
 import type { TodoJob } from "@/components/schedule/todo-list-panel";
 import { crewFromRow, type BoardBooking, type BoardJob } from "@/components/schedule/board-model";
@@ -411,9 +412,12 @@ export default async function SchedulePage() {
         </div>
         {/* A NEW job. An existing one is booked from the board's own
             "Schedule" button (type the job, click a technician's day). */}
-        <Link href="/dashboard/jobs/new">
-          <Button variant="outline" className="gap-2"><Plus className="w-4 h-4" />New Job</Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          {(viewerRole === "admin" || viewerRole === "office") && <XeroLeaveSyncButton />}
+          <Link href="/dashboard/jobs/new">
+            <Button variant="outline" className="gap-2"><Plus className="w-4 h-4" />New Job</Button>
+          </Link>
+        </div>
       </div>
 
       <ReturnVisitsPanel requests={returnRequests} />
