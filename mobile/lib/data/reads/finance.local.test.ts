@@ -96,7 +96,7 @@ describe("getInvoice (local)", () => {
   it("computes line totals via ROUND(quantity * unit_price, 2) — the generated column does not replicate", () => {
     // The trap in one assertion: the items SQL must compute total, never select it bare.
     expect(norm(SQL_GET_INVOICE_ITEMS)).toBe(
-      "SELECT id, name, description, quantity, unit_price, ROUND(quantity * unit_price, 2) AS total " +
+      "SELECT id, name, description, quantity, unit_price, source, ROUND(quantity * unit_price, 2) AS total " +
         "FROM invoice_items WHERE invoice_id = ? ORDER BY created_at, id"
     );
     expect(norm(SQL_GET_QUOTE_ITEMS)).toBe(
@@ -113,7 +113,7 @@ describe("getInvoice (local)", () => {
           { id: "inv1", invoice_number: 7, title: "Reline stage 2", status: "sent", subtotal: "100.50", tax_amount: 10.05, total: 110.55, due_date: null, created_at: "2026-07-01T00:00:00Z", notes: null, work_description: "CIPP reline", xero_invoice_id: null, job_id: "job-9", amount_paid: "40.00", customer_po: "PO-77", is_progress_claim: 1, claim_number: 2, claim_contract_value: "9200", claim_previous: 1000, customer_name: "Acme", customer_email: null, customer_phone: "03 9123 4567" },
         ],
         // row shaped as the SQL produces it: total is the ROUND() alias, not the (NULL) generated column
-        [SQL_GET_INVOICE_ITEMS, [{ id: "li1", name: "Valve", description: null, quantity: 3, unit_price: 33.5, total: 100.5 }]],
+        [SQL_GET_INVOICE_ITEMS, [{ id: "li1", name: "Valve", description: null, quantity: 3, unit_price: 33.5, source: "hours", total: 100.5 }]],
       ])
     );
     setLocalReads(fake);
@@ -139,7 +139,7 @@ describe("getInvoice (local)", () => {
       claim_contract_value: 9200,
       claim_previous: 1000,
       customers: { name: "Acme", email: null, phone: "03 9123 4567" },
-      invoice_items: [{ id: "li1", name: "Valve", description: null, quantity: 3, unit_price: 33.5, total: 100.5 }],
+      invoice_items: [{ id: "li1", name: "Valve", description: null, quantity: 3, unit_price: 33.5, total: 100.5, source: "hours" }],
     });
 
     expect(fake.getOptional).toHaveBeenCalledWith(SQL_GET_INVOICE, ["inv1"]);
@@ -289,7 +289,7 @@ describe("listQuotes / getQuote (local)", () => {
       site_id: null,
       job_id: null,
       customers: { name: "Acme", email: "ap@acme.com", phone: null },
-      quote_items: [{ id: "qi1", name: "Survey", description: "100m", quantity: 1, unit_price: 900, total: 900 }],
+      quote_items: [{ id: "qi1", name: "Survey", description: "100m", quantity: 1, unit_price: 900, total: 900, source: null }],
     });
     expect(fake.getOptional).toHaveBeenCalledWith(SQL_GET_QUOTE, ["q1"]);
     expect(fake.getAll).toHaveBeenCalledWith(SQL_GET_QUOTE_ITEMS, ["q1"]);

@@ -157,6 +157,27 @@ describe("FinanceRepository.editInvoice", () => {
     for (const o of itemOps) expect(o.dependsOn).toBe(upd.id); // never run before the invoice update
   });
 
+  it("keeps source='hours' on re-inserted hours lines (else a web re-apply bills them twice)", async () => {
+    const { outbox, ops } = captureOutbox();
+    const repo = new FinanceRepository(outbox, seqIds(), fixedTime());
+    await repo.editInvoice({
+      invoiceId: "inv-9",
+      title: "T",
+      existingItemIds: ["old-1", "old-2"],
+      items: [
+        { name: "Labour", quantity: 4, unitPrice: 120, source: "hours" },
+        { name: "Parts", quantity: 1, unitPrice: 50, source: null },
+      ],
+    });
+    const inserts = byTable(ops, "invoice_items").filter((o) => o.op === "insert");
+    expect(inserts[0].payload).toMatchObject({ name: "Labour", source: "hours" });
+    expect(inserts[1].payload).not.toHaveProperty("source");
+
+    await repo.createQuote({ customerId: "c1", title: "Q", items: [{ name: "x", quantity: 1, unitPrice: 1, source: "hours" }] });
+    // quote_items has no source column — never sent there.
+    expect(byTable(ops, "quote_items")[0].payload).not.toHaveProperty("source");
+  });
+
   it("leaves the builder PO and progress-claim columns alone unless the form sends them", async () => {
     const { outbox, ops } = captureOutbox();
     const repo = new FinanceRepository(outbox, seqIds(), fixedTime());
