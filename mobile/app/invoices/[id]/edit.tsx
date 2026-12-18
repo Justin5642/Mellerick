@@ -20,6 +20,7 @@ import { CustomerPoField } from "../../../components/finance/customer-po-field";
 import { ProgressClaimFields } from "../../../components/finance/progress-claim-fields";
 import { userMessage, QUEUED_MESSAGE } from "../../../lib/userMessage";
 import { toast } from "../../../components/Toast";
+import { hoursLinesRemoved, HOURS_LINE_REMOVED_MESSAGE } from "../../../lib/invoiceHours";
 
 export default function EditInvoiceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -53,7 +54,7 @@ export default function EditInvoiceScreen() {
         setDueDate(inv.due_date ? new Date(inv.due_date) : null);
         setNotes(inv.notes ?? "");
         setExistingItemIds(inv.invoice_items.map((i) => i.id));
-        setItems(inv.invoice_items.map((i) => ({ key: `x-${i.id}`, name: i.name, description: i.description ?? "", quantity: String(i.quantity), unit_price: String(i.unit_price) })));
+        setItems(inv.invoice_items.map((i) => ({ key: `x-${i.id}`, name: i.name, description: i.description ?? "", quantity: String(i.quantity), unit_price: String(i.unit_price), source: i.source })));
         setCustomerPo(inv.customer_po ?? "");
         setClaim(claimDraftFromInvoice(inv));
         // The job's POs: a convenience for the picker, never a reason to fail the form.
@@ -75,9 +76,12 @@ export default function EditInvoiceScreen() {
 
   async function save() {
     if (saving || !finance.ready) return;
-    const lineItems = items.filter((i) => i.name.trim()).map((i) => ({ name: i.name.trim(), description: i.description.trim() || null, quantity: parseFloat(i.quantity) || 0, unitPrice: parseFloat(i.unit_price) || 0 }));
+    const lineItems = items.filter((i) => i.name.trim()).map((i) => ({ name: i.name.trim(), description: i.description.trim() || null, quantity: parseFloat(i.quantity) || 0, unitPrice: parseFloat(i.unit_price) || 0, source: i.source ?? null }));
     if (!title.trim()) { Alert.alert("Title required", "Enter an invoice title."); return; }
     if (lineItems.length === 0) { Alert.alert("Line items required", "Add at least one named line item."); return; }
+    // An hours line blanked or deleted here would leave its time entries billed
+    // on this invoice but never charged: the un-bill is web-only (lib/invoiceHours.ts).
+    if (hoursLinesRemoved(invoice?.invoice_items ?? [], lineItems)) { Alert.alert("Hours lines", HOURS_LINE_REMOVED_MESSAGE); return; }
     const claimCols = claimColumns(claim);
     if (!claimCols.ok) { Alert.alert("Progress claim", claimCols.error); return; }
     setSaving(true);

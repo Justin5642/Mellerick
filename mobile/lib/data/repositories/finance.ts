@@ -12,6 +12,12 @@ export interface LineItemInput {
   description?: string | null;
   quantity: number;
   unitPrice: number;
+  /** invoice_items.source (0098): 'hours' on a line built by the web's "Apply
+   * hourly rate" from the job's time entries. An edit deletes and re-inserts
+   * every line, so this must ride along: dropped, the web no longer sees the
+   * line as hours and a re-apply bills those hours a second time. Invoices
+   * only — quote_items has no such column. */
+  source?: "hours" | null;
 }
 
 /** Round to cents. invoices.subtotal/tax_amount/total are all decimal(10,2). */
@@ -287,6 +293,9 @@ export class FinanceRepository {
           description: item.description ?? null,
           quantity: item.quantity,
           unit_price: item.unitPrice,
+          // Invoices only, and only when set: quote_items shares this path and
+          // has no source column.
+          ...(table === "invoice_items" && item.source ? { source: item.source } : {}),
           // total is a DB GENERATED column — never sent.
         },
         dependsOn

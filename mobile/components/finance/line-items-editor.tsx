@@ -16,6 +16,8 @@ export interface EditableItem {
   /** Set when this line was pulled from an unbilled job variation (create-from-
    * job flow) — so it can be marked billed on save. Not user-editable. */
   variationId?: string;
+  /** invoice_items.source carried through an edit ('hours', 0098). Not user-editable. */
+  source?: "hours" | null;
 }
 
 let counter = 0;

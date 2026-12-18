@@ -4109,6 +4109,26 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   `role="alert"`; each clock still running from an earlier day has a red left bar, a TimerOff icon and a red
   badge), then Crew on the clock (people in a 1/2/3-column grid), then Today's Jobs, stats, Recent Jobs.
   Same queries, nothing new read.
+- **Mobile invoice edit keeps hours lines (18 Dec 2026 money audit; no migration, mobile only):** the phone's
+  invoice edit deletes and re-inserts every line, and used to drop `invoice_items.source = 'hours'` (0098) — so a
+  later "Apply hourly rate" on the web didn't see those lines as hours and billed the time a second time. `source`
+  now rides through the read (`SQL_GET_INVOICE_ITEMS`), the editor and `FinanceRepository.insertItems` (invoices
+  only; quote_items has no such column). Removing an hours line on the phone is refused with a message to do it on
+  the web (`mobile/lib/invoiceHours.ts`, tested): only the web un-bills the time entries (apply_invoice_hours with
+  no lines), and the outbox has no way to. Name, hours and rate of an hours line can still be edited on the phone.
+- **Audit fixes (18 Dec 2026; no migration, web only):** (1) Xero payment poll: a failed invoice read used to
+  count as "nothing to reconcile" and stamp "Last synced" as fresh; it now throws (`lib/xero.ts`, test in
+  `xero-payment-poll.test.ts`). (2) Staff page "Send password reset" now goes through `/api/auth/forgot-password`
+  (implicit link). It called the PKCE browser client, so the link only worked in the admin's own browser
+  (`password-reset-flow.test.ts` keeps any browser-side reset call out).
+- **Outbox Discard fix (18 Dec 2026 audit; mobile only, no migration):** on the "not synced" sheet, discarding
+  a refused change now also closes the changes queued behind it (`Outbox.discardDead`, `dependentsOf`), and the
+  confirm says how many go with it. Before, "Retry all" afterwards ran them as if it had landed — e.g. a job
+  completed and ready to invoice with its signature discarded. `retryDead` also refuses anything waiting on a
+  discarded change (phones already in that state). The processor re-reads a side effect after marking it
+  inflight, so a payload coalesced onto it in that gap isn't dropped. Tests: `outbox.discard.test.ts`,
+  `processor.test.ts`. Known, not changed: a clock-in dropped by the one-open-entry index leaves its clock-off
+  to go dead (comment in `gateway.supabase.ts`); children of a job created offline don't wait for its insert.
 - **Form drafts + inline errors (18 Dec 2026, second UX review item 4; no migration):** New Job and New Quote
   keep what's typed as a draft in this browser's localStorage (`lib/form-draft.ts`, `lib/use-form-draft.ts`,
   tested): offered back next time with a "Picked up your unsaved draft … Start again" strip, cleared once the
@@ -4121,7 +4141,7 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   Money fix in the same PR (18 Dec audit): New Invoice and New Quote total exactly the lines they save
   (`lib/new-form-lines.ts`, tested) — they used to total every row on screen (blank qty = 0) but save only named,
   priced rows (blank qty = 1), so the stored header could differ from the stored lines.
-- **Deactivated staff refused everywhere (18 Dec 2026 auth audit; migration 0143, DRAFT until applied):**
+- **Deactivated staff refused everywhere (18 Dec 2026 auth audit; migration 0143, applied 18 Dec 2026):**
   0073 made deactivation stop office/admin at once, but a technician's policies never read `is_active`, so a
   deactivated technician kept reading their jobs/customers and could clock on or edit their own rows until the
   token expired (up to an hour). 0143 adds one RESTRICTIVE policy `deactivated_staff_blocked` to every RLS table

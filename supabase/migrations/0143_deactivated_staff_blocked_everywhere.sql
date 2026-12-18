@@ -1,7 +1,7 @@
 -- ============================================================================
 -- A deactivated account is refused by every table, not just the office ones.
 --
--- STATUS: DRAFT — not applied. Paste this file into the Supabase SQL editor, then
+-- STATUS: applied 2026-12-18 (gate test passed). Was: Paste this file into the Supabase SQL editor, then
 -- supabase/tests/0143_deactivated_staff_blocked_test.sql (trust only its
 -- "0143: all 10 checks passed" notice; a failure raises and names each check). Then change this
 -- line to applied and add the ledger row ('0143','deactivated_staff_blocked_everywhere').

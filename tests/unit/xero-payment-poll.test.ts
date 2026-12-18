@@ -100,4 +100,19 @@ describe("pollXeroInvoicePayments", () => {
     );
     expect(updates).toEqual([]);
   });
+
+  it("throws on a failed invoice read instead of stamping 'Last synced' (18 Dec 2026 cron audit)", async () => {
+    const failing = {
+      from: () => {
+        const chain: Record<string, unknown> = {};
+        chain.select = () => chain;
+        chain.in = () => chain;
+        chain.not = () => chain;
+        chain.then = (r: (v: unknown) => unknown) => r({ data: null, error: { message: "boom" } });
+        return chain;
+      },
+    };
+    await expect(pollXeroInvoicePayments(failing)).rejects.toThrow(/invoice read failed — boom/);
+    expect(getInvoices).not.toHaveBeenCalled();
+  });
 });

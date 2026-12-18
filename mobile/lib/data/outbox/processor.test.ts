@@ -395,3 +395,25 @@ describe("Processor — a drain requested mid-pass is not dropped", () => {
     expect(remaining).toEqual([]);
   });
 });
+
+describe("Processor — coalesce during the nextReady → markInflight gap", () => {
+  it("sends the newest payload when a side effect is coalesced onto before it is marked inflight", async () => {
+    const store = new InMemoryOutboxStore();
+    const outbox = new Outbox(store, fixedClock());
+    await outbox.enqueue(side("s1", "didnt-make-it:b1", { payload: { v: 1 } }));
+    // Simulate the race: a newer trigger coalesces onto s1 right as it is marked inflight.
+    const realMark = outbox.markInflight.bind(outbox);
+    let raced = false;
+    outbox.markInflight = async (id: string) => {
+      if (!raced) {
+        raced = true;
+        await outbox.enqueue(side("s2", "didnt-make-it:b1", { payload: { v: 2 } }));
+      }
+      return realMark(id);
+    };
+    const api = makeApi();
+    await new Processor(outbox, makeGateway(), api, online(true)).drain();
+    expect(api.callSideEffect).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(api.callSideEffect.mock.calls[0])).toContain('"v":2');
+  });
+});

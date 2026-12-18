@@ -15,7 +15,6 @@ import { StaffEditDialog } from "@/components/staff/staff-edit-dialog";
 import { staffRoleColors } from "@/lib/badge-colors";
 import { autoClockEnabled } from "@/lib/auto-clock";
 import { describeAutoClockStatus, type AutoClockStatusRow } from "@/lib/auto-clock-status";
-import { userMessage } from "@/lib/user-message";
 
 const roleIcons: Record<string, any> = {
   admin: Shield,
@@ -128,17 +127,23 @@ export function StaffClient({ role, staff: initialStaff, vehicles, autoClockStat
     setResendingId(null);
   }
 
-  // Same client-side call the tech's own /forgot-password page makes — Supabase
-  // sends the reset link regardless of who triggers it. Sending it from here is
-  // what removes the need for a tech to know the office web app exists.
+  // Sent through the same server route as /forgot-password (18 Dec 2026 auth
+  // audit). This used to call resetPasswordForEmail on the browser client,
+  // which is PKCE: the emailed link only worked in the browser that asked —
+  // the ADMIN's — so the technician always got "invalid or expired" (and an
+  // admin opening it would have signed in as them). The route sends an
+  // implicit link that works on any device, with the fixed appUrl() redirect.
   async function sendPasswordReset(member: any) {
     setResettingId(member.id);
-    const { error } = await supabase.auth.resetPasswordForEmail(member.email, {
-      redirectTo: `${window.location.origin}/update-password`,
-    });
+    const res = await fetch("/api/auth/forgot-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: member.email }),
+    }).catch(() => null);
+    const body = res ? await res.json().catch(() => ({})) : {};
     setResettingId(null);
-    if (error) {
-      toast.error(`Could not send reset email: ${userMessage(error, "the server didn't say why")}`);
+    if (!res?.ok) {
+      toast.error(`Could not send reset email: ${body?.error ?? "no connection — try again"}`);
     } else {
       toast.success(`Password reset email sent to ${member.email}`);
     }
