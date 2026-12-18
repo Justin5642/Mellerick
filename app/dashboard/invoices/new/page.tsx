@@ -19,7 +19,7 @@ import { PaymentTermsField } from "@/components/invoice/payment-terms-field";
 import { attachCredits } from "@/lib/credit-notes-read";
 import { claimBuilderPo, poForCustomerPo, poInvoiceLines, poInvoiceState, pricedPos, type PoInvoiceRef } from "@/lib/po-invoice";
 import { melbourneDay } from "@/lib/invoice-terms";
-import { moneyTotals } from "@/lib/replace-line-items";
+import { isSavedLine, savedLines, savedLineTotals } from "@/lib/new-form-lines";
 import { variationLineDescription } from "@/lib/variation-qty";
 import { CONTACT_NAME_MAX, invoiceContactColumns, isMissingInvoiceContactColumn, withoutContactColumns } from "@/lib/invoice-contact";
 import { ProgressClaimFields, emptyClaimDraft, claimColumns, claimDraftFromInvoice, type ClaimDraft } from "@/components/invoice/progress-claim-fields";
@@ -473,9 +473,9 @@ function NewInvoiceForm() {
   // whose subtotal plus GST did not equal its total, because invoice_items.total
   // is a generated column computed in exact numeric while the header carried the
   // JS artifact, and the three rounded independently on the PDF.
-  const { subtotal, tax: gst, total } = moneyTotals(
-    lineItems.map(i => ({ quantity: parseFloat(i.quantity) || 0, unit_price: parseFloat(i.unit_price) || 0 }))
-  );
+  // Totals of exactly the lines that will be saved (lib/new-form-lines.ts) —
+  // so the header always equals the sum of the stored lines.
+  const { subtotal, tax: gst, total } = savedLineTotals(lineItems);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -516,15 +516,9 @@ function NewInvoiceForm() {
     //
     // Each is now checked, and the queue flag is cleared LAST, so a failure
     // above it leaves the job exactly where the office will see it.
-    const validItems = lineItems.filter(i => i.name && i.unit_price);
+    const validItems = savedLines(lineItems);
     if (validItems.length > 0) {
-      const { error: itemsError } = await supabase.from("invoice_items").insert(validItems.map(i => ({
-        invoice_id: invoice.id,
-        name: i.name,
-        description: i.description || null,
-        quantity: parseFloat(i.quantity) || 1,
-        unit_price: parseFloat(i.unit_price),
-      })));
+      const { error: itemsError } = await supabase.from("invoice_items").insert(validItems.map(i => ({ invoice_id: invoice.id, ...i })));
 
       if (itemsError) {
         // The invoice exists but has no lines. Both send routes and the Xero
@@ -542,7 +536,7 @@ function NewInvoiceForm() {
 
     // Mark any variations that were pulled onto this invoice as billed, so
     // they drop off the "unbilled" warning and can't be double-invoiced.
-    const includedVariationIds = validItems.filter(i => i.variationId).map(i => i.variationId as string);
+    const includedVariationIds = lineItems.filter(i => isSavedLine(i) && i.variationId).map(i => i.variationId as string);
     if (includedVariationIds.length > 0) {
       const { error: variationsError } = await supabase
         .from("job_variations")

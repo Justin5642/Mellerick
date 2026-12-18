@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -45,11 +46,12 @@ export function QuoteList({ initialQuotes, total }: { initialQuotes: QuoteListRo
       <Card>
         <CardContent className="p-0">
           {quotes.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-              <FileText className="w-12 h-12 mb-3 opacity-40" />
-              <p className="text-sm font-medium">No quotes yet</p>
-              <Link href="/dashboard/quotes/new" className="mt-2 text-sm text-blue-600 hover:underline">Create your first quote</Link>
-            </div>
+            <EmptyState
+              icon={FileText}
+              title="No quotes yet"
+              hint="Quote a customer, then turn an accepted quote into a job."
+              action={{ href: "/dashboard/quotes/new", label: "New quote" }}
+            />
           ) : (
             <div className="divide-y">
               {quotes.map((quote) => (

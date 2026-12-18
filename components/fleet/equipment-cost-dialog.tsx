@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
@@ -168,7 +169,14 @@ export function EquipmentCostDialog({ equipmentId, equipmentName, open, onOpenCh
         </DialogHeader>
 
         {loading ? (
-          <p className="text-sm text-slate-400 py-8 text-center">Loading...</p>
+          <div className="space-y-3 py-4" aria-busy="true" aria-label="Loading">
+            <Skeleton className="h-9 w-48 rounded-md" />
+            <div className="grid grid-cols-2 gap-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-9 w-full rounded-md" />
+              ))}
+            </div>
+          </div>
         ) : (
           <Tabs defaultValue="cost">
             <TabsList>

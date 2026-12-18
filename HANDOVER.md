@@ -4098,6 +4098,11 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   max-age=120`), `lib/nav-badges.ts`; a failed read shows no badge. Re-read on page change.
 - **Dashboard → Crew on the clock:** open WORK entries clocked on today — name, #job and title,
   "On since 7:02 am" (named columns, no hours or money). Older open clocks stay in "Needs a look".
+- **List empty states (18 Dec 2026, second UX review; no migration, web only):** `components/ui/empty-state.tsx`
+  — icon in a circle, one line, an optional hint, and the page's primary action as a real button (a link
+  `{href,label}` or any node). Used by Customers, Invoices, Quotes and Fleet (Fleet's "Add equipment" for
+  admins only). A search with no matches says what to try instead and shows no button. Loading was already
+  `ListPageSkeleton` in each `loading.tsx`; Fleet's Cost & Usage dialog now shows field skeletons, not "Loading...".
 - **Dashboard layout (18 Dec 2026, second UX review; no migration, web only):** greeting, then a row of quick
   actions (Open schedule — primary, New job, Approvals, My Jobs; a 2-column grid on phones). Then "Needs a
   look from yesterday" (red card when a clock is still running, amber otherwise, counts in the title,
@@ -4112,13 +4117,31 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   inflight, so a payload coalesced onto it in that gap isn't dropped. Tests: `outbox.discard.test.ts`,
   `processor.test.ts`. Known, not changed: a clock-in dropped by the one-open-entry index leaves its clock-off
   to go dead (comment in `gateway.supabase.ts`); children of a job created offline don't wait for its insert.
-- **Jobs list bulk status / priority (18 Dec 2026, second UX review; no migration, web only):** office/admin
-  tick jobs on screen (or "Select all shown"); a bar at the bottom sets Status (Pending, Scheduled, In
-  progress, On hold, Cancelled) or Priority for all of them after a confirm (Cancel is red and says the
-  calendar events go). Each job goes through `applyScheduleChange` — the Status card's write and Google push —
-  five at a time; the toast counts changed / failed / calendar misses (`lib/jobs-bulk.ts`, tested). Not
-  offered: **Completed** (needs the open-stages check, one job at a time) and **assign** (an assignment makes
-  a booking — do it on the Schedule). Selection clears on a new search.
+- **Form drafts + inline errors (18 Dec 2026, second UX review item 4; no migration):** New Job and New Quote
+  keep what's typed as a draft in this browser's localStorage (`lib/form-draft.ts`, `lib/use-form-draft.ts`,
+  tested): offered back next time with a "Picked up your unsaved draft … Start again" strip, cleared once the
+  record saves, dropped after 7 days. Opened from a customer or job, the draft is that customer's / job's own.
+  New Job now shows every problem under its field (title, customer — not checked before —, schedule, booking
+  cost centre, PO split) and scrolls to the first; the Builder, supervisor & PO fields sit behind one toggle,
+  always open once filled. New Quote flags a named line with no price (it used to be dropped on save without
+  a word; `lib/quote-lines.ts`). Mobile Notes tab keeps unsent job-note and stage-note text per job on the
+  phone (`mobile/lib/noteDraft.ts`, AsyncStorage, 14 days) and puts it back; never synced.
+  Money fix in the same PR (18 Dec audit): New Invoice and New Quote total exactly the lines they save
+  (`lib/new-form-lines.ts`, tested) — they used to total every row on screen (blank qty = 0) but save only named,
+  priced rows (blank qty = 1), so the stored header could differ from the stored lines.
+- **Jobs list filters + bulk actions (18 Dec 2026, second UX review; no migration, web only):**
+  - **Filters in the URL** (`?q=&status=&priority=&tech=&from=&to=`, `lib/jobs-filters.ts`, tested): status,
+    priority, and for office/admin a technician (inner join on their `job_assignments`, in the database) and a scheduled-date range (Melbourne
+    days, `to` inclusive). `parseJobFilters` drops technician/dates for anyone else and anything malformed.
+    With a filter set the server skips its first page and the client fetches (skeleton rows meanwhile).
+  - **Bulk** (office/admin; tick rows or "Select all shown"): Set status (not Completed — that needs the
+    open-stages check), Set priority (both via `applyScheduleChange`, the Status card's write + Google push),
+    **Add technician** (reads the crew, adds them, `setJobAssignments` like the new-job page → bookings (0079)
+    and a notification (0077), then a calendar push; everyone on the crew stays), **Export CSV** (selected
+    rows; job, title, customer, status, priority, scheduled date for office; formula-safe). Five jobs at a
+    time; one toast counts changed / failed / calendar misses (`lib/jobs-bulk.ts`).
+  - **Loading/empty:** `app/dashboard/jobs/loading.tsx` = `ListPageSkeleton filters={4} selectable`;
+    `EmptyState` for no jobs / no matches (with Clear filters).
 
 **Reports → Time log (27 Nov 2026; no migration, no stream change; web only).**
 Office: "Time log – have what time log was for what job type (e.g. Brodie –
