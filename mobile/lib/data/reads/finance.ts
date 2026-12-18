@@ -55,6 +55,8 @@ export interface InvoiceItem {
   quantity: number;
   unit_price: number;
   total: number;
+  /** 'hours' on a line the web built from time entries (0098); else null. */
+  source: "hours" | null;
 }
 export interface InvoiceDetail {
   id: string;
@@ -173,7 +175,7 @@ export const SQL_GET_INVOICE = `
 // ORDER BY here is a deliberate divergence from PostgREST (which leaves embed
 // order unspecified): deterministic line-item order is strictly better.
 export const SQL_GET_INVOICE_ITEMS = `
-  SELECT id, name, description, quantity, unit_price,
+  SELECT id, name, description, quantity, unit_price, source,
          ROUND(quantity * unit_price, 2) AS total
   FROM invoice_items WHERE invoice_id = ? ORDER BY created_at, id`;
 
@@ -264,6 +266,7 @@ type RawItemRow = {
   quantity: number | string;
   unit_price: number | string;
   total: number | string; // computed by the SQL, never the generated column
+  source?: string | null; // invoice_items only
 };
 
 type RawInvoiceDetailRow = {
@@ -369,6 +372,7 @@ function mapItemRow(r: RawItemRow): InvoiceItem {
     quantity: num(r.quantity),
     unit_price: num(r.unit_price),
     total: num(r.total),
+    source: r.source === "hours" ? "hours" : null,
   };
 }
 

@@ -4,6 +4,7 @@ import { colors } from "../../lib/theme";
 import type { SyncStatus } from "../../lib/data/useSyncStatus";
 import type { Operation } from "../../lib/data/outbox/types";
 import { describeOperation, explainError, whenQueued } from "../../lib/data/outbox/describe";
+import { dependentsOf } from "../../lib/data/outbox/outbox";
 
 // What didn't sync, and why. Opened from the red "N not synced" pill.
 //
@@ -39,9 +40,12 @@ export function UnsyncedSheet({ status, onClose }: { status: SyncStatus; onClose
   }
 
   function discard(op: Operation) {
+    // Changes that were waiting on this one are discarded with it (Outbox.discardDead).
+    const waiting = dependentsOf(op.id, ops ?? []).length;
+    const alsoGoes = waiting > 0 ? ` ${waiting === 1 ? "1 change that was waiting on it goes" : `${waiting} changes that were waiting on it go`} with it.` : "";
     Alert.alert(
       "Discard this change?",
-      `${describeOperation(op)} (${whenQueued(op.createdAt)}) only exists on this phone. Discarding it means the office will never get it. This can't be undone.`,
+      `${describeOperation(op)} (${whenQueued(op.createdAt)}) only exists on this phone. Discarding it means the office will never get it.${alsoGoes} This can't be undone.`,
       [
         { text: "Keep it", style: "cancel" },
         {
