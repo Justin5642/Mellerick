@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -87,19 +88,16 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       <Card>
         <CardContent className="p-0">
           {customers.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-              <Users className="w-12 h-12 mb-3 opacity-40" />
-              {totalCount > 0 && q ? (
-                <p className="text-sm font-medium">No customers match &ldquo;{q}&rdquo;</p>
-              ) : (
-                <>
-                  <p className="text-sm font-medium">No customers yet</p>
-                  <Link href="/dashboard/customers/new" className="mt-2 text-sm text-blue-600 hover:underline">
-                    Add your first customer
-                  </Link>
-                </>
-              )}
-            </div>
+            totalCount > 0 && q ? (
+              <EmptyState icon={Users} title={`No customers match “${q}”`} hint="Try a shorter name, a company name or a suburb." />
+            ) : (
+              <EmptyState
+                icon={Users}
+                title="No customers yet"
+                hint="Add a customer to start quoting and booking jobs."
+                action={{ href: "/dashboard/customers/new", label: "Add customer" }}
+              />
+            )
           ) : (
             <div className="divide-y">
               {customers.map((customer) => (

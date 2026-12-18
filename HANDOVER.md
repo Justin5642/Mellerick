@@ -4097,6 +4097,11 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   max-age=120`), `lib/nav-badges.ts`; a failed read shows no badge. Re-read on page change.
 - **Dashboard → Crew on the clock:** open WORK entries clocked on today — name, #job and title,
   "On since 7:02 am" (named columns, no hours or money). Older open clocks stay in "Needs a look".
+- **List empty states (18 Dec 2026, second UX review; no migration, web only):** `components/ui/empty-state.tsx`
+  — icon in a circle, one line, an optional hint, and the page's primary action as a real button (a link
+  `{href,label}` or any node). Used by Customers, Invoices, Quotes and Fleet (Fleet's "Add equipment" for
+  admins only). A search with no matches says what to try instead and shows no button. Loading was already
+  `ListPageSkeleton` in each `loading.tsx`; Fleet's Cost & Usage dialog now shows field skeletons, not "Loading...".
 - **Dashboard layout (18 Dec 2026, second UX review; no migration, web only):** "Needs a look from yesterday"
   is now first under the greeting, red when a clock is still running and amber when only jobs weren't signed
   off, with counts in the title (`role="alert"`). Quick actions beside the greeting: Open schedule, New job,
