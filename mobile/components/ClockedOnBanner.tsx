@@ -1,4 +1,4 @@
-// "Clocked on at 7:02 — Job 1234" on every technician screen while they are
+// "On the clock 2h 05m — Job 1234 · since 7:02 am" on every technician screen while they are
 // clocked on, with Clock off one tap away (UX audit, Dec 2026). Shown above
 // the technician tab bar (My Jobs, Search, Backflow) and on the job screen.
 //
@@ -31,13 +31,24 @@ export function clockTimeLabel(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit", timeZone: "Australia/Melbourne" });
 }
 
-/** "Clocked on at 7:02 am — Job 1234" (the newest open entry; "+1 more" when several). */
-export function clockedOnText(entries: readonly MyOpenWorkEntry[]): string | null {
+/** "2h 05m", "45m", "0m" — time on the clock so far (never negative). */
+export function elapsedLabel(clockInIso: string, nowMs: number = Date.now()): string {
+  const mins = Math.max(0, Math.floor((nowMs - new Date(clockInIso).getTime()) / 60_000));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
+}
+
+/**
+ * "On the clock 2h 05m — Job 1234 · since 7:02 am" (the newest open entry;
+ * "+1 more" when several). How long, which job, since when (second UX review).
+ */
+export function clockedOnText(entries: readonly MyOpenWorkEntry[], nowMs: number = Date.now()): string | null {
   if (entries.length === 0) return null;
   const e = entries[0];
   const job = e.jobNumber != null ? `Job ${e.jobNumber}` : e.title || "a job";
   const more = entries.length > 1 ? ` (+${entries.length - 1} more)` : "";
-  return `Clocked on at ${clockTimeLabel(e.clockInIso)} — ${job}${more}`;
+  return `On the clock ${elapsedLabel(e.clockInIso, nowMs)} — ${job}${more} · since ${clockTimeLabel(e.clockInIso)}`;
 }
 
 export function ClockedOnBanner({ hideForJobId }: { hideForJobId?: string } = {}) {
