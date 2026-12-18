@@ -3994,7 +3994,8 @@ From the field-app UX audit. No data, money or role logic changed.
   instead of the 11-tab strip. Today = four big buttons (Clock on/off, Photo, Note, Finish → the
   Time / Photos / Notes / Signature sections) above the Overview; Extras = Day Works, Orders,
   Variations, Mistakes. Office/admin and view-only keep their strips.
-- **Clocked-on banner** (`components/ClockedOnBanner.tsx`): "Clocked on at 7:02 am — Job 1234"
+- **Clocked-on banner** (`components/ClockedOnBanner.tsx`): "On the clock 2h 05m — Job 1234 · since 7:02 am"
+  (elapsed added 18 Dec 2026, second UX review; tested; refreshes with the 30 s re-read)
   with **Clock off** (the Time tab's outbox write) on My Jobs, Search, Backflow and the job screen,
   technicians only; re-read on outbox changes, app focus and every 30 s. A clock-on still queued
   offline isn't shown until it syncs.
