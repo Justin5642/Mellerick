@@ -49,7 +49,8 @@
 --   wages are payroll data. One FOR ALL policy per new table, dropped by
 --   enumerating pg_policy first. Revoked from anon/public; granted to
 --   authenticated + service_role. Snapshots are insert/select only (no
---   update/delete grant): history is not rewritten.
+--   update/delete grant): history is not rewritten. cost_settings has no
+--   insert/delete grant: it stays one row.
 --
 -- Idempotent. No temp tables. Ends by asserting the end state.
 -- ============================================================================
@@ -215,7 +216,9 @@ create policy "Admin manage cost rate snapshots" on cost_rate_snapshots for all
   to authenticated
   using ((select is_admin(auth.uid()))) with check ((select is_admin(auth.uid())));
 
-revoke all on overhead_items, cost_settings, cost_rate_snapshots from anon, public;
+-- Supabase's default privileges grant authenticated everything on a new
+-- table, so revoke from it too, then grant exactly what is meant.
+revoke all on overhead_items, cost_settings, cost_rate_snapshots from anon, authenticated, public;
 grant select, insert, update, delete on overhead_items to authenticated;
 grant select, update on cost_settings to authenticated;
 grant select, insert on cost_rate_snapshots to authenticated;
