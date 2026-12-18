@@ -1512,7 +1512,7 @@ person · Job performance · Settings. All six build steps are in.
   profiles are `trade_level = qualified` today, apprentice-rate ones included — set apprentices so it splits.
 - **0142** adds `overhead_items` (seeded with the spec's 34 lines at $0 when empty), `cost_settings` (one row),
   `cost_rate_snapshots`, and the sheet columns; one FOR ALL `is_admin` policy per new table, dropped by enumeration;
-  end state asserted. Gate test `supabase/tests/0142_overhead_calculator_test.sql` (14 scenarios). Checked on a scratch
+  end state asserted. Gate test `supabase/tests/0142_overhead_calculator_test.sql` (14 scenarios; the 4 office ones are skipped when no active office user exists — live has none). Checked on a scratch
   Postgres 16 (minimal shim): applies twice, seeds once, `0142 PASSED`; fails naming the scenario with a loose read
   policy and with the pay-basis check dropped; re-applying heals both. Types hand-added to `lib/database.types.ts`.
 

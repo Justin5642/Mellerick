@@ -5,8 +5,9 @@
 --   or paste the whole file into the Supabase SQL editor AFTER 0142.
 --
 -- ONE DO BLOCK, SELF-UNDOING — see the 0073 test's header. Trust only the
--- final "0142 PASSED" row. Needs an active technician, an active office user
--- and an active admin.
+-- final "0142 PASSED" row. Needs an active technician and an active admin;
+-- the office scenarios run only when an active office user exists (live has
+-- none today; CI seeds one).
 -- ============================================================================
 
 do $$
@@ -29,8 +30,8 @@ begin
      where role = 'technician' and coalesce(is_active, true) and not coalesce(limited_access, false) limit 1;
     select id into office from profiles where role = 'office' and coalesce(is_active, true) limit 1;
     select id into admin_id from profiles where role = 'admin' and coalesce(is_active, true) limit 1;
-    if tech is null or office is null or admin_id is null then
-      raise exception 'fixture missing: need an active technician, office user and admin';
+    if tech is null or admin_id is null then
+      raise exception 'fixture missing: need an active technician and admin';
     end if;
 
     select count(*) into n from overhead_items;
@@ -66,19 +67,21 @@ begin
       case when exists (select 1 from staff_cost_profiles) then 'REFUSED' else 'NO ROW' end, outcome);
 
     -- ---------------------------------------------------------------- office (no wages, no overhead)
-    perform set_config('request.jwt.claims', json_build_object('sub', office::text, 'role', 'authenticated')::text, true);
-    select count(*) into n from overhead_items;
-    res := res || format('office reads overhead lines|0|%s', n);
-    select count(*) into n from cost_settings;
-    res := res || format('office reads cost settings|0|%s', n);
-    select count(*) into n from cost_rate_snapshots;
-    res := res || format('office reads snapshots|0|%s', n);
-    begin
-      insert into overhead_items (category, name) values ('Gate', 'office-0142');
-      outcome := 'ALLOWED';
-    exception when insufficient_privilege then outcome := 'REFUSED';
-    end;
-    res := res || format('office adds a line|REFUSED|%s', outcome);
+    if office is not null then
+      perform set_config('request.jwt.claims', json_build_object('sub', office::text, 'role', 'authenticated')::text, true);
+      select count(*) into n from overhead_items;
+      res := res || format('office reads overhead lines|0|%s', n);
+      select count(*) into n from cost_settings;
+      res := res || format('office reads cost settings|0|%s', n);
+      select count(*) into n from cost_rate_snapshots;
+      res := res || format('office reads snapshots|0|%s', n);
+      begin
+        insert into overhead_items (category, name) values ('Gate', 'office-0142');
+        outcome := 'ALLOWED';
+      exception when insufficient_privilege then outcome := 'REFUSED';
+      end;
+      res := res || format('office adds a line|REFUSED|%s', outcome);
+    end if;
 
     -- ---------------------------------------------------------------- technician
     perform set_config('request.jwt.claims', json_build_object('sub', tech::text, 'role', 'authenticated')::text, true);
