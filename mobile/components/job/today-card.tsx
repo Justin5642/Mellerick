@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, MIN_TOUCH } from "../../lib/theme";
@@ -47,6 +47,7 @@ export function JobTodayCard({
   scheduledCostCenterId,
   myBookings,
   onGo,
+  autoClockOn = false,
 }: {
   jobId: string;
   currentUserId: string;
@@ -56,16 +57,22 @@ export function JobTodayCard({
   scheduledCostCenterId: string | null;
   myBookings: (BookingWindow & { variation_id?: string | null })[] | null;
   onGo: (tab: Tab) => void;
+  /** Opened from the home screen's Clock on (`?clockon=1`): press Clock on once, when ready. */
+  autoClockOn?: boolean;
 }) {
   const timeClock = useTimeClock();
   const { chooseClockOn, sheet: stageSheet } = useClockOnTarget(jobId, currentUserId);
   const [clockedInSince, setClockedInSince] = useState<string | null>(null);
   const [orders, setOrders] = useState<{ status: string; deliveredAt?: string | null }[] | null>(null);
   const [clocking, setClocking] = useState(false);
+  // The open-entry read has answered (so "not clocked on" is known, not assumed).
+  const [clockKnown, setClockKnown] = useState(false);
+  const autoClockOnUsed = useRef(false);
 
   const refresh = useCallback(async () => {
     const open = await getOpenWorkEntryOnJob(currentUserId, jobId).catch(() => null);
     setClockedInSince(open?.clockInIso ?? null);
+    setClockKnown(true);
     // Online only, like the Orders tab; offline the step says so.
     loadSupplierOrders(jobId)
       .then((s) => setOrders(s.orders))
@@ -105,6 +112,17 @@ export function JobTodayCard({
       setClocking(false);
     }
   }
+
+  // From the home screen's Clock on: once, after the open-entry read and once
+  // the clock writer and the booking list are ready (the picker needs them).
+  // Already clocked on here: nothing to do.
+  useEffect(() => {
+    if (!autoClockOn || autoClockOnUsed.current || !clockKnown || !timeClock.ready || myBookings === null) return;
+    autoClockOnUsed.current = true;
+    if (!clockedInSince) void clockOn();
+    // clockOn reads current state; this effect only decides when to press it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoClockOn, clockKnown, timeClock.ready, myBookings, clockedInSince]);
 
   const steps = todaySteps({ clockedInSince, orders, signedOff, multiDay, formatTime });
 

@@ -19,6 +19,7 @@ import { JobNotesTab } from "../../components/job/notes";
 import { JobPhotosTab } from "../../components/job/photos";
 import { JobTimeTab } from "../../components/job/time";
 import { JobTodayCard } from "../../components/job/today-card";
+import { wantsAutoClockOn } from "../../lib/homeClockOn";
 import { MyBookingsDidntMakeIt } from "../../components/job/didnt-make-it";
 import { useMissedFlags } from "../../lib/data/hooks/useMissedFlags";
 import { isMissed, missedTagText, withQueuedMissed } from "../../lib/bookingAttendance";
@@ -91,8 +92,9 @@ const JOB_PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 const JOB_TYPES = ["service", "installation", "maintenance", "emergency", "quote", "project"] as const;
 
 export default function JobDetailScreen() {
-  const { id, schedule: scheduleParam, tech: techParam, day: dayParam, tab: tabParam, edit: editParam } = useLocalSearchParams<{
+  const { id, schedule: scheduleParam, tech: techParam, day: dayParam, tab: tabParam, edit: editParam, clockon: clockOnParam } = useLocalSearchParams<{
     id: string;
+    clockon?: string;
     schedule?: string;
     tech?: string;
     day?: string;
@@ -665,6 +667,7 @@ export default function JobDetailScreen() {
             scheduledCostCenterId={job.scheduled_cost_center_id}
             myBookings={bookings ? bookings.filter((b) => b.staff_id === userId) : null}
             onGo={setTab}
+            autoClockOn={wantsAutoClockOn(clockOnParam)}
           />
         )}
         {activeTab === "overview" && <JobOverviewTab

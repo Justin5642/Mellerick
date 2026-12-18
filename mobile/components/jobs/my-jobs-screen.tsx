@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -19,7 +19,7 @@ import { openNavigation } from "../../lib/open-external-url";
 import { useAuth } from "../../lib/auth-context";
 import { useSignOut } from "../../lib/useSignOut";
 import { LegalLinks } from "../LegalLinks";
-import { colors, statusColors, MIN_TOUCH } from "../../lib/theme";
+import { colors, statusColors, MIN_TOUCH, MAIN_ACTION_HEIGHT } from "../../lib/theme";
 import { BUSINESS_TIME_ZONE } from "../../lib/date";
 import { businessTodayKey, formatScheduleSummary } from "../../lib/scheduleDisplay";
 import { listMyJobBookings } from "../../lib/data/reads/bookings";
@@ -33,6 +33,9 @@ import { listMyJobsActivity, type MyJobsActivity } from "../../lib/data/reads/my
 import { actionedMarkers } from "../../lib/myJobsActionedMarkers";
 import { jobsStillOnMyJobs, type ActionedBooking } from "../../lib/myJobsActioned";
 import { ClockedOnBanner } from "../ClockedOnBanner";
+import { listMyOpenWorkEntries } from "../../lib/data/reads/clock";
+import { onClockChanged } from "../../lib/clockEvents";
+import { homeClockOnKey } from "../../lib/homeClockOn";
 
 interface Job {
   id: string;
@@ -70,6 +73,22 @@ export function MyJobsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  // How many WORK clocks this technician has open (local first). Unknown (null)
+  // hides the home Clock on button: never offer it when we can't tell.
+  const [openClocks, setOpenClocks] = useState<number | null>(null);
+
+  const loadOpenClocks = useCallback(async (me: string) => {
+    try {
+      setOpenClocks((await listMyOpenWorkEntries(me)).length);
+    } catch {
+      setOpenClocks(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!userId) return;
+    return onClockChanged(() => void loadOpenClocks(userId));
+  }, [userId, loadOpenClocks]);
 
   const loadJobs = useCallback(async () => {
     // listMyJobs now THROWS on a failed query instead of returning [] — an
@@ -124,13 +143,14 @@ export function MyJobsScreen() {
       setUserId(user.id);
       setBookings(read);
       void loadStageNames(read, user.id);
+      void loadOpenClocks(user.id);
     } catch (e) {
       setError(e);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [loadOpenClocks]);
 
   const loadStageNames = useCallback(async (read: Booking[] | null, me: string) => {
     const jobIds = [...new Set((read ?? []).filter((b) => b.staff_id === me && b.cost_center_id).map((b) => b.job_id))];
@@ -179,6 +199,7 @@ export function MyJobsScreen() {
     myJobEntries(jobs, bookings, userId ?? "", todayKey),
     todayKey
   );
+  const clockOnKey = openClocks === null ? null : homeClockOnKey(todayJobs, openClocks);
 
   function openWaze(job: Job) {
     // openNavigation owns the coordinates-then-address fallback and tells the
@@ -234,6 +255,19 @@ export function MyJobsScreen() {
             currentUserId={userId}
             heading={`#${job.job_number} — ${job.title}`}
           />
+        ) : null}
+        {/* Today's next job: Clock on from here (second UX review, Dec 2026).
+            Opens the job, whose Today card does the clock-on — lib/homeClockOn.ts. */}
+        {entry.key === clockOnKey ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`Clock on to job ${job.job_number}`}
+            style={styles.clockOnButton}
+            onPress={() => router.push(`/job/${job.id}?clockon=1`)}
+          >
+            <Ionicons name="time-outline" size={22} color={colors.white} />
+            <Text style={styles.clockOnText}>Clock on</Text>
+          </TouchableOpacity>
         ) : null}
         {job.sites && (
           <TouchableOpacity accessibilityRole="button" style={styles.wazeButton} onPress={() => openWaze(job)}>
@@ -394,6 +428,17 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH,
     justifyContent: "center",
   },
+  clockOnButton: {
+    marginTop: 10,
+    minHeight: MAIN_ACTION_HEIGHT,
+    borderRadius: 10,
+    backgroundColor: colors.green600,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  clockOnText: { color: colors.white, fontSize: 17, fontWeight: "800" },
   wazeButtonText: { color: colors.blue600, fontSize: 14, fontWeight: "600" },
   runCard: { backgroundColor: colors.blue600, borderRadius: 12, padding: 16, marginTop: 4, marginBottom: 6, gap: 4 },
   runCardTitle: { fontSize: 17, fontWeight: "700", color: colors.white },

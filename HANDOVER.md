@@ -3998,6 +3998,12 @@ From the field-app UX audit. No data, money or role logic changed.
   with **Clock off** (the Time tab's outbox write) on My Jobs, Search, Backflow and the job screen,
   technicians only; re-read on outbox changes, app focus and every 30 s. A clock-on still queued
   offline isn't shown until it syncs.
+- **Clock on from My Jobs** (18 Dec 2026, second UX review; no migration; phone only, NEXT BUILD): a big
+  green **Clock on** on today's next open job card (not completed / cancelled / on hold), hidden while the
+  technician is clocked on anywhere or when the open-clock read fails (`lib/homeClockOn.ts`, tested). It
+  opens `/job/<id>?clockon=1`; the job's Today card presses its own Clock on once the open-entry read and
+  bookings are in — same stage picker, same outbox write. Bookings unavailable → no auto-press; the
+  Today card's Clock on is still right there.
 
 **Phone UX pass, phase 2 — offline and polish (2 Dec 2026; no migration, no stream change; phone only, NEXT BUILD).**
 - **Truck loads offline:** a new load (Today's run and the job's Truck loads) is a queued side
