@@ -5,8 +5,7 @@ export function CostModelUnavailable({ result }: { result: Exclude<CostModelResu
   if (result.reason === "not_applied") {
     return (
       <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-        The overhead calculator isn&apos;t switched on yet. Its database change (migration 0142, a draft, not applied
-        yet) needs applying first.
+        The overhead calculator isn&apos;t switched on yet. Its database change (migration 0142) isn&apos;t in this database.
       </div>
     );
   }

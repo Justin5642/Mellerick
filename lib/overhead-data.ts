@@ -2,7 +2,7 @@
 // (lib/overhead.ts). Server-only: called from the /dashboard/overhead pages
 // and the /api/overhead routes, always with the CALLER's client — every table
 // here is admin-only by RLS (staff_cost_profiles 0014; overhead_items,
-// cost_settings, cost_rate_snapshots 0142, a draft, not applied yet).
+// cost_settings, cost_rate_snapshots 0142).
 //
 // Productive hours = work time booked to jobs over the last 12 months
 // (time_entries, entry_type 'work'; travel is not productive). Every time

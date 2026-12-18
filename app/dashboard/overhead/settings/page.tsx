@@ -8,7 +8,7 @@ import { CostSettingsForm } from "@/components/overhead/cost-settings-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { money, rate } from "@/components/overhead/format";
 
-// Cost settings (cost_settings, 0142 — a draft, not applied yet) and the
+// Cost settings (cost_settings, 0142) and the
 // dated rate snapshots.
 
 export default async function CostSettingsPage() {

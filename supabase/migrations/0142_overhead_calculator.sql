@@ -2,7 +2,7 @@
 -- Overhead calculator: overhead line items, cost settings, a fuller employee
 -- cost sheet, and dated rate snapshots.
 --
--- STATUS: DRAFT — not applied. Paste this file into the Supabase SQL editor,
+-- STATUS: applied 2026-12-18 (gate test passed). Was: Paste this file into the Supabase SQL editor,
 -- then supabase/tests/0142_overhead_calculator_test.sql, and trust only its
 -- final "0142 PASSED" row. Then change this line to applied, add the ledger
 -- row ('0142','overhead_calculator') and regenerate types

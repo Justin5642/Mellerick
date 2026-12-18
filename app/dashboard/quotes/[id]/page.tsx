@@ -40,7 +40,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
 type Item = { pricing_item_id?: string | null; name: string; quantity: number | string | null; unit_price: number | string | null };
 
 // Quote check (overhead calculator): admins only, and only once the
-// calculator's tables exist (0142, a draft, not applied yet). Anything else —
+// calculator's tables exist (0142). Anything else —
 // or any failure — shows nothing rather than breaking the quote.
 async function quoteCheck(supabase: Awaited<ReturnType<typeof createClient>>, items: Item[]) {
   const viewer = await getViewer();

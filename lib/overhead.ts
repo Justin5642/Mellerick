@@ -9,7 +9,7 @@
 //   Margin per hour      = sell rate − loaded cost
 //
 // Tables: overhead_items, cost_settings, cost_rate_snapshots and the extra
-// staff_cost_profiles columns all come from 0142 (a draft, not applied yet).
+// staff_cost_profiles columns all come from 0142.
 //
 // Leave is NOT added on top of a full year's pay. Paid hours (38 × 52 by
 // default) already include leave, so the build-up splits the same ordinary

@@ -5,7 +5,7 @@ import { NextRequest } from "next/server";
 // lines, company cost rates and employee wages — payroll data. They are admin
 // only: office and technicians get 403, anonymous 401, and on refusal the
 // caller-scoped client is never even built, so nothing is read or written.
-// RLS (0014; 0142, a draft, not applied yet) refuses them too; this pins the
+// RLS (0014; 0142) refuses them too; this pins the
 // in-code half.
 
 const serverGetUser = vi.fn();

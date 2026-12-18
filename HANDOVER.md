@@ -1474,7 +1474,7 @@ schedule so nobody books them; bookings already on those days get flagged.
   online leave read, so offline it says nothing; a withheld type reads
   "Unavailable".
 
-**Overhead calculator (18 Dec 2026; migration `0142` DRAFT — not applied; web only, admin only; no PowerSync change).**
+**Overhead calculator (18 Dec 2026; migration `0142` applied 18 Dec 2026, gate passed; web only, admin only; no PowerSync change).**
 Justin's "Overhead calculator build spec": a loaded cost per productive hour for every employee — wage cost per
 productive hour + one company overhead rate (total of itemised overhead lines ÷ all billable staff's productive
 hours) — so each person, job and quote can be checked against it. Sidebar **Overhead & Cost** (Money, admin only;
@@ -5725,7 +5725,7 @@ a shippable release.
 | **Job templates** | Justin | `0128` applied 2026-12-02 and recorded in the ledger. Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
 | **Staff licences: check it** | Justin | `0129` applied 2026-12-02 and recorded in the ledger. Log in as a technician and confirm My Licences shows only your own and Licences says it is for admins. Check the admins' `profiles.email` (the Monday summary goes there). |
 | **Password minimum 8** | Justin | Supabase dashboard → Authentication → Providers/Policies → Minimum password length = 8 (the website now asks for 8). |
-| **Overhead calculator: apply 0142** | Justin | Paste `0142_overhead_calculator.sql`, then its test; trust only `0142 PASSED`. Ledger `('0142','overhead_calculator')`. No PowerSync redeploy. Then Overhead & Cost → Overhead lines (enter each annual amount), Settings (check payroll tax, workers comp classes, public holiday hours), and each Employee cost sheet. |
+| **Overhead calculator: enter figures** | Justin | 0142 applied 18 Dec 2026 (gate passed, ledger row added). After merge: Overhead & Cost → Overhead lines (enter each annual amount), Settings (check payroll tax, workers comp classes, public holiday hours), and each Employee cost sheet. |
 | **Unpaid leave on the schedule: apply 0141** | Justin | Paste `0141_staff_leave_unpaid.sql`, then its test; trust only `0141 PASSED`. Ledger `('0141','staff_leave_unpaid')`. Paid leave and RDOs sync from Xero without it; Leave Without Pay needs it. Then Schedule → **Sync leave from Xero**. |
 | **Notebook 8 Dec: apply 0140** | Justin | Paste `0140_repairs_variations_office_comments.sql`, then its test; trust only `0140 PASSED`. Ledger `('0140','repairs_variations_office_comments')`. Then **redeploy the PowerSync streams**, deploy the web, ship the phone build. |
 | **Rework bookings and search speed** | — | `0131` and `0132` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |

@@ -7,7 +7,7 @@ import { recordSnapshot } from "@/lib/overhead-data";
 
 // One employee's cost sheet (overhead calculator). Writes staff_cost_profiles
 // — the same row Staff → Cost & Leave edits, so wages have one home — with
-// the sheet columns from 0142 (a draft, not applied yet). Admin only,
+// the sheet columns from 0142. Admin only,
 // written as the caller (staff_cost_profiles is admin-only by RLS, 0014).
 // Creates the row if the person has none yet.
 
