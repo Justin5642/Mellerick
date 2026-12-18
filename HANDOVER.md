@@ -4109,6 +4109,14 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   `role="alert"`; each clock still running from an earlier day has a red left bar, a TimerOff icon and a red
   badge), then Crew on the clock (people in a 1/2/3-column grid), then Today's Jobs, stats, Recent Jobs.
   Same queries, nothing new read.
+- **Outbox Discard fix (18 Dec 2026 audit; mobile only, no migration):** on the "not synced" sheet, discarding
+  a refused change now also closes the changes queued behind it (`Outbox.discardDead`, `dependentsOf`), and the
+  confirm says how many go with it. Before, "Retry all" afterwards ran them as if it had landed — e.g. a job
+  completed and ready to invoice with its signature discarded. `retryDead` also refuses anything waiting on a
+  discarded change (phones already in that state). The processor re-reads a side effect after marking it
+  inflight, so a payload coalesced onto it in that gap isn't dropped. Tests: `outbox.discard.test.ts`,
+  `processor.test.ts`. Known, not changed: a clock-in dropped by the one-open-entry index leaves its clock-off
+  to go dead (comment in `gateway.supabase.ts`); children of a job created offline don't wait for its insert.
 - **Form drafts + inline errors (18 Dec 2026, second UX review item 4; no migration):** New Job and New Quote
   keep what's typed as a draft in this browser's localStorage (`lib/form-draft.ts`, `lib/use-form-draft.ts`,
   tested): offered back next time with a "Picked up your unsaved draft … Start again" strip, cleared once the
