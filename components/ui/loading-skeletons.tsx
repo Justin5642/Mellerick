@@ -5,11 +5,12 @@ import { Card, CardContent } from "@/components/ui/card";
 // pretty much every list page in the app (jobs, invoices, customers, quotes,
 // inventory, pricing, ...). Kept separate so DashboardHomeSkeleton can reuse
 // it below its stat cards without duplicating the row markup.
-function SkeletonRows({ rows }: { rows: number }) {
+export function SkeletonRows({ rows, selectable = false }: { rows: number; selectable?: boolean }) {
   return (
-    <div className="divide-y">
+    <div className="divide-y" aria-busy="true" aria-label="Loading">
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="flex items-center justify-between px-6 py-4">
+        <div key={i} className="flex items-center justify-between gap-3 px-6 py-4">
+          {selectable && <Skeleton className="size-4 rounded-sm flex-shrink-0" />}
           <div className="space-y-2 flex-1 min-w-0">
             <Skeleton className="h-4 w-1/3" />
             <Skeleton className="h-3 w-1/4" />
@@ -21,12 +22,24 @@ function SkeletonRows({ rows }: { rows: number }) {
   );
 }
 
+/** The search box and filter dropdowns above a list (jobs). */
+export function SkeletonFilterBar({ filters = 0 }: { filters?: number }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Skeleton className="h-9 w-full max-w-md rounded-md" />
+      {Array.from({ length: filters }).map((_, i) => (
+        <Skeleton key={i} className="h-9 w-36 rounded-md" />
+      ))}
+    </div>
+  );
+}
+
 // Generic list-page placeholder: title/subtitle + an action button, then a
 // card of skeleton rows. Used as a route loading.tsx for server-rendered
 // list pages, and reused directly by client-rendered list pages (jobs,
 // approvals, staff, fleet, my-jobs) in place of their old plain "Loading..."
 // text, so a slow first fetch doesn't just look like a stalled/broken page.
-export function ListPageSkeleton({ rows = 6 }: { rows?: number }) {
+export function ListPageSkeleton({ rows = 6, filters, selectable = false }: { rows?: number; filters?: number; selectable?: boolean }) {
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
@@ -36,9 +49,10 @@ export function ListPageSkeleton({ rows = 6 }: { rows?: number }) {
         </div>
         <Skeleton className="h-9 w-32 rounded-md" />
       </div>
+      {filters !== undefined && <SkeletonFilterBar filters={filters} />}
       <Card>
         <CardContent className="p-0">
-          <SkeletonRows rows={rows} />
+          <SkeletonRows rows={rows} selectable={selectable} />
         </CardContent>
       </Card>
     </div>

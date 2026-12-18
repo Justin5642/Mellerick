@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -59,17 +60,16 @@ export function InvoiceList({
       <Card>
         <CardContent className="p-0">
           {invoices.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-              <Receipt className="w-12 h-12 mb-3 opacity-40" />
-              {isFiltered(filter) ? (
-                <p className="text-sm font-medium">No invoices match this search</p>
-              ) : (
-                <>
-                  <p className="text-sm font-medium">No invoices yet</p>
-                  <Link href="/dashboard/invoices/new" className="mt-2 text-sm text-blue-600 hover:underline">Create your first invoice</Link>
-                </>
-              )}
-            </div>
+            isFiltered(filter) ? (
+              <EmptyState icon={Receipt} title="No invoices match this search" hint="Clear the search or change the filter." />
+            ) : (
+              <EmptyState
+                icon={Receipt}
+                title="No invoices yet"
+                hint="Invoices you create, or send from a finished job, show here."
+                action={{ href: "/dashboard/invoices/new", label: "New invoice" }}
+              />
+            )
           ) : (
             <div className="divide-y">
               {invoices.map((inv) => (
