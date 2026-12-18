@@ -4147,6 +4147,18 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   Web Staff edit dialog and the phone's Staff sheet lock your own role with a note (`tests/unit/staff-update-own-role.test.ts`).
   Deactivation already refused your own account (`/api/staff/set-active`). Not covered: an admin PATCHing
   `profiles.role` straight through the API (the 0073 trigger allows any active admin) — a deliberate act, not a slip.
+- **Deactivated staff refused everywhere (18 Dec 2026 auth audit; migration 0143, applied 18 Dec 2026):**
+  0073 made deactivation stop office/admin at once, but a technician's policies never read `is_active`, so a
+  deactivated technician kept reading their jobs/customers and could clock on or edit their own rows until the
+  token expired (up to an hour). 0143 adds one RESTRICTIVE policy `deactivated_staff_blocked` to every RLS table
+  in public (and storage.objects) via `apply_deactivated_guard()`, plus a check in the two technician RPCs that
+  lacked one (`flag_booking_missed`, `my_job_mistakes`). Only `is_active = false` is refused; NULL / no profile
+  pass as before. `profiles` is left out so the phone can still show "Account deactivated". **A new RLS table's
+  migration must end with `select apply_deactivated_guard();`** (draft 0140's `job_office_comments` now does) — gate test
+  `supabase/tests/0143_deactivated_staff_blocked_test.sql` fails otherwise, and also on any new caller-acting
+  security-definer RPC with no active check. 0085/0087/0105/0106 tests now count permissive policies only.
+  Not changed: PowerSync streams (the app already wipes and locks on `is_active = false`; a tampered client could
+  still sync reads until its token expires) and queued offline writes of a deactivated person (audit item 2).
 - **Jobs list filters + bulk actions (18 Dec 2026, second UX review; no migration, web only):**
   - **Filters in the URL** (`?q=&status=&priority=&tech=&from=&to=`, `lib/jobs-filters.ts`, tested): status,
     priority, and for office/admin a technician (inner join on their `job_assignments`, in the database) and a scheduled-date range (Melbourne

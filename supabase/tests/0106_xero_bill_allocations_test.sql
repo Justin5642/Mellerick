@@ -20,7 +20,8 @@ begin
   if not (select relrowsecurity from pg_class where oid = 'public.xero_bill_allocations'::regclass) then
     failures := failures || 'RLS is off; ';
   end if;
-  select count(*) into n from pg_policy where polrelid = 'public.xero_bill_allocations'::regclass;
+  -- Permissive only: 0143's restrictive deactivated_staff_blocked policy narrows, never opens.
+  select count(*) into n from pg_policy where polrelid = 'public.xero_bill_allocations'::regclass and polpermissive;
   if n <> 1 then failures := failures || format('expected 1 policy, found %s; ', n); end if;
   if has_table_privilege('anon', 'public.xero_bill_allocations', 'select') then failures := failures || 'anon can SELECT; '; end if;
   if not has_table_privilege('authenticated', 'public.xero_bill_allocations', 'insert') then
