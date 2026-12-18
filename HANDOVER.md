@@ -4109,13 +4109,19 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   `role="alert"`; each clock still running from an earlier day has a red left bar, a TimerOff icon and a red
   badge), then Crew on the clock (people in a 1/2/3-column grid), then Today's Jobs, stats, Recent Jobs.
   Same queries, nothing new read.
-- **Jobs list bulk status / priority (18 Dec 2026, second UX review; no migration, web only):** office/admin
-  tick jobs on screen (or "Select all shown"); a bar at the bottom sets Status (Pending, Scheduled, In
-  progress, On hold, Cancelled) or Priority for all of them after a confirm (Cancel is red and says the
-  calendar events go). Each job goes through `applyScheduleChange` — the Status card's write and Google push —
-  five at a time; the toast counts changed / failed / calendar misses (`lib/jobs-bulk.ts`, tested). Not
-  offered: **Completed** (needs the open-stages check, one job at a time) and **assign** (an assignment makes
-  a booking — do it on the Schedule). Selection clears on a new search.
+- **Jobs list filters + bulk actions (18 Dec 2026, second UX review; no migration, web only):**
+  - **Filters in the URL** (`?q=&status=&priority=&tech=&from=&to=`, `lib/jobs-filters.ts`, tested): status,
+    priority, and for office/admin a technician (inner join on their `job_assignments`, in the database) and a scheduled-date range (Melbourne
+    days, `to` inclusive). `parseJobFilters` drops technician/dates for anyone else and anything malformed.
+    With a filter set the server skips its first page and the client fetches (skeleton rows meanwhile).
+  - **Bulk** (office/admin; tick rows or "Select all shown"): Set status (not Completed — that needs the
+    open-stages check), Set priority (both via `applyScheduleChange`, the Status card's write + Google push),
+    **Add technician** (reads the crew, adds them, `setJobAssignments` like the new-job page → bookings (0079)
+    and a notification (0077), then a calendar push; everyone on the crew stays), **Export CSV** (selected
+    rows; job, title, customer, status, priority, scheduled date for office; formula-safe). Five jobs at a
+    time; one toast counts changed / failed / calendar misses (`lib/jobs-bulk.ts`).
+  - **Loading/empty:** `app/dashboard/jobs/loading.tsx` = `ListPageSkeleton filters={4} selectable`;
+    `EmptyState` for no jobs / no matches (with Clear filters).
 
 **Reports → Time log (27 Nov 2026; no migration, no stream change; web only).**
 Office: "Time log – have what time log was for what job type (e.g. Brodie –
