@@ -28,6 +28,21 @@ export async function POST(request: NextRequest) {
 
     const supabaseAdmin = createAdminClient();
 
+    // Nobody changes their OWN role here (18 Dec 2026 auth audit). An admin
+    // could demote themselves — the last admin too, leaving nobody able to
+    // manage staff, approve jobs or change roles back. With this, whoever
+    // makes a change stays an admin, so there is always at least one; another
+    // admin can still change theirs.
+    if (id === guard.userId) {
+      const { data: self } = await supabaseAdmin.from("profiles").select("role").eq("id", id).single();
+      if (self && self.role !== role) {
+        return NextResponse.json(
+          { error: "You can't change your own role. Ask another admin to do it." },
+          { status: 400 }
+        );
+      }
+    }
+
     // profiles.email mirrors the real Supabase Auth login email that was set
     // when the invite was sent. If the email is changing, update the Auth
     // user too -- otherwise the displayed email would desync from the actual

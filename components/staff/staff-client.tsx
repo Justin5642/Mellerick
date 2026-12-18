@@ -24,6 +24,8 @@ const roleIcons: Record<string, any> = {
 
 interface Props {
   role: string | null;
+  /** The signed-in user — their own role is locked in the edit dialog. */
+  viewerId?: string | null;
   staff: any[];
   vehicles: any[];
   /** Each phone's auto clock status by staff id (0102); null = not available. */
@@ -42,7 +44,7 @@ const STATUS_TONE: Record<string, string> = {
 
 // The roster and its actions. The page (app/dashboard/staff/page.tsx) loads the
 // rows and the viewer's role on the server and hands them in.
-export function StaffClient({ role, staff: initialStaff, vehicles, autoClockStatus = null, fetchError, openLeaveFor = null }: Props) {
+export function StaffClient({ role, viewerId = null, staff: initialStaff, vehicles, autoClockStatus = null, fetchError, openLeaveFor = null }: Props) {
   const supabase = createClient();
   const [staff, setStaff] = useState(initialStaff);
   const [saving, setSaving] = useState(false);
@@ -402,6 +404,7 @@ export function StaffClient({ role, staff: initialStaff, vehicles, autoClockStat
       {editingMember && (
         <StaffEditDialog
           member={editingMember}
+          viewerId={viewerId}
           open={!!editingMember}
           onOpenChange={(open) => !open && setEditingMember(null)}
           onSaved={(updated) => {
