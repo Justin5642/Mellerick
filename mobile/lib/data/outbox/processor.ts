@@ -104,6 +104,13 @@ export class Processor {
         // Processor built over the same cached store.
         if (generation !== this.generation) return;
         await this.outbox.markInflight(op.id);
+        // A side effect can be coalesced onto (its payload replaced by a newer
+        // trigger) in the gap between nextReady reading it and markInflight —
+        // both await. Sending the copy read before that gap and then marking
+        // it done would drop the newer payload (e.g. a "Didn't make it" undo).
+        // Once inflight it can't be coalesced onto any more, so re-read it now.
+        // Writes are never coalesced, so they skip the extra read.
+        if (op.kind === "side_effect") op = (await this.outbox.get(op.id)) ?? op;
         try {
           await this.dispatch(op);
           if (generation !== this.generation) return;

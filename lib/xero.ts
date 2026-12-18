@@ -187,11 +187,16 @@ export async function pollXeroInvoicePayments(supabase: any) {
   const { data: tokenRow } = await tokenClient().from("xero_tokens").select("*").single();
   if (!tokenRow) return { skipped: true, reason: "Xero not connected" };
 
-  const { data: candidates } = await supabase
+  const { data: candidates, error: candidatesError } = await supabase
     .from("invoices")
     .select("id, xero_invoice_id, status, due_date, total, amount_paid")
     .in("status", ["sent", "overdue"])
     .not("xero_invoice_id", "is", null);
+  // A failed read is NOT "nothing to reconcile" (18 Dec 2026 cron audit): it
+  // used to fall into the branch below and stamp "Last synced" as fresh when no
+  // invoice had been checked. Throwing leaves the watermark alone and lets the
+  // route report the failure.
+  if (candidatesError) throw new Error(`invoice read failed — ${candidatesError.message}`);
 
   if (!candidates || candidates.length === 0) {
     // Nothing to reconcile, so nothing is lost if this write is refused — but
