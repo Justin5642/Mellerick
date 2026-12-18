@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../lib/theme";
 import { MoneyText } from "../design/components/MoneyText";
 import { supabase } from "../lib/supabase";
+import { useAuth } from "../lib/auth-context";
 import {
   listStaff,
   saveStaff,
@@ -87,6 +88,8 @@ export default function StaffScreen() {
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const { session } = useAuth();
+  const isSelf = !!draft && draft.id === session?.user?.id;
   const [saving, setSaving] = useState(false);
   const [leave, setLeave] = useState<LeaveEntry[]>([]);
   const [leaveDraft, setLeaveDraft] = useState<{
@@ -362,13 +365,15 @@ Pull down to retry.`}</Text>
             <Text style={styles.sheetTitle}>{draft?.full_name}</Text>
             <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled">
               <Text style={styles.fieldLabel}>Role</Text>
-              <View style={styles.segment}>
+              {/* Your own role is locked: the server refuses the change (last-admin guard). */}
+              <View style={[styles.segment, isSelf && { opacity: 0.5 }]}>
                 {ROLES.map((r) => (
-                  <TouchableOpacity key={r} style={[styles.segItem, draft?.role === r && styles.segItemActive]} onPress={() => setDraft((d) => d && { ...d, role: r })}>
+                  <TouchableOpacity key={r} disabled={isSelf} style={[styles.segItem, draft?.role === r && styles.segItemActive]} onPress={() => setDraft((d) => d && { ...d, role: r })}>
                     <Text style={[styles.segText, draft?.role === r && styles.segTextActive]}>{r}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
+              {isSelf && <Text style={styles.selfHint}>{"You can't change your own role. Ask another admin."}</Text>}
               <View style={styles.switchRow}>
                 <Text style={styles.switchLabel}>Active</Text>
                 <Switch value={draft?.is_active ?? true} onValueChange={(v) => setDraft((d) => d && { ...d, is_active: v })} />
@@ -564,6 +569,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 14, fontWeight: "600", color: colors.slate900 },
   inactive: { color: colors.slate400 },
   inactiveTag: { fontSize: 10, color: colors.slate400, fontStyle: "italic" },
+  selfHint: { fontSize: 12, color: colors.slate500, marginTop: 4 },
   roleBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
   roleText: { fontSize: 10, fontWeight: "700", textTransform: "capitalize" },
   email: { fontSize: 12, color: colors.slate500, marginTop: 2 },

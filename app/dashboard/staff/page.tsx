@@ -32,6 +32,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   return (
     <StaffClient
       role={viewer.profile?.role ?? null}
+      viewerId={viewer.user.id}
       staff={staff ?? []}
       vehicles={vehicles ?? []}
       autoClockStatus={autoClockStatus}

@@ -4141,6 +4141,12 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   Money fix in the same PR (18 Dec audit): New Invoice and New Quote total exactly the lines they save
   (`lib/new-form-lines.ts`, tested) — they used to total every row on screen (blank qty = 0) but save only named,
   priced rows (blank qty = 1), so the stored header could differ from the stored lines.
+- **Can't change your own role (18 Dec 2026 auth audit; no migration):** `/api/staff/update` refuses a change to
+  the caller's own role, so an admin can't demote themselves — the last admin included, which left nobody able to
+  manage staff. Whoever makes a change stays admin, so there is always one. Another admin can still change yours.
+  Web Staff edit dialog and the phone's Staff sheet lock your own role with a note (`tests/unit/staff-update-own-role.test.ts`).
+  Deactivation already refused your own account (`/api/staff/set-active`). Not covered: an admin PATCHing
+  `profiles.role` straight through the API (the 0073 trigger allows any active admin) — a deliberate act, not a slip.
 - **Jobs list filters + bulk actions (18 Dec 2026, second UX review; no migration, web only):**
   - **Filters in the URL** (`?q=&status=&priority=&tech=&from=&to=`, `lib/jobs-filters.ts`, tested): status,
     priority, and for office/admin a technician (inner join on their `job_assignments`, in the database) and a scheduled-date range (Melbourne

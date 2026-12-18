@@ -21,9 +21,12 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: (updated: StaffMember) => void;
+  /** The signed-in user: their own role can't be changed (the server refuses it too). */
+  viewerId?: string | null;
 }
 
-export function StaffEditDialog({ member, open, onOpenChange, onSaved }: Props) {
+export function StaffEditDialog({ member, open, onOpenChange, onSaved, viewerId = null }: Props) {
+  const isSelf = !!viewerId && member.id === viewerId;
   const [form, setForm] = useState({ full_name: "", email: "", phone: "", role: "technician" });
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
@@ -96,7 +99,7 @@ export function StaffEditDialog({ member, open, onOpenChange, onSaved }: Props) 
             </div>
             <div className="space-y-1.5">
               <Label>Role *</Label>
-              <Select value={form.role} onValueChange={v => setField("role", v ?? "technician")}>
+              <Select value={form.role} onValueChange={v => setField("role", v ?? "technician")} disabled={isSelf}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="admin">Admin</SelectItem>
@@ -104,6 +107,7 @@ export function StaffEditDialog({ member, open, onOpenChange, onSaved }: Props) 
                   <SelectItem value="technician">Technician</SelectItem>
                 </SelectContent>
               </Select>
+              {isSelf && <p className="text-xs text-slate-500">{"You can't change your own role. Ask another admin."}</p>}
             </div>
           </div>
           <p className="text-xs text-slate-400">
