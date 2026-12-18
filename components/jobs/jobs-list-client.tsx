@@ -14,6 +14,10 @@ import { jobStatusColors, jobPriorityColors } from "@/lib/badge-colors";
 import { getJobStageLabel } from "@/lib/job-stages";
 import { BASE_COLUMNS, LIST_COLUMNS, PAGE_SIZE, jobSearchFilter, latestStageByJob, type StageInfo } from "@/lib/jobs-list";
 import { userMessage } from "@/lib/user-message";
+import { applyScheduleChange, type ScheduleWriteClient } from "@/lib/schedule-dispatch";
+import { BULK_PRIORITIES, BULK_STATUSES, bulkConfirmText, summariseBulk, type BulkResult } from "@/lib/jobs-bulk";
+import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
+import { toast } from "sonner";
 
 // Strip characters that would break a PostgREST or() filter string.
 function cleanQuery(q: string) {
@@ -49,6 +53,56 @@ export function JobsListClient({
   // left off on that job; a separate concept from job.status (whole-job
   // lifecycle) shown alongside it. Fetched only for the jobs on screen.
   const [currentStageByJob, setCurrentStageByJob] = useState<Map<string, StageInfo>>(() => new Map(initialStages));
+  // Bulk status / priority (second UX review, Dec 2026): office/admin only,
+  // jobs ticked on screen. Cleared when the search changes. lib/jobs-bulk.ts.
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const canBulk = canCreate;
+
+  useEffect(() => {
+    setSelected(new Set());
+  }, [query]);
+
+  function toggle(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function applyBulk(field: "status" | "priority", value: string, label: string) {
+    const ids = [...selected];
+    if (ids.length === 0 || bulkBusy) return;
+    const ok = await confirmDialog(
+      confirmFromText(bulkConfirmText(ids.length, field, label), {
+        confirmLabel: field === "status" && value === "cancelled" ? "Cancel jobs" : "Change",
+        cancelLabel: "Back",
+        destructive: field === "status" && value === "cancelled",
+      })
+    );
+    if (!ok) return;
+    setBulkBusy(true);
+    // The same write and Google push as a job's own Status card, a few at a time.
+    const results: BulkResult[] = [];
+    const changed = new Set<string>();
+    for (let i = 0; i < ids.length; i += 5) {
+      const batch = ids.slice(i, i + 5);
+      const out = await Promise.all(
+        batch.map((id) => applyScheduleChange(supabase as unknown as ScheduleWriteClient, id, { [field]: value }))
+      );
+      out.forEach((r, k) => {
+        if (r.ok) changed.add(batch[k]);
+        results.push(r.ok ? { ok: true, calendarSynced: r.calendarSynced } : { ok: false });
+      });
+    }
+    setJobs((prev) => (prev ?? []).map((j) => (changed.has(j.id) ? { ...j, [field]: value } : j)));
+    setSelected((prev) => new Set([...prev].filter((id) => !changed.has(id))));
+    setBulkBusy(false);
+    const { tone, text } = summariseBulk(results);
+    toast[tone](text);
+  }
 
   useEffect(() => {
     const t = setTimeout(() => setQuery(cleanQuery(search)), 300);
@@ -203,11 +257,32 @@ export function JobsListClient({
             </div>
           ) : (
             <div className="divide-y">
+              {canBulk && (
+                <label className="flex items-center gap-3 px-6 py-2 text-xs text-slate-500 bg-slate-50/60">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-blue-600"
+                    checked={filteredJobs.length > 0 && filteredJobs.every((j) => selected.has(j.id))}
+                    onChange={(e) => setSelected(e.target.checked ? new Set(filteredJobs.map((j) => j.id)) : new Set())}
+                    aria-label="Select all jobs shown"
+                  />
+                  Select all shown ({filteredJobs.length})
+                </label>
+              )}
               {filteredJobs.map((job: any) => (
+                <div key={job.id} className={`flex items-center ${selected.has(job.id) ? "bg-blue-50/60" : ""}`}>
+                {canBulk && (
+                  <input
+                    type="checkbox"
+                    className="ml-6 size-4 shrink-0 accent-blue-600"
+                    checked={selected.has(job.id)}
+                    onChange={() => toggle(job.id)}
+                    aria-label={`Select job ${job.job_number}`}
+                  />
+                )}
                 <Link prefetch={false}
-                  key={job.id}
                   href={`/dashboard/jobs/${job.id}`}
-                  className="flex items-center justify-between px-6 py-4 hover:bg-slate-50 transition-colors group"
+                  className={`flex flex-1 min-w-0 items-center justify-between py-4 hover:bg-slate-50 transition-colors group ${canBulk ? "pl-3 pr-6" : "px-6"}`}
                 >
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-sm text-slate-900 group-hover:text-blue-600 transition-colors truncate">
@@ -241,11 +316,55 @@ export function JobsListClient({
                     )}
                   </div>
                 </Link>
+                </div>
               ))}
             </div>
           )}
         </CardContent>
       </Card>
+
+      {canBulk && selected.size > 0 && (
+        <div
+          role="region"
+          aria-label="Bulk actions"
+          className="sticky bottom-4 z-10 mx-auto flex w-fit max-w-full flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-lg"
+        >
+          <span className="text-sm font-medium text-slate-800">{selected.size} selected</span>
+          <select
+            aria-label="Set status"
+            className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm"
+            value=""
+            disabled={bulkBusy}
+            onChange={(e) => {
+              const opt = BULK_STATUSES.find((o) => o.value === e.target.value);
+              if (opt) void applyBulk("status", opt.value, opt.label);
+            }}
+          >
+            <option value="" disabled>Set status…</option>
+            {BULK_STATUSES.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Set priority"
+            className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm"
+            value=""
+            disabled={bulkBusy}
+            onChange={(e) => {
+              const opt = BULK_PRIORITIES.find((o) => o.value === e.target.value);
+              if (opt) void applyBulk("priority", opt.value, opt.label);
+            }}
+          >
+            <option value="" disabled>Set priority…</option>
+            {BULK_PRIORITIES.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+          <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())} disabled={bulkBusy}>
+            {bulkBusy ? "Saving…" : "Clear"}
+          </Button>
+        </div>
+      )}
 
       {hasMore && (
         <div className="flex justify-center">
