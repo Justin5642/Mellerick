@@ -4098,11 +4098,19 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   max-age=120`), `lib/nav-badges.ts`; a failed read shows no badge. Re-read on page change.
 - **Dashboard → Crew on the clock:** open WORK entries clocked on today — name, #job and title,
   "On since 7:02 am" (named columns, no hours or money). Older open clocks stay in "Needs a look".
-- **Dashboard layout (18 Dec 2026, second UX review; no migration, web only):** "Needs a look from yesterday"
-  is now first under the greeting, red when a clock is still running and amber when only jobs weren't signed
-  off, with counts in the title (`role="alert"`). Quick actions beside the greeting: Open schedule, New job,
-  New quote. Today's Jobs (two-thirds) sits beside Crew on the clock (one-third) on wide screens, stacked
-  on narrow ones. Same queries, nothing new read.
+- **Dashboard layout (18 Dec 2026, second UX review; no migration, web only):** greeting, then a row of quick
+  actions (Open schedule — primary, New job, Approvals, My Jobs; a 2-column grid on phones). Then "Needs a
+  look from yesterday" (red card when a clock is still running, amber otherwise, counts in the title,
+  `role="alert"`; each clock still running from an earlier day has a red left bar, a TimerOff icon and a red
+  badge), then Crew on the clock (people in a 1/2/3-column grid), then Today's Jobs, stats, Recent Jobs.
+  Same queries, nothing new read.
+- **Jobs list bulk status / priority (18 Dec 2026, second UX review; no migration, web only):** office/admin
+  tick jobs on screen (or "Select all shown"); a bar at the bottom sets Status (Pending, Scheduled, In
+  progress, On hold, Cancelled) or Priority for all of them after a confirm (Cancel is red and says the
+  calendar events go). Each job goes through `applyScheduleChange` — the Status card's write and Google push —
+  five at a time; the toast counts changed / failed / calendar misses (`lib/jobs-bulk.ts`, tested). Not
+  offered: **Completed** (needs the open-stages check, one job at a time) and **assign** (an assignment makes
+  a booking — do it on the Schedule). Selection clears on a new search.
 
 **Reports → Time log (27 Nov 2026; no migration, no stream change; web only).**
 Office: "Time log – have what time log was for what job type (e.g. Brodie –
