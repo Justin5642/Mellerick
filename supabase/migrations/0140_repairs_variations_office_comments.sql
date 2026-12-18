@@ -389,4 +389,15 @@ begin
   end if;
 end $$;
 
+-- 0143 (applied 18 Dec 2026): every RLS table refuses a deactivated account.
+-- job_office_comments is new here, so it gets the same restrictive policy.
+-- Guarded so this file still runs on a database built in strict order, where
+-- 0143 comes later and adds it itself.
+do $$
+begin
+  if to_regprocedure('public.apply_deactivated_guard()') is not null then
+    perform public.apply_deactivated_guard();
+  end if;
+end $$;
+
 select '0140 applied' as result;

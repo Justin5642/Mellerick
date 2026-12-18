@@ -4128,7 +4128,7 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   in public (and storage.objects) via `apply_deactivated_guard()`, plus a check in the two technician RPCs that
   lacked one (`flag_booking_missed`, `my_job_mistakes`). Only `is_active = false` is refused; NULL / no profile
   pass as before. `profiles` is left out so the phone can still show "Account deactivated". **A new RLS table's
-  migration must end with `select apply_deactivated_guard();`** — gate test
+  migration must end with `select apply_deactivated_guard();`** (draft 0140's `job_office_comments` now does) — gate test
   `supabase/tests/0143_deactivated_staff_blocked_test.sql` fails otherwise, and also on any new caller-acting
   security-definer RPC with no active check. 0085/0087/0105/0106 tests now count permissive policies only.
   Not changed: PowerSync streams (the app already wipes and locks on `is_active = false`; a tampered client could
