@@ -4109,6 +4109,13 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   `role="alert"`; each clock still running from an earlier day has a red left bar, a TimerOff icon and a red
   badge), then Crew on the clock (people in a 1/2/3-column grid), then Today's Jobs, stats, Recent Jobs.
   Same queries, nothing new read.
+- **Mobile invoice edit keeps hours lines (18 Dec 2026 money audit; no migration, mobile only):** the phone's
+  invoice edit deletes and re-inserts every line, and used to drop `invoice_items.source = 'hours'` (0098) — so a
+  later "Apply hourly rate" on the web didn't see those lines as hours and billed the time a second time. `source`
+  now rides through the read (`SQL_GET_INVOICE_ITEMS`), the editor and `FinanceRepository.insertItems` (invoices
+  only; quote_items has no such column). Removing an hours line on the phone is refused with a message to do it on
+  the web (`mobile/lib/invoiceHours.ts`, tested): only the web un-bills the time entries (apply_invoice_hours with
+  no lines), and the outbox has no way to. Name, hours and rate of an hours line can still be edited on the phone.
 - **Audit fixes (18 Dec 2026; no migration, web only):** (1) Xero payment poll: a failed invoice read used to
   count as "nothing to reconcile" and stamp "Last synced" as fresh; it now throws (`lib/xero.ts`, test in
   `xero-payment-poll.test.ts`). (2) Staff page "Send password reset" now goes through `/api/auth/forgot-password`
