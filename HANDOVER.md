@@ -4104,6 +4104,14 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   `role="alert"`; each clock still running from an earlier day has a red left bar, a TimerOff icon and a red
   badge), then Crew on the clock (people in a 1/2/3-column grid), then Today's Jobs, stats, Recent Jobs.
   Same queries, nothing new read.
+- **Outbox Discard fix (18 Dec 2026 audit; mobile only, no migration):** on the "not synced" sheet, discarding
+  a refused change now also closes the changes queued behind it (`Outbox.discardDead`, `dependentsOf`), and the
+  confirm says how many go with it. Before, "Retry all" afterwards ran them as if it had landed — e.g. a job
+  completed and ready to invoice with its signature discarded. `retryDead` also refuses anything waiting on a
+  discarded change (phones already in that state). The processor re-reads a side effect after marking it
+  inflight, so a payload coalesced onto it in that gap isn't dropped. Tests: `outbox.discard.test.ts`,
+  `processor.test.ts`. Known, not changed: a clock-in dropped by the one-open-entry index leaves its clock-off
+  to go dead (comment in `gateway.supabase.ts`); children of a job created offline don't wait for its insert.
 - **Jobs list bulk status / priority (18 Dec 2026, second UX review; no migration, web only):** office/admin
   tick jobs on screen (or "Select all shown"); a bar at the bottom sets Status (Pending, Scheduled, In
   progress, On hold, Cancelled) or Priority for all of them after a confirm (Cancel is red and says the

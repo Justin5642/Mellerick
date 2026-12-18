@@ -114,11 +114,13 @@ export const supabaseGateway: SupabaseGateway = {
     await uploadFileToStorage(bucket, path, resolveAttachmentUri(localUri, OUTBOX_ATTACHMENT_DIR));
   },
   async removeObject(bucket, path) {
-    // Best-effort, never throws — correct because the ROW delete is the gate.
-    // deleteRow throws when RLS refuses, so an unauthorized photo delete
-    // (migration 0049, applied 2026-08-22) fails there, loudly, before this
-    // ever runs; both are scoped by the same predicate, so an authorized
-    // caller cannot be refused here. What
+    // Best-effort, never throws. NOTE THE ORDER: the processor calls this
+    // BEFORE deleteRow (processor.ts, "delete" case), so it does not run
+    // behind the row delete's RLS check. It is still safe because storage and
+    // the row are scoped by the same predicate (migration 0049, applied
+    // 2026-08-22): a caller the row delete would refuse is refused here too,
+    // so their file is not removed, and an authorized caller cannot be refused
+    // here. What
     // remains is genuine best-effort: a storage
     // hiccup must never dead-letter the row delete behind it, and "not found"
     // is success on an idempotent replay.
@@ -192,6 +194,13 @@ function isReplayOfSameRow(table: string, message: string): boolean {
   // One open work entry per person per job (migration 0090): the background
   // clock got there first, so this clock-in is already true. Dropping it is right; surfacing it would show the tech an
   // error for being clocked in.
+  //
+  // KNOWN CONSEQUENCE (outbox audit, 18 Dec 2026): the dropped clock-in's row id
+  // never exists on the server, but the phone still holds it. A later clock-off
+  // on that id matches zero rows, is refused, and goes dead after MAX_ATTEMPTS
+  // ("not synced" sheet), while the server's open entry from the background
+  // clock keeps running until someone closes it. Not changed here: fixing it
+  // means clock-off falling back to the person's open entry on that job.
   return named[1].endsWith("_pkey") || named[1] === "time_entries_one_open_work_entry";
 }
 

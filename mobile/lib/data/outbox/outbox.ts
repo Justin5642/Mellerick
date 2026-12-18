@@ -225,10 +225,23 @@ export class Outbox {
   // triggered by the person pressing Retry. A is marked done instead, with the
   // reason kept in `error` so support can still see what happened; its
   // dependents are then free to run, in row order, like any other op.
+  //
+  // NOR IS ONE WAITING ON A CHANGE THE PERSON DISCARDED. A discarded op is
+  // closed as "done" (discardDead), and nextReady treats a done dependency as
+  // satisfied — so reviving its dependent would run, e.g., a job completion
+  // whose signature upload was thrown away: the job goes completed and
+  // ready-to-invoice with no signature. discardDead now closes dependents with
+  // it; this catches any left from before that (or reached another way).
   async retryDead(): Promise<void> {
     const all = await this.store.all();
+    const byId = new Map(all.map((o) => [o.id, o]));
     for (const o of all) {
       if (o.status !== "dead") continue;
+      const discardedDependency = discardedAncestor(o, byId);
+      if (discardedDependency) {
+        await this.store.update(o.id, { status: "done", error: `discarded: waited on a change that was discarded (${discardedDependency})` });
+        continue;
+      }
       if (o.kind === "write" && supersededByNewerWrite(o, all)) {
         await this.store.update(o.id, { status: "done", error: "superseded: a newer write to this row already synced" });
         continue;
@@ -417,6 +430,11 @@ export class Outbox {
     return ready[0];
   }
 
+  /** One operation by id, as stored now. */
+  async get(id: string): Promise<Operation | undefined> {
+    return (await this.store.all()).find((o) => o.id === id);
+  }
+
   async markInflight(id: string): Promise<void> {
     await this.store.update(id, { status: "inflight" });
   }
@@ -587,20 +605,65 @@ export class Outbox {
    * The person chose to give up on one refused change. It is NOT erased: it is
    * closed as done with the reason kept ("discarded: …"), so support can still
    * see what was dropped, and pruneCompleted() tidies it (and any photo file it
-   * held) on its normal schedule. Operations waiting on it are already dead
-   * ("dependency failed") and are listed separately, so nothing else is
-   * silently thrown away.
+   * held) on its normal schedule.
+   *
+   * Operations waiting on it (dead with "dependency failed", directly or
+   * through a chain) are closed WITH it: they were only ever meant to run after
+   * it. Leaving them dead let "Retry all" run them as if it had landed — a job
+   * completion without its discarded signature, a job marked approved without
+   * its discarded invoice. The sheet's confirm names how many go with it
+   * (`dependentsOf`).
    */
   async discardDead(id: string): Promise<boolean> {
-    const op = (await this.store.all()).find((o) => o.id === id);
+    const all = await this.store.all();
+    const op = all.find((o) => o.id === id);
     if (!op || op.status !== "dead") return false;
     await this.store.update(id, { status: "done", error: `discarded by user: ${op.error ?? "no reason recorded"}` });
+    for (const dep of dependentsOf(id, all)) {
+      if (dep.status === "done") continue;
+      await this.store.update(dep.id, { status: "done", error: `discarded: waited on a change that was discarded (${id})` });
+    }
     this.notifyChange();
     return true;
   }
 }
 
 export type { OpStatus };
+
+/**
+ * Every op that waits on `id`, directly or through a chain of dependsOn.
+ * Used by discardDead (they go with it) and by the not-synced sheet's confirm.
+ */
+export function dependentsOf(id: string, all: Operation[]): Operation[] {
+  const out: Operation[] = [];
+  const seen = new Set([id]);
+  let frontier = [id];
+  while (frontier.length > 0) {
+    const next: string[] = [];
+    for (const o of all) {
+      if (o.dependsOn && frontier.includes(o.dependsOn) && !seen.has(o.id)) {
+        seen.add(o.id);
+        out.push(o);
+        next.push(o.id);
+      }
+    }
+    frontier = next;
+  }
+  return out;
+}
+
+// The id of the nearest op up `o`'s dependency chain that the person
+// discarded (closed "done" with a "discarded" reason), or null.
+function discardedAncestor(o: Operation, byId: Map<string, Operation>): string | null {
+  const seen = new Set<string>();
+  let cur = o.dependsOn ? byId.get(o.dependsOn) : undefined;
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    if (cur.status === "done" && (cur.error ?? "").startsWith("discarded")) return cur.id;
+    cur = cur.dependsOn ? byId.get(cur.dependsOn) : undefined;
+  }
+  return null;
+}
 
 // True when a later write to the same row has already reached the server — so
 // replaying `op` now would overwrite it with older data. See retryDead.
