@@ -4,7 +4,7 @@ import { getViewer } from "@/lib/auth/viewer";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Briefcase, Users, Receipt, AlertCircle, CheckCircle2, Clock, DollarSign, Droplets, CalendarDays } from "lucide-react";
+import { Briefcase, Users, Receipt, AlertCircle, CheckCircle2, Clock, DollarSign, Droplets, CalendarDays, Plus, FileText } from "lucide-react";
 import Link from "next/link";
 import { businessDateParts, dateKeyInBusinessTZ, formatDate, formatTime } from "@/lib/date";
 import { businessDayRange, type ScheduleDay } from "@/lib/scheduling";
@@ -159,101 +159,63 @@ export default async function DashboardPage() {
 
   return (
     <div className="p-6 space-y-6">
-      {/* Header — the Schedule is one click from here (Justin, 15 Nov 2026:
-          quicker than going across to it in the sidebar). */}
+      {/* Header + quick actions. The Schedule is one click from here (Justin,
+          15 Nov 2026); New job and New quote joined it after the Dec 2026 UX
+          review asked for a quick-actions row under the greeting. */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">{greeting}, {firstName}</h1>
           <p className="text-slate-500 text-sm mt-1">{formatDate(new Date(), { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
         </div>
-        <Link
-          href="/dashboard/schedule"
-          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-700 transition-colors"
-        >
-          <CalendarDays className="w-4 h-4" />
-          Open schedule
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/dashboard/schedule"
+            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-700 transition-colors"
+          >
+            <CalendarDays className="w-4 h-4" />
+            Open schedule
+          </Link>
+          <Link
+            prefetch={false}
+            href="/dashboard/jobs/new"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            New job
+          </Link>
+          <Link
+            prefetch={false}
+            href="/dashboard/quotes/new"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition-colors"
+          >
+            <FileText className="w-4 h-4" />
+            New quote
+          </Link>
+        </div>
       </div>
 
-      {/* Today's Jobs */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between pb-3">
-          <CardTitle className="text-base font-semibold">Today&rsquo;s Jobs</CardTitle>
-          <Link href="/dashboard/schedule" className="text-sm text-blue-600 hover:underline font-medium">View schedule</Link>
-        </CardHeader>
-        <CardContent className="p-0">
-          {todaysJobs.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-10 text-slate-400">
-              <Clock className="w-10 h-10 mb-3 opacity-40" />
-              <p className="text-sm">No jobs scheduled for today.</p>
-            </div>
-          ) : (
-            <div className="divide-y">
-              {todaysJobs.map(({ job, today }) => (
-                <Link prefetch={false} key={job.id} href={`/dashboard/jobs/${job.id}`} className="flex items-center gap-4 px-6 py-4 hover:bg-slate-50 transition-colors group">
-                  <div className="text-center w-16 flex-shrink-0">
-                    <p className="text-xs font-bold text-blue-600">{formatTime(today.startIso)}</p>
-                    {job.scheduled_end && <p className="text-xs text-slate-400">{formatTime(today.endIso)}</p>}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium text-sm text-slate-900 group-hover:text-blue-600 transition-colors truncate">
-                      #{job.job_number} — {job.title}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5 truncate">
-                      {job.customers?.name}
-                      {job.profiles?.full_name ? ` · ${job.profiles.full_name}` : " · Unassigned"}
-                      {job.schedule_daily ? ` · ${formatScheduleDates(job)}` : ""}
-                    </p>
-                  </div>
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize flex-shrink-0 ${jobStatusColors[job.status] ?? ""}`}>
-                    {job.status.replace("_", " ")}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Crew on the clock now — office/admin (the dashboard is office/admin). */}
-      {(viewer?.profile?.role === "office" || viewer?.profile?.role === "admin") && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base font-semibold">Crew on the clock ({(onClockNow ?? []).length})</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0 divide-y">
-            {(onClockNow ?? []).length === 0 ? (
-              <p className="px-6 pb-4 text-sm text-slate-500">Nobody is clocked on right now.</p>
-            ) : (
-              ((onClockNow ?? []) as unknown as {
-                id: string;
-                job_id: string;
-                clock_in: string;
-                jobs: { job_number: number | null; title: string | null } | null;
-                profiles: { full_name: string | null } | null;
-              }[]).map((t) => (
-                <Link prefetch={false} key={t.id} href={`/dashboard/jobs/${t.job_id}?tab=time`} className="flex items-center justify-between gap-4 px-6 py-3 hover:bg-slate-50">
-                  <span className="text-sm">
-                    <span className="font-medium text-slate-800">{t.profiles?.full_name ?? "Someone"}</span>
-                    <span className="text-slate-500"> · #{t.jobs?.job_number} — {t.jobs?.title}</span>
-                  </span>
-                  <span className="text-xs text-green-700">On since {formatTime(t.clock_in)}</span>
-                </Link>
-              ))
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Morning list: yesterday's loose ends (Stage 5) */}
+      {/* Morning list: yesterday's loose ends (Stage 5). First on the page, red
+          when a clock is still running, amber otherwise (Dec 2026 UX review). */}
       {(unfinishedYesterday.length > 0 || (runningClocks ?? []).length > 0) && (
-        <Card className="border-amber-200">
+        <Card
+          role="alert"
+          className={(runningClocks ?? []).length > 0 ? "border-red-300 bg-red-50/60" : "border-amber-300 bg-amber-50/60"}
+        >
           <CardHeader className="pb-3">
-            <CardTitle className="text-base font-semibold">Needs a look from yesterday</CardTitle>
+            <CardTitle className={`flex items-center gap-2 text-base font-semibold ${(runningClocks ?? []).length > 0 ? "text-red-800" : "text-amber-900"}`}>
+              <AlertCircle className="w-5 h-5" />
+              Needs a look from yesterday
+              <span className="text-sm font-normal">
+                ({[
+                  (runningClocks ?? []).length > 0 ? `${(runningClocks ?? []).length} still clocked on` : null,
+                  unfinishedYesterday.length > 0 ? `${unfinishedYesterday.length} not signed off` : null,
+                ].filter(Boolean).join(" · ")})
+              </span>
+            </CardTitle>
           </CardHeader>
           <CardContent className="p-0 divide-y">
             {unfinishedYesterday.map((job: any) => (
-              <Link prefetch={false} key={job.id} href={`/dashboard/jobs/${job.id}`} className="flex items-center justify-between gap-4 px-6 py-3 hover:bg-slate-50">
+              <Link prefetch={false} key={job.id} href={`/dashboard/jobs/${job.id}`} className="flex items-center justify-between gap-4 px-6 py-3 hover:bg-white/70">
                 <span className="text-sm">
                   <span className="font-medium text-slate-800">#{job.job_number} — {job.title}</span>
                   <span className="text-slate-400"> · {job.profiles?.full_name ?? "Unassigned"}</span>
@@ -262,7 +224,7 @@ export default async function DashboardPage() {
               </Link>
             ))}
             {(runningClocks ?? []).map((t: any) => (
-              <Link prefetch={false} key={t.id} href={`/dashboard/jobs/${t.job_id}?tab=time`} className="flex items-center justify-between gap-4 px-6 py-3 hover:bg-slate-50">
+              <Link prefetch={false} key={t.id} href={`/dashboard/jobs/${t.job_id}?tab=time`} className="flex items-center justify-between gap-4 px-6 py-3 hover:bg-white/70">
                 <span className="text-sm">
                   <span className="font-medium text-slate-800">{t.profiles?.full_name ?? "Someone"}</span>
                   <span className="text-slate-400"> · #{t.jobs?.job_number} — {t.jobs?.title}</span>
@@ -273,6 +235,78 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Today's jobs beside the crew on the clock (stacked on narrow screens). */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        {/* Today's Jobs */}
+        <Card className="lg:col-span-2">
+          <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <CardTitle className="text-base font-semibold">Today&rsquo;s Jobs</CardTitle>
+            <Link href="/dashboard/schedule" className="text-sm text-blue-600 hover:underline font-medium">View schedule</Link>
+          </CardHeader>
+          <CardContent className="p-0">
+            {todaysJobs.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-10 text-slate-400">
+                <Clock className="w-10 h-10 mb-3 opacity-40" />
+                <p className="text-sm">No jobs scheduled for today.</p>
+              </div>
+            ) : (
+              <div className="divide-y">
+                {todaysJobs.map(({ job, today }) => (
+                  <Link prefetch={false} key={job.id} href={`/dashboard/jobs/${job.id}`} className="flex items-center gap-4 px-6 py-4 hover:bg-slate-50 transition-colors group">
+                    <div className="text-center w-16 flex-shrink-0">
+                      <p className="text-xs font-bold text-blue-600">{formatTime(today.startIso)}</p>
+                      {job.scheduled_end && <p className="text-xs text-slate-400">{formatTime(today.endIso)}</p>}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-sm text-slate-900 group-hover:text-blue-600 transition-colors truncate">
+                        #{job.job_number} — {job.title}
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5 truncate">
+                        {job.customers?.name}
+                        {job.profiles?.full_name ? ` · ${job.profiles.full_name}` : " · Unassigned"}
+                        {job.schedule_daily ? ` · ${formatScheduleDates(job)}` : ""}
+                      </p>
+                    </div>
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize flex-shrink-0 ${jobStatusColors[job.status] ?? ""}`}>
+                      {job.status.replace("_", " ")}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+        {/* Crew on the clock now — office/admin (the dashboard is office/admin). */}
+        {(viewer?.profile?.role === "office" || viewer?.profile?.role === "admin") && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-semibold">Crew on the clock ({(onClockNow ?? []).length})</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0 divide-y">
+              {(onClockNow ?? []).length === 0 ? (
+                <p className="px-6 pb-4 text-sm text-slate-500">Nobody is clocked on right now.</p>
+              ) : (
+                ((onClockNow ?? []) as unknown as {
+                  id: string;
+                  job_id: string;
+                  clock_in: string;
+                  jobs: { job_number: number | null; title: string | null } | null;
+                  profiles: { full_name: string | null } | null;
+                }[]).map((t) => (
+                  <Link prefetch={false} key={t.id} href={`/dashboard/jobs/${t.job_id}?tab=time`} className="flex items-center justify-between gap-4 px-6 py-3 hover:bg-slate-50">
+                    <span className="text-sm">
+                      <span className="font-medium text-slate-800">{t.profiles?.full_name ?? "Someone"}</span>
+                      <span className="text-slate-500"> · #{t.jobs?.job_number} — {t.jobs?.title}</span>
+                    </span>
+                    <span className="text-xs text-green-700">On since {formatTime(t.clock_in)}</span>
+                  </Link>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        )}
+      </div>
 
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
