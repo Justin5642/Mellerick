@@ -12,6 +12,7 @@ import { unwrapRows } from "../../lib/data/reads/unwrap";
 import { netInfoConnectivity } from "../../lib/data/net/connectivity";
 import { useDataLayer } from "../../lib/data/DataProvider";
 import { useSyncSettled } from "../../lib/data/hooks/useSyncSettled";
+import { noteDraftKey, useNoteDraft } from "../../lib/noteDraft";
 import { reconcileRows } from "../../lib/data/reconcile";
 import { joinSegments, useDictation } from "../../lib/dictation";
 import { canChangeStageNote, mergeStageNotes, validateStageNoteEdit } from "../../lib/stageNoteEdits";
@@ -112,6 +113,19 @@ export function JobNotesTab({
   const [stageTranscribing, setStageTranscribing] = useState(false);
   const stageNotesComposer = useJobStageNotes();
 
+  // Unsaved text in either box is kept on the phone (lib/noteDraft.ts) and put
+  // back next time, so a call, the camera or the OS closing the app doesn't
+  // lose it. The stage picked for a stage note is kept with it.
+  const jobNoteDraft = useNoteDraft({ key: noteDraftKey(jobId, "job"), text: content, setText: setContent, enabled: !readOnly });
+  const stageNoteDraft = useNoteDraft({
+    key: noteDraftKey(jobId, "stage"),
+    text: stageContent,
+    setText: setStageContent,
+    extra: selectedStage,
+    setExtra: setSelectedStage,
+    enabled: !readOnly,
+  });
+
   // Edit / delete a stage note (same rule as the web and RLS 0074). Ids this
   // screen has deleted stay hidden from reloads while the delete is queued.
   const [editingStageNote, setEditingStageNote] = useState<StageNote | null>(null);
@@ -181,6 +195,7 @@ export function JobNotesTab({
       const { id } = await stageNotesComposer.addNote({ jobId, stage, authorId: currentUserId, content: text });
       setStageNotes((prev) => [optimisticStageNote(id, stage, text, currentUserId), ...prev]);
       setStageContent("");
+      stageNoteDraft.clear();
     } finally {
       setStageSaving(false);
     }
@@ -338,6 +353,7 @@ export function JobNotesTab({
       // reconciles in via useSyncSettled once the write lands.
       setNotes((prev) => [optimisticNote(id, text), ...prev]);
       setContent("");
+      jobNoteDraft.clear();
     } finally {
       setSaving(false);
     }

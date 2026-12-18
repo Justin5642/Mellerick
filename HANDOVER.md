@@ -4103,6 +4103,15 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   `role="alert"`; each clock still running from an earlier day has a red left bar, a TimerOff icon and a red
   badge), then Crew on the clock (people in a 1/2/3-column grid), then Today's Jobs, stats, Recent Jobs.
   Same queries, nothing new read.
+- **Form drafts + inline errors (18 Dec 2026, second UX review item 4; no migration):** New Job and New Quote
+  keep what's typed as a draft in this browser's localStorage (`lib/form-draft.ts`, `lib/use-form-draft.ts`,
+  tested): offered back next time with a "Picked up your unsaved draft … Start again" strip, cleared once the
+  record saves, dropped after 7 days. Opened from a customer or job, the draft is that customer's / job's own.
+  New Job now shows every problem under its field (title, customer — not checked before —, schedule, booking
+  cost centre, PO split) and scrolls to the first; the Builder, supervisor & PO fields sit behind one toggle,
+  always open once filled. New Quote flags a named line with no price (it used to be dropped on save without
+  a word; `lib/quote-lines.ts`). Mobile Notes tab keeps unsent job-note and stage-note text per job on the
+  phone (`mobile/lib/noteDraft.ts`, AsyncStorage, 14 days) and puts it back; never synced.
 - **Jobs list bulk status / priority (18 Dec 2026, second UX review; no migration, web only):** office/admin
   tick jobs on screen (or "Select all shown"); a bar at the bottom sets Status (Pending, Scheduled, In
   progress, On hold, Cancelled) or Priority for all of them after a confirm (Cancel is red and says the

@@ -15,6 +15,9 @@ import Link from "next/link";
 import { CustomerPicker } from "@/components/customer-picker";
 import { moneyTotals } from "@/lib/replace-line-items";
 import { userMessage } from "@/lib/user-message";
+import { useFormDraft } from "@/lib/use-form-draft";
+import { DraftBanner } from "@/components/ui/draft-banner";
+import { unpricedLines } from "@/lib/quote-lines";
 
 interface LineItem { name: string; description: string; quantity: string; unit_price: string; }
 
@@ -26,15 +29,41 @@ export default function NewQuotePage() {
   const [pricingItems, setPricingItems] = useState<any[]>([]);
 
   const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
-  const [form, setForm] = useState({
+  const blankForm = {
     title: params?.get("title") ?? "",
     customer_id: params?.get("customer_id") ?? "",
     job_id: params?.get("job_id") ?? "",
     valid_until: "",
     notes: "",
-  });
-  const [lineItems, setLineItems] = useState<LineItem[]>([{ name: "", description: "", quantity: "1", unit_price: "" }]);
+  };
+  const blankLines: LineItem[] = [{ name: "", description: "", quantity: "1", unit_price: "" }];
+  const [form, setForm] = useState(blankForm);
+  const [lineItems, setLineItems] = useState<LineItem[]>(blankLines);
   const [errors, setErrors] = useState<Record<string, boolean>>({});
+
+  // Unsaved draft (lib/form-draft.ts), kept in this browser. Opened from a
+  // job or customer, the draft is that job's / customer's own.
+  const draftScope = blankForm.job_id ? `job:${blankForm.job_id}` : blankForm.customer_id ? `customer:${blankForm.customer_id}` : "";
+  const draft = useFormDraft({
+    key: draftScope ? `draft:new-quote:${draftScope}` : "draft:new-quote",
+    version: 1,
+    value: { form, lineItems },
+    blank: { form: blankForm, lineItems: blankLines },
+    onRestore: (d) => {
+      setForm({ ...blankForm, ...d.form });
+      setLineItems(d.lineItems.length > 0 ? d.lineItems : blankLines);
+    },
+  });
+
+  function startAgain() {
+    draft.discard();
+    setForm(blankForm);
+    setLineItems(blankLines);
+    setErrors({});
+  }
+
+  // Lines with a name but no price: these used to be dropped without a word on save.
+  const missingPrice = unpricedLines(lineItems);
 
   useEffect(() => {
     async function load() {
@@ -65,6 +94,7 @@ export default function NewQuotePage() {
   function setItem(index: number, field: keyof LineItem, value: string) {
     setLineItems(prev => prev.map((item, i) => i === index ? { ...item, [field]: value } : item));
     if (field === "name" && errors.lineItems) setErrors(prev => ({ ...prev, lineItems: false }));
+    if (field === "unit_price" && errors.prices) setErrors(prev => ({ ...prev, prices: false }));
   }
 
   function addFromCatalogue(pricingItem: any) {
@@ -90,7 +120,12 @@ export default function NewQuotePage() {
     if (!form.title.trim()) newErrors.title = true;
     if (!form.customer_id) newErrors.customer_id = true;
     if (lineItems.every(i => !i.name)) newErrors.lineItems = true;
-    if (Object.keys(newErrors).length > 0) { setErrors(newErrors); return; }
+    if (missingPrice.size > 0) newErrors.prices = true;
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      toast.error("Check the highlighted fields.");
+      return;
+    }
     setLoading(true);
 
     const { data: { user } } = await supabase.auth.getUser();
@@ -106,6 +141,8 @@ export default function NewQuotePage() {
     }).select().single();
 
     if (error || !quote) { toast.error(userMessage(error, "Failed to create quote")); setLoading(false); return; }
+    // The quote exists: its draft is done with.
+    draft.clear();
 
     const validItems = lineItems.filter(i => i.name && i.unit_price);
     if (validItems.length > 0) {
@@ -142,7 +179,9 @@ export default function NewQuotePage() {
         <h1 className="text-2xl font-bold text-slate-900">New Quote</h1>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      {draft.restoredAt && <DraftBanner savedAt={draft.restoredAt} onDiscard={startAgain} />}
+
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <Card>
           <CardHeader><CardTitle className="text-base">Quote Details</CardTitle></CardHeader>
           <CardContent className="space-y-4">
@@ -187,6 +226,7 @@ export default function NewQuotePage() {
             <div>
               <CardTitle className="text-base">Line Items</CardTitle>
               {errors.lineItems && <p className="text-xs text-red-500 mt-0.5">Add at least one line item</p>}
+              {errors.prices && <p role="alert" className="text-xs text-red-500 mt-0.5">Give every named line a price (0 is fine)</p>}
             </div>
             <Select onValueChange={v => { const p = pricingItems.find(i => i.id === v); if (p) addFromCatalogue(p); }}>
               <SelectTrigger className="w-48 h-8 text-sm"><SelectValue placeholder="Add from catalogue" /></SelectTrigger>
@@ -206,7 +246,16 @@ export default function NewQuotePage() {
                   <Input type="number" value={item.quantity} onChange={e => setItem(index, "quantity", e.target.value)} placeholder="Qty" className="text-sm" />
                 </div>
                 <div className="col-span-2">
-                  <Input type="number" step="0.01" value={item.unit_price} onChange={e => setItem(index, "unit_price", e.target.value)} placeholder="Price" className="text-sm" />
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={item.unit_price}
+                    onChange={e => setItem(index, "unit_price", e.target.value)}
+                    placeholder="Price"
+                    aria-label={`Price for ${item.name || "this line"}`}
+                    aria-invalid={errors.prices && missingPrice.has(index)}
+                    className={`text-sm ${errors.prices && missingPrice.has(index) ? "border-red-500 focus-visible:ring-red-500" : ""}`}
+                  />
                 </div>
                 <div className="col-span-1 flex justify-end pt-2">
                   <button aria-label="Remove this line" type="button" onClick={() => removeItem(index)} className="text-slate-400 hover:text-red-500 transition-colors">
