@@ -4104,6 +4104,11 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   `role="alert"`; each clock still running from an earlier day has a red left bar, a TimerOff icon and a red
   badge), then Crew on the clock (people in a 1/2/3-column grid), then Today's Jobs, stats, Recent Jobs.
   Same queries, nothing new read.
+- **Audit fixes (18 Dec 2026; no migration, web only):** (1) Xero payment poll: a failed invoice read used to
+  count as "nothing to reconcile" and stamp "Last synced" as fresh; it now throws (`lib/xero.ts`, test in
+  `xero-payment-poll.test.ts`). (2) Staff page "Send password reset" now goes through `/api/auth/forgot-password`
+  (implicit link). It called the PKCE browser client, so the link only worked in the admin's own browser
+  (`password-reset-flow.test.ts` keeps any browser-side reset call out).
 - **Jobs list bulk status / priority (18 Dec 2026, second UX review; no migration, web only):** office/admin
   tick jobs on screen (or "Select all shown"); a bar at the bottom sets Status (Pending, Scheduled, In
   progress, On hold, Cancelled) or Priority for all of them after a confirm (Cancel is red and says the
