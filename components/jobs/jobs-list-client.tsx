@@ -35,9 +35,6 @@ function cleanQuery(q: string) {
   return q.replace(/[,()%*\\"]/g, " ").trim();
 }
 
-// No job matches this id: an empty `in` list is not valid PostgREST.
-const NO_JOB = "00000000-0000-0000-0000-000000000000";
-
 const STATUS_LABELS: Record<string, string> = {
   pending: "Pending",
   scheduled: "Scheduled",
@@ -119,8 +116,10 @@ export function JobsListClient({
 
   // Search runs in the database. Customer and site matches are resolved to ids
   // first (PostgREST can't OR across embedded tables), then OR-ed with the
-  // job's own columns. A technician filter is resolved to that person's job
-  // ids (job_assignments) the same way.
+  // job's own columns. A technician filter is an inner join on their
+  // job_assignments row, filtered in the database (same as runs/today) — not a
+  // list of their job ids in the URL, which overflowed it for anyone with a few
+  // hundred jobs. (unique (job_id, staff_id), so one match per job.)
   const fetchPage = useCallback(
     async (f: JobFilters, from: number) => {
       let filter: string | null = null;
@@ -132,19 +131,15 @@ export function JobsListClient({
         // Indexed terms only — see jobSearchFilter (lib/jobs-list.ts).
         filter = jobSearchFilter(f.q, (customers ?? []).map((c) => c.id), (sites ?? []).map((s) => s.id));
       }
-      let techJobIds: string[] | null = null;
-      if (f.tech) {
-        const { data, error: techError } = await supabase.from("job_assignments").select("job_id").eq("staff_id", f.tech).limit(2000);
-        if (techError) return { data: null, error: techError, count: null };
-        techJobIds = [...new Set((data ?? []).map((r) => r.job_id as string))];
-      }
       const range = scheduledRange(f);
       const run = (columns: string) => {
-        let builder = supabase.from("jobs").select(columns, { count: "exact" });
+        let builder = supabase
+          .from("jobs")
+          .select(f.tech ? `${columns}, crew_filter:job_assignments!inner(staff_id)` : columns, { count: "exact" });
+        if (f.tech) builder = builder.eq("crew_filter.staff_id", f.tech);
         if (filter) builder = builder.or(filter);
         if (f.status) builder = builder.eq("status", f.status);
         if (f.priority) builder = builder.eq("priority", f.priority);
-        if (techJobIds) builder = builder.in("id", techJobIds.length ? techJobIds : [NO_JOB]);
         if (range.gte) builder = builder.gte("scheduled_start", range.gte);
         if (range.lt) builder = builder.lt("scheduled_start", range.lt);
         return builder.order("created_at", { ascending: false }).range(from, from + PAGE_SIZE - 1);

@@ -3994,7 +3994,8 @@ From the field-app UX audit. No data, money or role logic changed.
   instead of the 11-tab strip. Today = four big buttons (Clock on/off, Photo, Note, Finish → the
   Time / Photos / Notes / Signature sections) above the Overview; Extras = Day Works, Orders,
   Variations, Mistakes. Office/admin and view-only keep their strips.
-- **Clocked-on banner** (`components/ClockedOnBanner.tsx`): "Clocked on at 7:02 am — Job 1234"
+- **Clocked-on banner** (`components/ClockedOnBanner.tsx`): "On the clock 2h 05m — Job 1234 · since 7:02 am"
+  (elapsed added 18 Dec 2026, second UX review; tested; refreshes with the 30 s re-read)
   with **Clock off** (the Time tab's outbox write) on My Jobs, Search, Backflow and the job screen,
   technicians only; re-read on outbox changes, app focus and every 30 s. A clock-on still queued
   offline isn't shown until it syncs.
@@ -4097,14 +4098,15 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   max-age=120`), `lib/nav-badges.ts`; a failed read shows no badge. Re-read on page change.
 - **Dashboard → Crew on the clock:** open WORK entries clocked on today — name, #job and title,
   "On since 7:02 am" (named columns, no hours or money). Older open clocks stay in "Needs a look".
-- **Dashboard layout (18 Dec 2026, second UX review; no migration, web only):** "Needs a look from yesterday"
-  is now first under the greeting, red when a clock is still running and amber when only jobs weren't signed
-  off, with counts in the title (`role="alert"`). Quick actions beside the greeting: Open schedule, New job,
-  New quote. Today's Jobs (two-thirds) sits beside Crew on the clock (one-third) on wide screens, stacked
-  on narrow ones. Same queries, nothing new read.
+- **Dashboard layout (18 Dec 2026, second UX review; no migration, web only):** greeting, then a row of quick
+  actions (Open schedule — primary, New job, Approvals, My Jobs; a 2-column grid on phones). Then "Needs a
+  look from yesterday" (red card when a clock is still running, amber otherwise, counts in the title,
+  `role="alert"`; each clock still running from an earlier day has a red left bar, a TimerOff icon and a red
+  badge), then Crew on the clock (people in a 1/2/3-column grid), then Today's Jobs, stats, Recent Jobs.
+  Same queries, nothing new read.
 - **Jobs list filters + bulk actions (18 Dec 2026, second UX review; no migration, web only):**
   - **Filters in the URL** (`?q=&status=&priority=&tech=&from=&to=`, `lib/jobs-filters.ts`, tested): status,
-    priority, and for office/admin a technician (their `job_assignments`) and a scheduled-date range (Melbourne
+    priority, and for office/admin a technician (inner join on their `job_assignments`, in the database) and a scheduled-date range (Melbourne
     days, `to` inclusive). `parseJobFilters` drops technician/dates for anyone else and anything malformed.
     With a filter set the server skips its first page and the client fetches (skeleton rows meanwhile).
   - **Bulk** (office/admin; tick rows or "Select all shown"): Set status (not Completed — that needs the
