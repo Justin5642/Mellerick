@@ -4,6 +4,7 @@ import { JobsListClient } from "@/components/jobs/jobs-list-client";
 // From a plain module, never from the "use client" file: a server component
 // importing a value from a client module gets a reference, not the value.
 import { BASE_COLUMNS, LIST_COLUMNS, PAGE_SIZE, latestStageByJob } from "@/lib/jobs-list";
+import { jobFiltersQuery, parseJobFilters } from "@/lib/jobs-filters";
 
 export const dynamic = "force-dynamic";
 
@@ -11,10 +12,37 @@ export const dynamic = "force-dynamic";
 // database, so the jobs list arrives with the page. It used to be fetched by
 // the browser only after the whole client component had downloaded and
 // started — the most-used list was also the slowest to show anything.
-export default async function JobsPage() {
+//
+// Filters live in the URL (lib/jobs-filters.ts). With any filter set, the
+// client fetches the filtered first page itself (skeleton rows meanwhile);
+// the server only pre-renders the plain list.
+export default async function JobsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const supabase = await createClient();
   const viewer = await getViewer();
   const role = viewer?.profile?.role;
+  const office = role === "admin" || role === "office";
+  const filters = parseJobFilters(await searchParams, { office });
+  // Who can be picked in the Technician filter and "Add technician": active
+  // staff (names only). Office/admin only; a failed read just empties the picker.
+  const staff = office
+    ? ((await supabase.from("profiles").select("id, full_name").eq("is_active", true).order("full_name")).data ?? []).map((p) => ({
+        id: p.id as string,
+        name: (p.full_name as string | null) ?? "Unnamed",
+      }))
+    : [];
+  if (jobFiltersQuery(filters) !== "") {
+    return (
+      <JobsListClient
+        initialJobs={null}
+        initialTotal={null}
+        initialStages={[]}
+        initialError={null}
+        canCreate={office}
+        initialFilters={filters}
+        staff={staff}
+      />
+    );
+  }
 
   const run = (columns: string) =>
     supabase
@@ -43,7 +71,9 @@ export default async function JobsPage() {
       initialTotal={result.error ? null : result.count ?? null}
       initialStages={[...stages.entries()]}
       initialError={result.error?.message ?? null}
-      canCreate={role === "admin" || role === "office"}
+      canCreate={office}
+      initialFilters={filters}
+      staff={staff}
     />
   );
 }
