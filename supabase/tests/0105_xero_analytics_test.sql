@@ -21,7 +21,8 @@ begin
       failures := failures || format('%s: RLS is off; ', t);
     end if;
 
-    select count(*) into n from pg_policy where polrelid = ('public.' || t)::regclass;
+    -- Permissive only: 0143's restrictive deactivated_staff_blocked policy narrows, never opens.
+    select count(*) into n from pg_policy where polrelid = ('public.' || t)::regclass and polpermissive;
     if n <> 1 then
       failures := failures || format('%s: expected exactly 1 policy, found %s; ', t, n);
     end if;

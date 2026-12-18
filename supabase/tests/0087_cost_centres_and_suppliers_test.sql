@@ -65,7 +65,8 @@ begin
       select count(*) from pg_policy p join pg_class c on c.oid = p.polrelid
       where c.relname = 'suppliers' and pg_get_expr(p.polqual, p.polrelid) like '%is_office_or_admin%'));
     res := res || format('suppliers policy count|1|%s', (
-      select count(*) from pg_policy p join pg_class c on c.oid = p.polrelid where c.relname = 'suppliers'));
+      -- Permissive only: 0143's restrictive deactivated_staff_blocked policy narrows, never opens.
+      select count(*) from pg_policy p join pg_class c on c.oid = p.polrelid where c.relname = 'suppliers' and p.polpermissive));
     res := res || format('cost centres RLS on|t|%s', (select relrowsecurity from pg_class where relname = 'cost_centres'));
     res := res || format('cost centres write policy gates on office/admin|1|%s', (
       select count(*) from pg_policy p join pg_class c on c.oid = p.polrelid

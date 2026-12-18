@@ -81,8 +81,9 @@ begin
       select count(*) from pg_policy p join pg_class c on c.oid = p.polrelid
       where c.relname = 'vendor_order_items'
         and pg_get_expr(p.polqual, p.polrelid) like '%is_office_or_admin%'));
+    -- Permissive only: 0143's restrictive deactivated_staff_blocked policy narrows, never opens.
     res := res || format('items policy count|1|%s', (
-      select count(*) from pg_policy p join pg_class c on c.oid = p.polrelid where c.relname = 'vendor_order_items'));
+      select count(*) from pg_policy p join pg_class c on c.oid = p.polrelid where c.relname = 'vendor_order_items' and p.polpermissive));
 
     raise exception using errcode = 'ZX001', message = 'undo test changes';
   exception when sqlstate 'ZX001' then
