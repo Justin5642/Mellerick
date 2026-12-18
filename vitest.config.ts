@@ -66,6 +66,8 @@ export default defineConfig({
       include: [
         "lib/labour-billing.ts",
         "lib/staff-cost.ts",
+        "lib/overhead.ts",
+        "lib/job-performance.ts",
         "lib/equipment-cost.ts",
         "lib/xero.ts",
         "lib/business-info.ts",

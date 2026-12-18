@@ -611,6 +611,93 @@ export type Database = {
         }
         Relationships: []
       }
+      cost_rate_snapshots: {
+        Row: {
+          detail: Json
+          estimated: boolean
+          id: string
+          overhead_rate: number | null
+          overhead_total: number
+          productive_hours: number
+          reason: string | null
+          taken_at: string
+          taken_by: string | null
+        }
+        Insert: {
+          detail?: Json
+          estimated?: boolean
+          id?: string
+          overhead_rate?: number | null
+          overhead_total: number
+          productive_hours: number
+          reason?: string | null
+          taken_at?: string
+          taken_by?: string | null
+        }
+        Update: {
+          detail?: Json
+          estimated?: boolean
+          id?: string
+          overhead_rate?: number | null
+          overhead_total?: number
+          productive_hours?: number
+          reason?: string | null
+          taken_at?: string
+          taken_by?: string | null
+        }
+        Relationships: []
+      }
+      cost_settings: {
+        Row: {
+          annual_leave_hours: number
+          default_billable_ratio: number
+          id: boolean
+          leave_loading_rate: number
+          lsl_accrual_rate: number
+          margin_floor_pct: number
+          payroll_tax_rate: number
+          personal_leave_hours: number
+          public_holiday_hours: number
+          super_rate: number
+          target_billable_ratio: number
+          updated_at: string
+          updated_by: string | null
+          workers_comp_classes: Json
+        }
+        Insert: {
+          annual_leave_hours?: number
+          default_billable_ratio?: number
+          id?: boolean
+          leave_loading_rate?: number
+          lsl_accrual_rate?: number
+          margin_floor_pct?: number
+          payroll_tax_rate?: number
+          personal_leave_hours?: number
+          public_holiday_hours?: number
+          super_rate?: number
+          target_billable_ratio?: number
+          updated_at?: string
+          updated_by?: string | null
+          workers_comp_classes?: Json
+        }
+        Update: {
+          annual_leave_hours?: number
+          default_billable_ratio?: number
+          id?: boolean
+          leave_loading_rate?: number
+          lsl_accrual_rate?: number
+          margin_floor_pct?: number
+          payroll_tax_rate?: number
+          personal_leave_hours?: number
+          public_holiday_hours?: number
+          super_rate?: number
+          target_billable_ratio?: number
+          updated_at?: string
+          updated_by?: string | null
+          workers_comp_classes?: Json
+        }
+        Relationships: []
+      }
       customers: {
         Row: {
           abn: string | null
@@ -3498,6 +3585,45 @@ export type Database = {
           },
         ]
       }
+      overhead_items: {
+        Row: {
+          active: boolean
+          annual_amount: number
+          category: string
+          created_at: string
+          id: string
+          name: string
+          notes: string | null
+          sort_order: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          active?: boolean
+          annual_amount?: number
+          category: string
+          created_at?: string
+          id?: string
+          name: string
+          notes?: string | null
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          annual_amount?: number
+          category?: string
+          created_at?: string
+          id?: string
+          name?: string
+          notes?: string | null
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       po_cost_centers: {
         Row: {
           allocated_amount: number | null
@@ -3930,6 +4056,15 @@ export type Database = {
       }
       staff_cost_profiles: {
         Row: {
+          annual_salary: number | null
+          billable: boolean | null
+          pay_basis: string
+          phone_annual: number | null
+          productive_hours_override: number | null
+          tools_annual: number | null
+          training_annual: number | null
+          vehicle_annual: number | null
+          workers_comp_class: string | null
           xero_employee_id: string | null
           annual_fixed_oncosts: number
           charge_out_rate: number | null
@@ -3944,6 +4079,15 @@ export type Database = {
           workers_comp_rate: number
         }
         Insert: {
+          annual_salary?: number | null
+          billable?: boolean | null
+          pay_basis?: string
+          phone_annual?: number | null
+          productive_hours_override?: number | null
+          tools_annual?: number | null
+          training_annual?: number | null
+          vehicle_annual?: number | null
+          workers_comp_class?: string | null
           xero_employee_id?: string | null
           annual_fixed_oncosts?: number
           charge_out_rate?: number | null
@@ -3958,6 +4102,15 @@ export type Database = {
           workers_comp_rate?: number
         }
         Update: {
+          annual_salary?: number | null
+          billable?: boolean | null
+          pay_basis?: string
+          phone_annual?: number | null
+          productive_hours_override?: number | null
+          tools_annual?: number | null
+          training_annual?: number | null
+          vehicle_annual?: number | null
+          workers_comp_class?: string | null
           xero_employee_id?: string | null
           annual_fixed_oncosts?: number
           charge_out_rate?: number | null

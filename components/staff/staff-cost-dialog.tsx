@@ -150,6 +150,14 @@ export function StaffCostDialog({ staffId, staffName, open, onOpenChange, initia
       return;
     }
     toast.success("Cost profile saved");
+    // Keep a dated copy of the loaded-cost rates (overhead calculator; a no-op
+    // until 0142 — a draft, not applied yet — exists). Best effort: the wage
+    // is saved whatever happens here.
+    void fetch("/api/overhead/snapshot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "Wages changed (Staff → Cost & Leave)" }),
+    }).catch(() => undefined);
   }
 
   async function addLeave() {

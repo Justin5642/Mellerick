@@ -1474,6 +1474,48 @@ schedule so nobody books them; bookings already on those days get flagged.
   online leave read, so offline it says nothing; a withheld type reads
   "Unavailable".
 
+**Overhead calculator (18 Dec 2026; migration `0142` DRAFT — not applied; web only, admin only; no PowerSync change).**
+Justin's "Overhead calculator build spec": a loaded cost per productive hour for every employee — wage cost per
+productive hour + one company overhead rate (total of itemised overhead lines ÷ all billable staff's productive
+hours) — so each person, job and quote can be checked against it. Sidebar **Overhead & Cost** (Money, admin only;
+`lib/nav-items.ts`) → `/dashboard/overhead` with tabs Overview · Overhead lines · Employee cost sheets · Margin by
+person · Job performance · Settings. All six build steps are in.
+- **Math** is pure, in `lib/overhead.ts` (tests `tests/unit/overhead.test.ts`); reads in `lib/overhead-data.ts`
+  (`loadCostModel`, caller's client — every table is admin-only by RLS). **Leave isn't added on top of a full year's
+  pay**: paid hours (weekly × 52) already include it, so the build-up splits ordinary pay into time at work, annual
+  leave, personal leave and public holidays (hours from Settings, pro rata to 38 h); only leave loading, LSL accrual,
+  super, workers comp (on wages + loading), payroll tax (on wages + loading + super) and personal costs are extra.
+- **Productive hours** = `time_entries` `entry_type='work'` over a rolling 12 months (travel excluded — there are no
+  yard/admin/stores codes; every entry sits on a job — if such codes are ever added, exclude them in
+  `loadProductiveHours`). Until the first work entry is 12 months old, hours = paid × `default_billable_ratio` (65%)
+  and screens show **Estimate**; a per-person `productive_hours_override` wins. **Timesheets start July 2026 and
+  capture only ~0–20% of paid hours per person (checked 18 Dec)** — the "timesheets so far" ratio is shown as
+  information only, and billable-ratio warnings wait for a full year. If job time still isn't all clocked in the app
+  by July 2027, the switch to timesheets will make loaded costs balloon — set overrides or fix clocking first.
+- **Employee cost sheet** reuses `staff_cost_profiles` (one home for wages; Staff → Cost & Leave edits the same row):
+  existing `hourly_rate`, `target_hours_per_week`, `annual_fixed_oncosts` ("Other on-costs"), `charge_out_rate` (sell
+  rate; blank = `billing_rate_config.qualified_base_rate`), plus 0142's `pay_basis`/`annual_salary`,
+  `workers_comp_class` (blank = the person's own `workers_comp_rate`), `tools/vehicle/phone/training_annual`
+  (`vehicle_annual` blank = assigned Fleet vehicles' cost/h × paid hours), `productive_hours_override`, `billable`
+  (blank = technicians yes, others no). Super comes from Settings, not the person's `super_rate`. The older
+  `computeLoadedCost` (`lib/staff-cost.ts`) still drives job costing and Reports and is unchanged — it divides by
+  paid hours and has no overhead; switching job costing to the loaded cost is a separate decision.
+- **Writes** go through `/api/overhead/{items,settings,employees}` (`requireAdmin` + `callerClient`, `{409}` before
+  0142; tests `tests/unit/overhead-routes-auth.test.ts`). Each records a **rate snapshot** (`cost_rate_snapshots`,
+  insert/select only) if the rates moved (`recordSnapshot`); Staff → Cost & Leave posts `/api/overhead/snapshot` after
+  saving. Job performance costs each over-run at the snapshot in force when the job was last worked.
+- **Job performance** (`lib/job-performance.ts`, `lib/job-performance-data.ts`, tests): quoted hours = accepted quotes'
+  hourly lines, else builder PO `total_hours` (or its cost centres' `allocated_hours`), else `jobs.estimated_hours`;
+  actual = work hours, travel and variation time left out; per person = pro-rata share of quoted hours.
+- **Quote check**: the quote page (`app/dashboard/quotes/[id]/page.tsx`, `components/quote/quote-check.tsx`) shows
+  admins each hourly line's sell rate against loaded cost per `trade_level`, red under `margin_floor_pct`. All cost
+  profiles are `trade_level = qualified` today, apprentice-rate ones included — set apprentices so it splits.
+- **0142** adds `overhead_items` (seeded with the spec's 34 lines at $0 when empty), `cost_settings` (one row),
+  `cost_rate_snapshots`, and the sheet columns; one FOR ALL `is_admin` policy per new table, dropped by enumeration;
+  end state asserted. Gate test `supabase/tests/0142_overhead_calculator_test.sql` (14 scenarios). Checked on a scratch
+  Postgres 16 (minimal shim): applies twice, seeds once, `0142 PASSED`; fails naming the scenario with a loose read
+  policy and with the pay-basis check dropped; re-applying heals both. Types hand-added to `lib/database.types.ts`.
+
 **Leave and RDOs from Xero reach the schedule (15 Dec 2026; button only since 17 Dec; migration `0141` DRAFT — not applied; web only; no PowerSync change).**
 Justin: "leave dates & RDO's aren't showing in the schedule view" (Xero's Leave page listed annual leave, RDOs and
 Leave Without Pay over Christmas; the board showed everyone "8 h free"). The schedule reads `staff_leave` (0112), and
@@ -5683,6 +5725,7 @@ a shippable release.
 | **Job templates** | Justin | `0128` applied 2026-12-02 and recorded in the ledger. Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
 | **Staff licences: check it** | Justin | `0129` applied 2026-12-02 and recorded in the ledger. Log in as a technician and confirm My Licences shows only your own and Licences says it is for admins. Check the admins' `profiles.email` (the Monday summary goes there). |
 | **Password minimum 8** | Justin | Supabase dashboard → Authentication → Providers/Policies → Minimum password length = 8 (the website now asks for 8). |
+| **Overhead calculator: apply 0142** | Justin | Paste `0142_overhead_calculator.sql`, then its test; trust only `0142 PASSED`. Ledger `('0142','overhead_calculator')`. No PowerSync redeploy. Then Overhead & Cost → Overhead lines (enter each annual amount), Settings (check payroll tax, workers comp classes, public holiday hours), and each Employee cost sheet. |
 | **Unpaid leave on the schedule: apply 0141** | Justin | Paste `0141_staff_leave_unpaid.sql`, then its test; trust only `0141 PASSED`. Ledger `('0141','staff_leave_unpaid')`. Paid leave and RDOs sync from Xero without it; Leave Without Pay needs it. Then Schedule → **Sync leave from Xero**. |
 | **Notebook 8 Dec: apply 0140** | Justin | Paste `0140_repairs_variations_office_comments.sql`, then its test; trust only `0140 PASSED`. Ledger `('0140','repairs_variations_office_comments')`. Then **redeploy the PowerSync streams**, deploy the web, ship the phone build. |
 | **Rework bookings and search speed** | — | `0131` and `0132` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |

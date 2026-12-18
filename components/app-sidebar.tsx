@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
+  Calculator,
   LayoutDashboard,
   Users,
   Briefcase,
@@ -58,6 +59,7 @@ const ICONS: Record<string, typeof LayoutDashboard> = {
   "/dashboard/staff": Users,
   "/dashboard/licences": BadgeCheck,
   "/dashboard/reports": BarChart3,
+  "/dashboard/overhead": Calculator,
   "/dashboard/settings": Settings,
 };
 
