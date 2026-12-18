@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
@@ -223,10 +224,18 @@ export function FleetClient({ role, currentUserId, equipment: initialEquipment, 
       <Card>
         <CardContent className="p-0">
           {equipment.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-              <Truck className="w-12 h-12 mb-3 opacity-40" />
-              <p className="text-sm">No vehicles or machinery added yet</p>
-            </div>
+            <EmptyState
+              icon={Truck}
+              title="No vehicles or machinery yet"
+              hint={isAdmin ? "Add each vehicle and machine, then its costs under “Cost & Usage”." : "An admin adds vehicles and machinery here."}
+              action={
+                isAdmin ? (
+                  <Button size="lg" className="gap-2 px-4" onClick={() => setShowForm(true)}>
+                    <Plus className="w-4 h-4" />Add equipment
+                  </Button>
+                ) : undefined
+              }
+            />
           ) : (
             <div className="divide-y">
               {equipment.map((item) => {
