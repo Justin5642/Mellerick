@@ -4097,11 +4097,12 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   max-age=120`), `lib/nav-badges.ts`; a failed read shows no badge. Re-read on page change.
 - **Dashboard → Crew on the clock:** open WORK entries clocked on today — name, #job and title,
   "On since 7:02 am" (named columns, no hours or money). Older open clocks stay in "Needs a look".
-- **Dashboard layout (18 Dec 2026, second UX review; no migration, web only):** "Needs a look from yesterday"
-  is now first under the greeting, red when a clock is still running and amber when only jobs weren't signed
-  off, with counts in the title (`role="alert"`). Quick actions beside the greeting: Open schedule, New job,
-  New quote. Today's Jobs (two-thirds) sits beside Crew on the clock (one-third) on wide screens, stacked
-  on narrow ones. Same queries, nothing new read.
+- **Dashboard layout (18 Dec 2026, second UX review; no migration, web only):** greeting, then a row of quick
+  actions (Open schedule — primary, New job, Approvals, My Jobs; a 2-column grid on phones). Then "Needs a
+  look from yesterday" (red card when a clock is still running, amber otherwise, counts in the title,
+  `role="alert"`; each clock still running from an earlier day has a red left bar, a TimerOff icon and a red
+  badge), then Crew on the clock (people in a 1/2/3-column grid), then Today's Jobs, stats, Recent Jobs.
+  Same queries, nothing new read.
 
 **Reports → Time log (27 Nov 2026; no migration, no stream change; web only).**
 Office: "Time log – have what time log was for what job type (e.g. Brodie –
