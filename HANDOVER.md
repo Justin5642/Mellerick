@@ -4109,6 +4109,11 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   `role="alert"`; each clock still running from an earlier day has a red left bar, a TimerOff icon and a red
   badge), then Crew on the clock (people in a 1/2/3-column grid), then Today's Jobs, stats, Recent Jobs.
   Same queries, nothing new read.
+- **Audit fixes (18 Dec 2026; no migration, web only):** (1) Xero payment poll: a failed invoice read used to
+  count as "nothing to reconcile" and stamp "Last synced" as fresh; it now throws (`lib/xero.ts`, test in
+  `xero-payment-poll.test.ts`). (2) Staff page "Send password reset" now goes through `/api/auth/forgot-password`
+  (implicit link). It called the PKCE browser client, so the link only worked in the admin's own browser
+  (`password-reset-flow.test.ts` keeps any browser-side reset call out).
 - **Outbox Discard fix (18 Dec 2026 audit; mobile only, no migration):** on the "not synced" sheet, discarding
   a refused change now also closes the changes queued behind it (`Outbox.discardDead`, `dependentsOf`), and the
   confirm says how many go with it. Before, "Retry all" afterwards ran them as if it had landed — e.g. a job
