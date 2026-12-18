@@ -4116,6 +4116,18 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   only; quote_items has no such column). Removing an hours line on the phone is refused with a message to do it on
   the web (`mobile/lib/invoiceHours.ts`, tested): only the web un-bills the time entries (apply_invoice_hours with
   no lines), and the outbox has no way to. Name, hours and rate of an hours line can still be edited on the phone.
+- **Form drafts + inline errors (18 Dec 2026, second UX review item 4; no migration):** New Job and New Quote
+  keep what's typed as a draft in this browser's localStorage (`lib/form-draft.ts`, `lib/use-form-draft.ts`,
+  tested): offered back next time with a "Picked up your unsaved draft … Start again" strip, cleared once the
+  record saves, dropped after 7 days. Opened from a customer or job, the draft is that customer's / job's own.
+  New Job now shows every problem under its field (title, customer — not checked before —, schedule, booking
+  cost centre, PO split) and scrolls to the first; the Builder, supervisor & PO fields sit behind one toggle,
+  always open once filled. New Quote flags a named line with no price (it used to be dropped on save without
+  a word; `lib/quote-lines.ts`). Mobile Notes tab keeps unsent job-note and stage-note text per job on the
+  phone (`mobile/lib/noteDraft.ts`, AsyncStorage, 14 days) and puts it back; never synced.
+  Money fix in the same PR (18 Dec audit): New Invoice and New Quote total exactly the lines they save
+  (`lib/new-form-lines.ts`, tested) — they used to total every row on screen (blank qty = 0) but save only named,
+  priced rows (blank qty = 1), so the stored header could differ from the stored lines.
 - **Jobs list filters + bulk actions (18 Dec 2026, second UX review; no migration, web only):**
   - **Filters in the URL** (`?q=&status=&priority=&tech=&from=&to=`, `lib/jobs-filters.ts`, tested): status,
     priority, and for office/admin a technician (inner join on their `job_assignments`, in the database) and a scheduled-date range (Melbourne
