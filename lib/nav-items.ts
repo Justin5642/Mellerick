@@ -43,6 +43,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard/staff", label: "Staff", group: "admin" },
   { href: "/dashboard/licences", label: "Licences", admin: true, group: "admin" },
   { href: "/dashboard/reports", label: "Reports", group: "money" },
+  { href: "/dashboard/overhead", label: "Overhead & Cost", admin: true, group: "money" },
   { href: "/dashboard/settings", label: "Settings", group: "admin" },
 ];
 

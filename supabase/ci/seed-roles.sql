@@ -428,6 +428,22 @@ begin
 end;
 $$;
 
+-- Overhead calculator (0142, a draft until applied): a priced overhead line
+-- and a rate snapshot, so the money sweep checks them with data. 0142 seeds
+-- its own lines at $0 and cost_settings' one row.
+do $$
+begin
+  if to_regclass('public.cost_rate_snapshots') is not null then
+    insert into overhead_items (id, category, name, annual_amount)
+    values ('b6b6b6b6-0000-0000-0000-000000000001', 'Insurance', 'CI public liability', 4800.00)
+    on conflict (id) do nothing;
+    insert into cost_rate_snapshots (id, reason, overhead_total, productive_hours, overhead_rate)
+    values ('b6b6b6b6-0000-0000-0000-000000000002', 'CI snapshot', 4800.00, 1284.40, 3.74)
+    on conflict (id) do nothing;
+  end if;
+end;
+$$;
+
 insert into inventory (id, name, sku, unit_cost, unit_sell)
 values ('c1c1c1c1-0000-0000-0000-000000000001', 'CI Part', 'CI-SKU-1', 12.50, 25.00)
 on conflict (id) do nothing;
