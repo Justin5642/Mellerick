@@ -4102,6 +4102,13 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   off, with counts in the title (`role="alert"`). Quick actions beside the greeting: Open schedule, New job,
   New quote. Today's Jobs (two-thirds) sits beside Crew on the clock (one-third) on wide screens, stacked
   on narrow ones. Same queries, nothing new read.
+- **Jobs list bulk status / priority (18 Dec 2026, second UX review; no migration, web only):** office/admin
+  tick jobs on screen (or "Select all shown"); a bar at the bottom sets Status (Pending, Scheduled, In
+  progress, On hold, Cancelled) or Priority for all of them after a confirm (Cancel is red and says the
+  calendar events go). Each job goes through `applyScheduleChange` — the Status card's write and Google push —
+  five at a time; the toast counts changed / failed / calendar misses (`lib/jobs-bulk.ts`, tested). Not
+  offered: **Completed** (needs the open-stages check, one job at a time) and **assign** (an assignment makes
+  a booking — do it on the Schedule). Selection clears on a new search.
 
 **Reports → Time log (27 Nov 2026; no migration, no stream change; web only).**
 Office: "Time log – have what time log was for what job type (e.g. Brodie –
