@@ -4112,6 +4112,9 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   always open once filled. New Quote flags a named line with no price (it used to be dropped on save without
   a word; `lib/quote-lines.ts`). Mobile Notes tab keeps unsent job-note and stage-note text per job on the
   phone (`mobile/lib/noteDraft.ts`, AsyncStorage, 14 days) and puts it back; never synced.
+  Money fix in the same PR (18 Dec audit): New Invoice and New Quote total exactly the lines they save
+  (`lib/new-form-lines.ts`, tested) — they used to total every row on screen (blank qty = 0) but save only named,
+  priced rows (blank qty = 1), so the stored header could differ from the stored lines.
 - **Jobs list bulk status / priority (18 Dec 2026, second UX review; no migration, web only):** office/admin
   tick jobs on screen (or "Select all shown"); a bar at the bottom sets Status (Pending, Scheduled, In
   progress, On hold, Cancelled) or Priority for all of them after a confirm (Cancel is red and says the

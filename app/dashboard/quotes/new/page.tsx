@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { CustomerPicker } from "@/components/customer-picker";
-import { moneyTotals } from "@/lib/replace-line-items";
+import { savedLines, savedLineTotals } from "@/lib/new-form-lines";
 import { userMessage } from "@/lib/user-message";
 import { useFormDraft } from "@/lib/use-form-draft";
 import { DraftBanner } from "@/components/ui/draft-banner";
@@ -110,9 +110,9 @@ export default function NewQuotePage() {
   // whose subtotal plus GST did not equal its total, because invoice_items.total
   // is a generated column computed in exact numeric while the header carried the
   // JS artifact, and the three rounded independently on the PDF.
-  const { subtotal, tax: gst, total } = moneyTotals(
-    lineItems.map(i => ({ quantity: parseFloat(i.quantity) || 0, unit_price: parseFloat(i.unit_price) || 0 }))
-  );
+  // Totals of exactly the lines that will be saved (lib/new-form-lines.ts) —
+  // so the header always equals the sum of the stored lines.
+  const { subtotal, tax: gst, total } = savedLineTotals(lineItems);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -144,15 +144,9 @@ export default function NewQuotePage() {
     // The quote exists: its draft is done with.
     draft.clear();
 
-    const validItems = lineItems.filter(i => i.name && i.unit_price);
+    const validItems = savedLines(lineItems);
     if (validItems.length > 0) {
-      const { error: itemsError } = await supabase.from("quote_items").insert(validItems.map(i => ({
-        quote_id: quote.id,
-        name: i.name,
-        description: i.description || null,
-        quantity: parseFloat(i.quantity) || 1,
-        unit_price: parseFloat(i.unit_price),
-      })));
+      const { error: itemsError } = await supabase.from("quote_items").insert(validItems.map(i => ({ quote_id: quote.id, ...i })));
 
       // Discarded, this produced a quote header with no lines and a "Quote
       // created" toast — a $0 quote sent to a customer. The header is kept
