@@ -4121,7 +4121,7 @@ Justin: dark mode follows the device and has a toggle; fix the font. No guard, R
   Money fix in the same PR (18 Dec audit): New Invoice and New Quote total exactly the lines they save
   (`lib/new-form-lines.ts`, tested) — they used to total every row on screen (blank qty = 0) but save only named,
   priced rows (blank qty = 1), so the stored header could differ from the stored lines.
-- **Deactivated staff refused everywhere (18 Dec 2026 auth audit; migration 0143, DRAFT until applied):**
+- **Deactivated staff refused everywhere (18 Dec 2026 auth audit; migration 0143, applied 18 Dec 2026):**
   0073 made deactivation stop office/admin at once, but a technician's policies never read `is_active`, so a
   deactivated technician kept reading their jobs/customers and could clock on or edit their own rows until the
   token expired (up to an hour). 0143 adds one RESTRICTIVE policy `deactivated_staff_blocked` to every RLS table
