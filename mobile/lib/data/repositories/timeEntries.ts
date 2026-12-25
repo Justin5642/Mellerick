@@ -117,6 +117,14 @@ export class TimeEntriesRepository {
     private time: TimeSource = systemTime
   ) {}
 
+  /**
+   * Runs before a job clock-on is queued, with its instant — non-job time
+   * (0145, a draft) uses it to clock off any open non-job entry at that same
+   * moment, so the two never overlap. Set by createDataLayer. Never allowed to
+   * stop the clock-on: a failure is swallowed.
+   */
+  beforeClockIn: ((staffId: string, atIso: string) => Promise<void>) | null = null;
+
   /** Clock in now. Returns the new entry's client-generated id. */
   /**
    * `autoClocked` marks an entry the GEOFENCE started rather than the
@@ -152,13 +160,21 @@ export class TimeEntriesRepository {
     dependsOn?: string | null;
   }): Promise<string> {
     const rowId = input.id ?? this.ids.newId();
+    const clockInIso = notAfterNow(input.atIso, this.time.nowIso());
+    if (this.beforeClockIn) {
+      try {
+        await this.beforeClockIn(input.staffId, clockInIso);
+      } catch (e) {
+        console.warn("[clock] closing non-job time failed:", e);
+      }
+    }
     const opId = await this.enqueueWrite(
       rowId,
       "insert",
       {
         job_id: input.jobId,
         staff_id: input.staffId,
-        clock_in: notAfterNow(input.atIso, this.time.nowIso()),
+        clock_in: clockInIso,
         auto_clocked: input.autoClocked ?? false,
         cost_center_id: input.costCenterId ?? null,
         ...(input.variationId ? { variation_id: input.variationId } : {}),

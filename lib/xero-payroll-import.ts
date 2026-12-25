@@ -89,15 +89,21 @@ export function xeroErrorInfo(e: unknown): { status: number | undefined; retryAf
 const PAGE = 100;
 const MAX_PAGES = 20;
 
-type PayrollCall = <T>(what: string, fn: () => Promise<{ body: T }>) => Promise<T>;
-interface PayrollReader {
+export type PayrollCall = <T>(what: string, fn: () => Promise<{ body: T }>) => Promise<T>;
+export interface PayrollReader {
   xero: Awaited<ReturnType<typeof getRefreshedXero>>["xero"];
   tenantId: string;
   call: PayrollCall;
 }
 
-/** A connected Xero with payroll access, and a call wrapper that waits out Xero's rate limit. */
-async function payrollReader(): Promise<PayrollReader> {
+/**
+ * A connected Xero with payroll access, and a call wrapper that waits out
+ * Xero's rate limit. `extraScopes` (the hours gap report's timesheet / pay run
+ * scopes) must be granted too, or it throws PayrollAccessError with
+ * `missingMessage` — the leave sync and the import pass none, so they keep
+ * working on a connection made before those scopes were added.
+ */
+export async function payrollReader(extraScopes: readonly string[] = [], missingMessage?: string): Promise<PayrollReader> {
   const { xero, tenantId } = await getRefreshedXero();
   const granted = tokenScopes(xero.readTokenSet().access_token);
   const missing = PAYROLL_SCOPES.filter((s) => !granted.includes(s));
@@ -105,6 +111,9 @@ async function payrollReader(): Promise<PayrollReader> {
     throw new PayrollAccessError(
       "Xero hasn't been given access to payroll yet. In Settings, reconnect Xero and approve the payroll access, then try again."
     );
+  }
+  if (extraScopes.some((s) => !granted.includes(s))) {
+    throw new PayrollAccessError(missingMessage ?? "Reconnect Xero in Settings and approve the payroll access.");
   }
 
   // Xero allows 60 calls a minute per organisation, and a preview is one call
@@ -138,7 +147,7 @@ async function payrollReader(): Promise<PayrollReader> {
 }
 
 /** Current employees from Xero's list (no pay templates). */
-async function listCurrentEmployees({ xero, tenantId, call }: PayrollReader, today: string): Promise<XeroEmployee[]> {
+export async function listCurrentEmployees({ xero, tenantId, call }: PayrollReader, today: string): Promise<XeroEmployee[]> {
   const listed: XeroEmployee[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
     const body = await call("employees", () => xero.payrollAUApi.getEmployees(tenantId, undefined, undefined, undefined, page) as any);
@@ -154,7 +163,7 @@ async function listCurrentEmployees({ xero, tenantId, call }: PayrollReader, tod
  * `complete` is false when Xero had more pages than we read — then a leave
  * missing from the list can't be taken to mean it was cancelled.
  */
-async function readLeave(
+export async function readLeave(
   { xero, tenantId, call }: PayrollReader,
   leaveTypes: XeroLeaveType[],
   since: string,

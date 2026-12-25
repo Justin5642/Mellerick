@@ -83,6 +83,14 @@ export const XERO_SCOPES = [
   "accounting.reports.profitandloss.read",
   "payroll.employees.read",
   "payroll.settings.read",
+  // Hours gap report (migration 0145 — a draft, not applied yet). Granted only
+  // when Xero is reconnected; payroll's own check (PAYROLL_SCOPES) doesn't
+  // require them, so the leave sync keeps working until then. Scope names as
+  // Xero documents them for Payroll AU — not yet confirmed against a live
+  // connection.
+  "payroll.timesheets.read",
+  "payroll.payruns.read",
+  "payroll.payslip.read",
   "offline_access",
 ];
 

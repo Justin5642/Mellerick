@@ -57,4 +57,6 @@ module.exports = {
   // reads/myJobsActivity.ts: author_id = ? (My Jobs drops a job the user
   // finished for the day / signed off — their own day_finish / stage_complete notes).
   job_notes: { author: ['author_id'] },
+  // Non-job time (0145, draft): the open-entry read filters on staff_id.
+  non_job_time: { staff: ['staff_id'] },
 };

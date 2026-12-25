@@ -40,6 +40,8 @@ export interface XeroEmployee {
   status?: string; // ACTIVE | TERMINATED
   terminationDate?: string;
   ordinaryEarningsRateID?: string;
+  /** The pay calendar the employee is paid on (the hours gap report's pay weeks). */
+  payrollCalendarID?: string;
   payTemplate?: {
     earningsLines?: XeroEarningsLine[];
     superLines?: XeroSuperLine[];

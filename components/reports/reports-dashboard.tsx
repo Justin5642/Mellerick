@@ -128,6 +128,12 @@ export function ReportsDashboard({
             <Users className="w-4 h-4 text-blue-600" /> Staff attendance
           </Link>
           <Link
+            href="/dashboard/reports/hours-gap"
+            className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <Clock className="w-4 h-4 text-blue-600" /> Hours gap
+          </Link>
+          <Link
             href="/dashboard/reports/unbilled"
             className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >

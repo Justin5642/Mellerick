@@ -8,6 +8,8 @@ import type { Connectivity } from "./net/connectivity";
 import { SyncEngine } from "./syncEngine";
 import { cryptoIdGen, type IdGen } from "./ids";
 import { TimeEntriesRepository } from "./repositories/timeEntries";
+import { NonJobTimeRepository } from "./repositories/nonJobTime";
+import type { OpenNonJob } from "../nonJobTime";
 import { JobPhotosRepository } from "./repositories/jobPhotos";
 import { JobNotesRepository } from "./repositories/jobNotes";
 import { JobStageNotesRepository } from "./repositories/jobStageNotes";
@@ -33,6 +35,7 @@ export interface DataLayer {
   outbox: Outbox;
   engine: SyncEngine;
   timeEntries: TimeEntriesRepository;
+  nonJobTime: NonJobTimeRepository;
   photos: JobPhotosRepository;
   notes: JobNotesRepository;
   stageNotes: JobStageNotesRepository;
@@ -76,6 +79,13 @@ export interface DataLayerDeps {
   owner?: () => string | null;
   /** AppState 'active' subscription, so returning to the app drains. See SyncEngine. */
   onForeground?: (cb: () => void) => () => void;
+  /**
+   * The person's open non-job entry (0145, a draft), so a job clock-on can
+   * close it at the same instant. Omitted = no interlock (tests, background drain).
+   */
+  findOpenNonJob?: (staffId: string) => Promise<OpenNonJob | null>;
+  /** Told when a job clock-on closed non-job time (the banner hides it at once). */
+  onNonJobClosed?: (staffId: string, entryId: string) => void;
 }
 
 // Composition root, injectable end-to-end so the whole stack can be integration-
@@ -87,6 +97,16 @@ export function createDataLayer(deps: DataLayerDeps): DataLayer {
   const engine = new SyncEngine(processor, deps.connectivity, deps.ensureSession, deps.onSyncError, deps.onForeground);
   const ids = deps.ids ?? cryptoIdGen;
   const timeEntries = new TimeEntriesRepository(outbox, ids);
+  const nonJobTime = new NonJobTimeRepository(outbox, ids);
+  const findOpenNonJob = deps.findOpenNonJob;
+  if (findOpenNonJob) {
+    timeEntries.beforeClockIn = async (staffId, atIso) => {
+      const open = await findOpenNonJob(staffId);
+      if (!open || !(Date.parse(open.clockInIso) < Date.parse(atIso))) return;
+      await nonJobTime.clockOff({ entryId: open.id, clockInIso: open.clockInIso, atIso });
+      deps.onNonJobClosed?.(staffId, open.id);
+    };
+  }
   const photos = new JobPhotosRepository(outbox, ids);
   const notes = new JobNotesRepository(outbox, ids);
   const stageNotes = new JobStageNotesRepository(outbox, ids);
@@ -118,5 +138,5 @@ export function createDataLayer(deps: DataLayerDeps): DataLayer {
       if (!referencedKeys.has(attachmentKey(file.uri))) await deps.gateway.cleanupAttachment(file.uri); // never throws
     }
   }
-  return { clearLocalWorkFor, outbox, engine, timeEntries, photos, notes, stageNotes, signature, voiceReport, finance, customers, inventory, equipment, jobBilling, approvals, schedule, jobs, backflow, settings, variations, truckLoads, backflowReports };
+  return { clearLocalWorkFor, outbox, engine, timeEntries, nonJobTime, photos, notes, stageNotes, signature, voiceReport, finance, customers, inventory, equipment, jobBilling, approvals, schedule, jobs, backflow, settings, variations, truckLoads, backflowReports };
 }

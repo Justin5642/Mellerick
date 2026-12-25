@@ -607,6 +607,21 @@ const time_entries = new Table({
   },
 });
 
+// 0145 (draft — added by hand; regenerate after applying): tech_non_job_time, own rows.
+const non_job_time = new Table({
+  // id (text) is implicit
+  staff_id: column.text,
+  code: column.text,
+  clock_in: column.text,
+  clock_out: column.text,
+  notes: column.text,
+  created_at: column.text,
+}, {
+  indexes: {
+    staff: ['staff_id'],
+  },
+});
+
 const variation_types = new Table({
   // id (text) is implicit
   name: column.text,
@@ -634,6 +649,7 @@ export const AppSchema = new Schema({
   job_stage_notes,
   job_variations,
   jobs,
+  non_job_time,
   po_cost_centers,
   pricing_items,
   profiles,

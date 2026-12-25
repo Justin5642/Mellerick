@@ -3740,6 +3740,7 @@ export type Database = {
           id: string
           is_active: boolean | null
           limited_access: boolean
+          is_director: boolean
           phone: string | null
           role: string
           updated_at: string | null
@@ -3753,6 +3754,7 @@ export type Database = {
           id: string
           is_active?: boolean | null
           limited_access?: boolean
+          is_director?: boolean
           phone?: string | null
           role: string
           updated_at?: string | null
@@ -3766,6 +3768,7 @@ export type Database = {
           id?: string
           is_active?: boolean | null
           limited_access?: boolean
+          is_director?: boolean
           phone?: string | null
           role?: string
           updated_at?: string | null
@@ -5218,6 +5221,307 @@ export type Database = {
         }
         Relationships: []
       }
+      // 0145 (draft — added by hand; regenerate after applying).
+      hours_gap_director_settings: {
+        Row: {
+          id: boolean
+          on_cost_pct: number
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          on_cost_pct?: number
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          on_cost_pct?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      hours_gap_emails: {
+        Row: {
+          period_start: string
+          sent_at: string
+        }
+        Insert: {
+          period_start: string
+          sent_at?: string
+        }
+        Update: {
+          period_start?: string
+          sent_at?: string
+        }
+        Relationships: []
+      }
+      hours_gap_settings: {
+        Row: {
+          id: boolean
+          flag_pct: number
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          flag_pct?: number
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          flag_pct?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      hours_gap_state: {
+        Row: {
+          id: boolean
+          last_error: string | null
+          last_ok_at: string | null
+          last_sync_at: string | null
+        }
+        Insert: {
+          id?: boolean
+          last_error?: string | null
+          last_ok_at?: string | null
+          last_sync_at?: string | null
+        }
+        Update: {
+          id?: boolean
+          last_error?: string | null
+          last_ok_at?: string | null
+          last_sync_at?: string | null
+        }
+        Relationships: []
+      }
+      non_job_time: {
+        Row: {
+          clock_in: string
+          clock_out: string | null
+          code: string
+          created_at: string
+          id: string
+          notes: string | null
+          staff_id: string
+        }
+        Insert: {
+          clock_in?: string
+          clock_out?: string | null
+          code: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          staff_id: string
+        }
+        Update: {
+          clock_in?: string
+          clock_out?: string | null
+          code?: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          staff_id?: string
+        }
+        Relationships: []
+      }
+      time_entry_edits: {
+        Row: {
+          action: string
+          after: Json | null
+          before: Json
+          edited_at: string
+          edited_by: string | null
+          id: number
+          row_id: string
+          staff_id: string | null
+          table_name: string
+        }
+        Insert: {
+          action: string
+          after?: Json | null
+          before: Json
+          edited_at?: string
+          edited_by?: string | null
+          id?: number
+          row_id: string
+          staff_id?: string | null
+          table_name: string
+        }
+        Update: {
+          action?: string
+          after?: Json | null
+          before?: Json
+          edited_at?: string
+          edited_by?: string | null
+          id?: number
+          row_id?: string
+          staff_id?: string | null
+          table_name?: string
+        }
+        Relationships: []
+      }
+      xero_pay_calendars: {
+        Row: {
+          calendar_type: string
+          id: string
+          name: string | null
+          start_date: string
+          synced_at: string
+        }
+        Insert: {
+          calendar_type: string
+          id: string
+          name?: string | null
+          start_date: string
+          synced_at?: string
+        }
+        Update: {
+          calendar_type?: string
+          id?: string
+          name?: string | null
+          start_date?: string
+          synced_at?: string
+        }
+        Relationships: []
+      }
+      xero_pay_runs: {
+        Row: {
+          calendar_id: string | null
+          id: string
+          payslips_listed: boolean
+          period_end: string
+          period_start: string
+          status: string
+          synced_at: string
+        }
+        Insert: {
+          calendar_id?: string | null
+          id: string
+          payslips_listed?: boolean
+          period_end: string
+          period_start: string
+          status: string
+          synced_at?: string
+        }
+        Update: {
+          calendar_id?: string | null
+          id?: string
+          payslips_listed?: boolean
+          period_end?: string
+          period_start?: string
+          status?: string
+          synced_at?: string
+        }
+        Relationships: []
+      }
+      xero_payroll_employees: {
+        Row: {
+          calendar_id: string | null
+          email: string | null
+          first_name: string | null
+          id: string
+          is_current: boolean
+          last_name: string | null
+          match_how: string | null
+          staff_id: string | null
+          synced_at: string
+        }
+        Insert: {
+          calendar_id?: string | null
+          email?: string | null
+          first_name?: string | null
+          id: string
+          is_current?: boolean
+          last_name?: string | null
+          match_how?: string | null
+          staff_id?: string | null
+          synced_at?: string
+        }
+        Update: {
+          calendar_id?: string | null
+          email?: string | null
+          first_name?: string | null
+          id?: string
+          is_current?: boolean
+          last_name?: string | null
+          match_how?: string | null
+          staff_id?: string | null
+          synced_at?: string
+        }
+        Relationships: []
+      }
+      xero_payslip_hours: {
+        Row: {
+          fetched: boolean
+          holiday_hours: number
+          leave_hours: number
+          other_hours: number
+          pay_run_id: string
+          payslip_id: string
+          synced_at: string
+          work_hours: number
+          xero_employee_id: string
+        }
+        Insert: {
+          fetched?: boolean
+          holiday_hours?: number
+          leave_hours?: number
+          other_hours?: number
+          pay_run_id: string
+          payslip_id: string
+          synced_at?: string
+          work_hours?: number
+          xero_employee_id: string
+        }
+        Update: {
+          fetched?: boolean
+          holiday_hours?: number
+          leave_hours?: number
+          other_hours?: number
+          pay_run_id?: string
+          payslip_id?: string
+          synced_at?: string
+          work_hours?: number
+          xero_employee_id?: string
+        }
+        Relationships: []
+      }
+      xero_timesheet_hours: {
+        Row: {
+          holiday_hours: number
+          leave_hours: number
+          other_hours: number
+          status: string
+          synced_at: string
+          timesheet_id: string
+          work_date: string
+          work_hours: number
+          xero_employee_id: string
+        }
+        Insert: {
+          holiday_hours?: number
+          leave_hours?: number
+          other_hours?: number
+          status: string
+          synced_at?: string
+          timesheet_id: string
+          work_date: string
+          work_hours?: number
+          xero_employee_id: string
+        }
+        Update: {
+          holiday_hours?: number
+          leave_hours?: number
+          other_hours?: number
+          status?: string
+          synced_at?: string
+          timesheet_id?: string
+          work_date?: string
+          work_hours?: number
+          xero_employee_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       job_variations_public: {
@@ -5496,6 +5800,15 @@ export type Database = {
         Returns: boolean
       }
       user_can_manage_job: { Args: { job_id_text: string }; Returns: boolean }
+      // 0145 (draft — added by hand).
+      is_director_caller: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      hours_gap_costs: {
+        Args: Record<PropertyKey, never>
+        Returns: { staff_id: string; hourly: number; on_cost_pct: number }[]
+      }
       schedule_leave: {
         Args: { p_from: string; p_to: string }
         Returns: {
