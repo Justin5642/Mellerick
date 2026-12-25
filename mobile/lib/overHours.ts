@@ -31,6 +31,8 @@ export interface OverHoursEntry {
   entry_type?: string | null;
   /** Variation time (0120 (draft)): never counts toward the stage's or the job's allowed hours. */
   variation_id?: string | null;
+  /** Extra work time (0144 (draft)): never counts either — the office decides how it is charged. */
+  extra_work_id?: string | null;
 }
 
 export interface LineHours {
@@ -79,9 +81,9 @@ export function formatOverHours(hours: number): string {
   return `${roundHours(hours)} h`;
 }
 
-/** The hours one entry counts for: travel and variation time 0, closed its hours, open the time since clock_in. */
+/** The hours one entry counts for: travel, variation and extra work time 0, closed its hours, open the time since clock_in. */
 export function entryUsedHours(entry: OverHoursEntry, nowMs: number): number {
-  if (entry.entry_type === "travel" || entry.variation_id) return 0;
+  if (entry.entry_type === "travel" || entry.variation_id || entry.extra_work_id) return 0;
   if (entry.clock_out) return Math.max(0, num(entry.hours));
   if (!entry.clock_in) return 0;
   const live = (nowMs - new Date(entry.clock_in).getTime()) / 3_600_000;

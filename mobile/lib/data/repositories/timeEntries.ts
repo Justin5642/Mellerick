@@ -148,6 +148,11 @@ export class TimeEntriesRepository {
      * the stage's.
      */
     variationId?: string | null;
+    /**
+     * Time on extra work (0144, draft) — Start on the Extra work screen. Sent
+     * only when set; the gateway drops it on a database without the column.
+     */
+    extraWorkId?: string | null;
     /** An operation this clock-on must wait for — a NEW variation's insert, or the clock-off it follows. */
     dependsOn?: string | null;
   }): Promise<string> {
@@ -162,6 +167,7 @@ export class TimeEntriesRepository {
         auto_clocked: input.autoClocked ?? false,
         cost_center_id: input.costCenterId ?? null,
         ...(input.variationId ? { variation_id: input.variationId } : {}),
+        ...(input.extraWorkId ? { extra_work_id: input.extraWorkId } : {}),
         // Where the phone was (0092) — only when known.
         ...fixColumns("clock_in", input.fix),
       },
@@ -184,14 +190,26 @@ export class TimeEntriesRepository {
   }
 
   /** clockOut, handing back the operation id (a switch's next steps wait for it). */
-  async clockOutOp(input: { entryId: string; clockInIso: string; fix?: ClockFix | null; atIso?: string }): Promise<string> {
+  async clockOutOp(input: {
+    entryId: string;
+    clockInIso: string;
+    fix?: ClockFix | null;
+    atIso?: string;
+    /** An operation to wait for (extra work's Start: the entry's own insert). */
+    dependsOn?: string | null;
+  }): Promise<string> {
     const clockOutIso = notAfterNow(input.atIso, this.time.nowIso());
     assertClosable(input.clockInIso, clockOutIso);
-    const opId = await this.enqueueWrite(input.entryId, "update", {
-      clock_out: clockOutIso,
-      hours: hoursBetween(input.clockInIso, clockOutIso),
-      ...fixColumns("clock_out", input.fix),
-    });
+    const opId = await this.enqueueWrite(
+      input.entryId,
+      "update",
+      {
+        clock_out: clockOutIso,
+        hours: hoursBetween(input.clockInIso, clockOutIso),
+        ...fixColumns("clock_out", input.fix),
+      },
+      input.dependsOn ?? null
+    );
     await this.enqueueBillingSync(input.entryId, opId);
     return opId;
   }

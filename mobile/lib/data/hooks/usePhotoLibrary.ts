@@ -20,6 +20,8 @@ export interface PhotoLibrary {
     vendorOrderId?: string;
     caption?: string;
     folder?: string | null;
+    extraWorkId?: string | null;
+    dependsOn?: string | null;
   }): Promise<{ id: string; storagePath: string; localUri: string; synced: boolean }>;
   deletePhoto(input: { id: string; storagePath: string }): Promise<{ synced: boolean }>;
   movePhoto(input: { id: string; folder: string | null }): Promise<{ synced: boolean }>;
@@ -41,6 +43,8 @@ export function usePhotoLibrary(): PhotoLibrary {
       vendorOrderId: input.vendorOrderId,
       caption: input.caption,
       folder: input.folder,
+      extraWorkId: input.extraWorkId,
+      dependsOn: input.dependsOn,
     });
     return { id, storagePath, localUri, synced: await flush() };
   }, [layer, flush]);

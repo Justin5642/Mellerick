@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/auth/viewer";
 import { notFound } from "next/navigation";
 import { JobDetailClient } from "@/components/job/job-detail-client";
-import { TIME_ENTRY_SELECT_WITH_STAFF, TIME_ENTRY_SELECT_WITH_STAFF_AND_VARIATION, withVariationFallback } from "@/lib/time-entry-columns";
+import { TIME_ENTRY_SELECT_WITH_STAFF, TIME_ENTRY_SELECT_WITH_STAFF_AND_EXTRA_WORK, TIME_ENTRY_SELECT_WITH_STAFF_AND_VARIATION, withVariationFallback } from "@/lib/time-entry-columns";
 import { sumAllocatedHours } from "@/lib/hours-scoreboard";
 import { loadJobBookings } from "@/lib/bookings";
 import { loadScheduleLeave } from "@/lib/staff-leave-data";
@@ -135,7 +135,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     // whole query (PGRST201) — naming the exact FK fixes it (see
     // app/dashboard/page.tsx for the same class of bug on "jobs").
     // With 0120 (draft)'s variation_id (time against a variation); a database without
-    // it is read without, and every entry is then the stage's.
+    // it is read without, and every entry is then the stage's. Also 0144 (draft)'s
+    // extra_work_id (extra work time, kept out of the stage's hours).
     withVariationFallback(
       (cols) =>
         supabase
@@ -143,7 +144,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           .select(cols as typeof TIME_ENTRY_SELECT_WITH_STAFF)
           .eq("job_id", id)
           .order("clock_in", { ascending: false }),
-      { withVariation: TIME_ENTRY_SELECT_WITH_STAFF_AND_VARIATION, without: TIME_ENTRY_SELECT_WITH_STAFF }
+      { withExtraWork: TIME_ENTRY_SELECT_WITH_STAFF_AND_EXTRA_WORK, withVariation: TIME_ENTRY_SELECT_WITH_STAFF_AND_VARIATION, without: TIME_ENTRY_SELECT_WITH_STAFF }
     ),
     supabase.from("job_variations").select("*, variation_types(name), profiles!job_variations_logged_by_fkey(full_name)").eq("job_id", id).order("created_at", { ascending: false }),
     supabase.from("job_expenses").select("*").eq("job_id", id).order("created_at", { ascending: false }),

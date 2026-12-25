@@ -93,6 +93,7 @@ interface TimeEntryForAgg {
   entry_type?: "work" | "travel";
   clock_in?: string | null;
   variation_id?: string | null;
+  extra_work_id?: string | null;
 }
 
 interface Props {
@@ -780,7 +781,7 @@ export function JobPO({ jobId, jobNumber, customerName, site, pos: initialPos, t
   const allLines = pos.flatMap((p) => p.po_cost_centers ?? []);
   const stageHours = summariseStageHours(
     allLines.map((l) => ({ id: l.id, name: l.name, cost_centre_id: l.cost_centre_id ?? null, allocated_hours: l.allocated_hours, completed_at: l.completed_at ?? null })),
-    timeEntries.map((t) => ({ cost_center_id: t.cost_center_id, hours: t.hours, clock_in: t.clock_in ?? null, entry_type: t.entry_type ?? null, variation_id: t.variation_id ?? null })),
+    timeEntries.map((t) => ({ cost_center_id: t.cost_center_id, hours: t.hours, clock_in: t.clock_in ?? null, entry_type: t.entry_type ?? null, variation_id: t.variation_id ?? null, extra_work_id: t.extra_work_id ?? null })),
   );
   const hoursByCostCenter: Record<string, number> = {};
   for (const [id, h] of Object.entries(stageHours.byLine)) hoursByCostCenter[id] = h.stageHours + h.repairHours;

@@ -7,6 +7,7 @@ import { VoiceReportRecorder } from "./voice-report";
 import { useSignoff } from "../../lib/data/hooks/useSignoff";
 import { readCachedProfile } from "../../lib/profileCache";
 import { FinishForToday } from "./finish-for-today";
+import { useExtraWorkFinishProblem } from "../../lib/data/hooks/useExtraWork";
 import { loadJobStages, type JobStageStatus } from "../../lib/jobStages";
 import { getOpenWorkEntryOnJob } from "../../lib/data/reads/clock";
 import { businessTodayKey } from "../../lib/scheduleDisplay";
@@ -106,6 +107,9 @@ export function JobSignatureTab({
   const [mode, setMode] = useState<SignoffMode>("technician");
   const [step, setStep] = useState<Step>(multiDay ? "today" : "complete");
   const signoff = useSignoff();
+  // Extra work not yet sent to the office blocks both Finish for today and
+  // Stage / job complete (0144, draft). Clock-off is never blocked.
+  const extraWorkProblem = useExtraWorkFinishProblem(jobId, currentUserId);
   const [stages, setStages] = useState<JobStageStatus[] | null>(null);
   const [stagesError, setStagesError] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
@@ -170,6 +174,7 @@ export function JobSignatureTab({
 
   /** Why finishing for today can't go yet, or null. */
   function todayBlock(): string | null {
+    if (extraWorkProblem) return extraWorkProblem;
     const camera = cameraReportBlock(cameraKnown, cameraStagesAmong(finishStages, [openCc, ...bookedToday]).map((st) => st.name ?? "Camera inspection"));
     if (camera) return camera;
     return repairNeeded ? repairReportProblem({ note: repairNote, photosToday: photosToday + photosWaiting }) : null;
@@ -177,6 +182,7 @@ export function JobSignatureTab({
 
   /** Why completing these stages (or the job) can't go yet, or null. */
   function completeBlock(): string | null {
+    if (extraWorkProblem) return extraWorkProblem;
     const ids = perStage ? [...picked] : openStages(stages).map((st) => st.id);
     const camera = cameraReportBlock(cameraKnown, cameraStagesAmong(finishStages, ids).map((st) => st.name ?? "Camera inspection"));
     if (camera) return camera;

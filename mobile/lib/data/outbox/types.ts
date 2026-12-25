@@ -28,7 +28,10 @@ export type Aggregate =
   | "job_expense"
   // job_bookings (0079 yet): plain id-keyed rows, so
   // the ordinary insert / update / delete replay applies unchanged.
-  | "job_booking";
+  | "job_booking"
+  // Extra work (0144, draft): the crew's entries and the materials they used.
+  | "extra_work_entry"
+  | "extra_work_material";
 
 // "upload" uploads the attachment to Storage and writes NO metadata row — used
 // when a server-side route (not the client) later writes the row from the object
@@ -117,7 +120,12 @@ export type SideEffectKind =
   // A backflow test from the photo of its signed report (14 Dec 2026): a
   // multipart POST of the staged photo + the form to /api/backflow/reports,
   // idempotent on the phone's testId. The photo is payload.photoKey.
-  | "backflow-report";
+  | "backflow-report"
+  // A docket photo for extra work (0144, draft): it shows prices, so it is a
+  // money document and never a job photo. Multipart POST of the staged photo
+  // to /api/jobs/<job>/extra-work/<entry>/docket, idempotent on the phone's
+  // materialId; the server files it and adds the material row.
+  | "extra-work-docket";
 
 export interface SideEffectOperation {
   kind: "side_effect";

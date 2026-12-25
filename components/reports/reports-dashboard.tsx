@@ -15,7 +15,7 @@ const StatusPieChart = dynamic(() => import("./reports-charts").then((m) => m.St
   ssr: false,
   loading: chartLoading,
 });
-import { DollarSign, TrendingUp, AlertTriangle, Target, Briefcase, Users, HeartPulse, Truck, Construction, Clock, Receipt } from "lucide-react";
+import { DollarSign, TrendingUp, AlertTriangle, Target, Briefcase, Users, HeartPulse, Truck, Construction, Clock, Receipt, Hammer } from "lucide-react";
 import { jobStatusChartColors, quoteStatusChartColors } from "@/lib/badge-colors";
 
 function money(n: number) {
@@ -114,6 +114,12 @@ export function ReportsDashboard({
             className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             <AlertTriangle className="w-4 h-4 text-blue-600" /> Mistakes
+          </Link>
+          <Link
+            href="/dashboard/reports/extra-work"
+            className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <Hammer className="w-4 h-4 text-blue-600" /> Extra work
           </Link>
           <Link
             href="/dashboard/reports/time-log"

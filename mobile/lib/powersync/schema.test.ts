@@ -60,6 +60,10 @@ describe("technician streams", () => {
       "backflow_devices",
       "backflow_tests",
       "customers",
+      // 0144 (draft): the crew's extra work — no money column on any of them.
+      "extra_work_entries",
+      "extra_work_material_options",
+      "extra_work_materials",
       "job_assignments",
       "job_bookings",
       "job_notes",

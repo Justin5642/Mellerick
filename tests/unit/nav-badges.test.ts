@@ -37,9 +37,9 @@ function fakeDb(counts: Record<string, { count: number | null; error: unknown }>
         head = !!opts?.head;
         return chain;
       };
-      for (const m of ["eq", "order", "limit"]) chain[m] = () => chain;
+      for (const m of ["eq", "order", "limit", "is", "in"]) chain[m] = () => chain;
       chain.then = (res: (v: unknown) => unknown) =>
-        Promise.resolve(head ? counts[table] : { data: devices, error: devices ? null : { message: "no" } }).then(res);
+        Promise.resolve(head ? counts[table] ?? { count: null, error: { code: "42P01", message: "missing" } } : { data: devices, error: devices ? null : { message: "no" } }).then(res);
       return chain;
     },
   };
@@ -52,6 +52,10 @@ describe("loadNavBadges", () => {
     expect(b["/dashboard/approvals"]).toBe(5);
     expect(b["/dashboard/invoices"]).toBeNull();
     expect(b["/dashboard/backflow"]).toBe(0);
+  });
+  it("adds extra work waiting on the office (0144); none before it", async () => {
+    const db = fakeDb({ jobs: { count: 1, error: null }, job_variations: { count: 1, error: null }, invoices: { count: 0, error: null }, extra_work_entries: { count: 4, error: null } }, []);
+    expect((await loadNavBadges(db as never))["/dashboard/approvals"]).toBe(6);
   });
   it("selects no money column", async () => {
     const db = fakeDb({ jobs: { count: 0, error: null }, job_variations: { count: 0, error: null }, invoices: { count: 0, error: null } }, []);

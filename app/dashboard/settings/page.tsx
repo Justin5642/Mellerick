@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, XCircle, ExternalLink, CalendarDays, Wrench, Layers, Truck, AlertTriangle, ClipboardList } from "lucide-react";
+import { CheckCircle2, XCircle, ExternalLink, CalendarDays, Wrench, Layers, Truck, AlertTriangle, ClipboardList, Hammer } from "lucide-react";
 import Link from "next/link";
 import { XeroExpenseAccountCode } from "@/components/settings/xero-expense-account-code";
 import { XeroSalesAccountCode } from "@/components/settings/xero-sales-account-code";
@@ -314,6 +314,25 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <Link href="/dashboard/settings/mistake-categories">
             <Button variant="outline" className="gap-2">
               <ExternalLink className="w-4 h-4" /> Manage Mistake Categories
+            </Button>
+          </Link>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Hammer className="w-4 h-4 text-blue-600" />
+              Extra work materials
+            </CardTitle>
+            <CardDescription className="mt-1">The short list the crew pick from when they record materials used on extra work</CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Link href="/dashboard/settings/extra-work-materials">
+            <Button variant="outline" className="gap-2">
+              <ExternalLink className="w-4 h-4" /> Manage Extra Work Materials
             </Button>
           </Link>
         </CardContent>

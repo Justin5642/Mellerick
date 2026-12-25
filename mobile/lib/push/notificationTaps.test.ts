@@ -38,3 +38,21 @@ describe("routeForNotification", () => {
     expect(routeForNotification({ jobId: "../settings" })).toBeNull();
   });
 });
+
+describe("extra work pushes (0144)", () => {
+  const jobId = "3f1c2a9e-1b2c-4d5e-8f90-1234567890ab";
+  const entryId = "9a8b7c6d-1b2c-4d5e-8f90-1234567890ab";
+
+  it("opens the entry the office replied to", () => {
+    expect(routeForNotification({ type: "extra_work_reply", jobId, entryId })).toBe(`/job/${jobId}/extra-work?entry=${entryId}`);
+  });
+
+  it("falls back to the job's Extra work list when the entry id is missing or bad", () => {
+    expect(routeForNotification({ type: "extra_work_reply", jobId })).toBe(`/job/${jobId}?tab=extrawork`);
+    expect(routeForNotification({ type: "extra_work_reply", jobId, entryId: "x&tab=pos" })).toBe(`/job/${jobId}?tab=extrawork`);
+  });
+
+  it("opens the job for an OK request (sent to the office)", () => {
+    expect(routeForNotification({ type: "extra_work_ok", jobId, entryId })).toBe(`/job/${jobId}`);
+  });
+});

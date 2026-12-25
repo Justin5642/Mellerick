@@ -47,18 +47,19 @@ export const SQL_JOB_IN_MIRROR = `
 /** Office/admin: every work entry on the job (RLS gives them all rows). */
 export const SQL_JOB_WORK_ENTRIES_ALL = `
   SELECT hours, clock_in, clock_out FROM time_entries
-  WHERE job_id = ? AND entry_type = 'work' AND variation_id IS NULL`;
+  WHERE job_id = ? AND entry_type = 'work' AND variation_id IS NULL AND extra_work_id IS NULL`;
 
 /** Technician: only their own — the same rows RLS returns them remotely. */
 export const SQL_JOB_WORK_ENTRIES_OWN = `
   SELECT hours, clock_in, clock_out FROM time_entries
-  WHERE job_id = ? AND entry_type = 'work' AND staff_id = ? AND variation_id IS NULL`;
+  WHERE job_id = ? AND entry_type = 'work' AND staff_id = ? AND variation_id IS NULL AND extra_work_id IS NULL`;
 
 interface RawEntry {
   hours: number | string | null;
   clock_in: string | null;
   clock_out: string | null;
   variation_id?: string | null;
+  extra_work_id?: string | null;
 }
 
 const mapEntry = (r: RawEntry): WorkTimeEntry => ({
@@ -90,10 +91,12 @@ export async function listJobWorkTimeEntries(jobId: string, userId: string | nul
   const remote = async (): Promise<WorkTimeEntry[]> => {
     const read = (columns: string) =>
       supabase.from("time_entries").select(columns).eq("job_id", jobId).eq("entry_type", "work");
-    let res = (await read("hours, clock_in, clock_out, variation_id")) as unknown as SupabaseResult<RawEntry[]>;
+    // Extra work time (0144, draft) is left out too; a database without it is read without.
+    let res = (await read("hours, clock_in, clock_out, variation_id, extra_work_id")) as unknown as SupabaseResult<RawEntry[]>;
+    if (res.error && /extra_work_id/.test(res.error.message ?? "")) res = (await read("hours, clock_in, clock_out, variation_id")) as unknown as SupabaseResult<RawEntry[]>;
     if (isMissingVariationColumn(res.error)) res = (await read("hours, clock_in, clock_out")) as unknown as SupabaseResult<RawEntry[]>;
     return unwrapRows(res, "listJobWorkTimeEntries")
-      .filter((r) => !r.variation_id)
+      .filter((r) => !r.variation_id && !r.extra_work_id)
       .map(mapEntry);
   };
   return fromLocalOr(async (db: LocalReads) => {

@@ -25,6 +25,8 @@ export interface StageEntry {
   clock_in: string | null;
   entry_type?: string | null;
   variation_id?: string | null;
+  /** Extra work time (0144 (draft)): never counts toward a stage either. */
+  extra_work_id?: string | null;
 }
 
 export interface StageHours {
@@ -62,7 +64,7 @@ export function summariseStageHours(
 
   for (const e of entries) {
     // Travel is tracked on its own; variation time is costed on its variation (0120).
-    if (!e.cost_center_id || e.entry_type === "travel" || e.variation_id) continue;
+    if (!e.cost_center_id || e.entry_type === "travel" || e.variation_id || e.extra_work_id) continue;
     const line = lineById.get(e.cost_center_id);
     if (!line) continue;
     const h = Math.max(0, num(e.hours));

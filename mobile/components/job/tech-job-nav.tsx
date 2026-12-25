@@ -1,8 +1,8 @@
 // The technician's job screen navigation (UX audit, Dec 2026). Eleven tabs in
 // a sideways-scrolling strip were too many to find on site, in gloves. A
 // technician now gets:
-//   Today   — four big buttons (Clock, Photo, Note, Finish) above the Overview
-//   Extras  — Day Works, Orders, Variations, Mistakes
+//   Today   — big buttons (Clock, Photo, Note, Finish, Extra work) above the Overview
+//   Extras  — Day Works, Orders, Extra work (or Variations until 0144, a draft not applied yet, is in), Mistakes
 //   All     — every section, for the rest (Time, Documents, …)
 // Office and admin keep the full tab strip. Which sections exist is still
 // decided by the job screen (on the job, view-only, role) — this only lays
@@ -18,7 +18,7 @@ export interface NavSection<K extends string = string> {
 }
 
 /** Grouped under "Extras" for technicians. */
-export const EXTRAS_KEYS = new Set(["dayworks", "orders", "variations", "mistakes"]);
+export const EXTRAS_KEYS = new Set(["dayworks", "orders", "variations", "extrawork", "mistakes"]);
 
 /** Which top-level button lights up for a section. */
 export function techNavGroup(key: string): "today" | "extras" | "all" {
@@ -122,18 +122,21 @@ export function TechNavMenu<K extends string>({
   );
 }
 
-export type TodayAction = "clock" | "photo" | "note" | "finish";
+export type TodayAction = "clock" | "photo" | "note" | "finish" | "extra";
 
-/** The four big buttons on a technician's Today home. */
+/** The big buttons on a technician's Today home. */
 export function TodayActions({
   clockedOn,
   onAction,
   canFinish,
   photoNote = null,
+  extraWork = false,
 }: {
   clockedOn: boolean;
   onAction: (a: TodayAction) => void;
   canFinish: boolean;
+  /** Show the Extra work button (0144, draft — switched on, on the job). */
+  extraWork?: boolean;
   /** "2 waiting to upload" under the Photo button, or null. */
   photoNote?: string | null;
 }) {
@@ -142,6 +145,7 @@ export function TodayActions({
     { key: "photo", label: "Photo", icon: "camera-outline", note: photoNote },
     { key: "note", label: "Note", icon: "create-outline" },
     ...(canFinish ? [{ key: "finish" as const, label: "Finish", icon: "checkmark-done-outline" as const }] : []),
+    ...(extraWork ? [{ key: "extra" as const, label: "Extra work", icon: "add-circle-outline" as const }] : []),
   ];
   return (
     <View style={styles.grid}>

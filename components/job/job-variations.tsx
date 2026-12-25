@@ -25,6 +25,7 @@ import {
 } from "@/lib/variation-time";
 import { loadVariationLinks, type VariationLink } from "@/lib/variation-links";
 import { VariationCosts, type LinkableCost } from "@/components/job/variation-costs";
+import { VariationClientApproval } from "@/components/job/variation-client-approval";
 import { userMessage } from "@/lib/user-message";
 import { confirmDialog, confirmFromText } from "@/components/ui/confirm-dialog";
 
@@ -58,6 +59,13 @@ interface Variation {
   is_hourly?: boolean | null;
   /** 0140, a draft: the builder's PO number for this variation (office). Absent before 0140. */
   builder_po_number?: string | null;
+  /** 0144, a draft: the extra work this came from, the office's estimate and the client's written approval. Absent before 0144. */
+  extra_work_id?: string | null;
+  estimated_cost_ex_gst?: number | string | null;
+  client_approved_name?: string | null;
+  client_approved_at?: string | null;
+  client_approval_method?: string | null;
+  client_approval_doc_path?: string | null;
   variation_types?: { name: string } | null;
   profiles?: { full_name: string } | null;
 }
@@ -497,6 +505,13 @@ export function JobVariations({
                   />
                   <span className="text-slate-400">Used as the Customer PO when it&apos;s invoiced.</span>
                 </div>
+              )}
+
+              {canPrice && "client_approved_at" in v && (
+                <VariationClientApproval
+                  v={v}
+                  onSaved={(patch) => set(variations.map((x) => (x.id === v.id ? { ...x, ...patch } : x)))}
+                />
               )}
 
               {canPrice && linksReady && (

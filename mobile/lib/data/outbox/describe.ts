@@ -27,6 +27,8 @@ const TABLE_LABELS: Record<string, string> = {
   variation_types: "Variation type",
   quotes: "Quote",
   job_stage_notes: "Stage note",
+  extra_work_entries: "Extra work",
+  extra_work_materials: "Extra work material",
 };
 
 const EFFECT_LABELS: Record<string, string> = {
@@ -36,6 +38,7 @@ const EFFECT_LABELS: Record<string, string> = {
   "booking-cost-centre": "Setting the bookings' cost centre",
   "booking-missed": "\"Didn't make it\" on a booking",
   "cartage-load": "Logging a truck load",
+  "extra-work-docket": "Sending an extra work docket photo",
   "quote-po": "Adding the quote's purchase order",
   "return-request": "Asking the office for a return visit",
   "stage-complete": "Marking a stage complete",

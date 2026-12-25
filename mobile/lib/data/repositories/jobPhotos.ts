@@ -21,6 +21,10 @@ export interface AddPhotoInput {
   caption?: string;
   /** The photo's folder (0116, drafted — lib/documentFolders.ts); absent/null = Other. */
   folder?: string | null;
+  /** The extra work a before / after photo is for (0144, draft). */
+  extraWorkId?: string | null;
+  /** An operation the photo must wait for (the extra work entry's insert — the photo references it). */
+  dependsOn?: string | null;
 }
 
 // Offline-first write path for job photos. An add enqueues a single durable
@@ -62,7 +66,10 @@ export class JobPhotosRepository {
         // Only when filed: a photo under Other never names the column, and
         // the gateway drops it on a database without 0116 (optionalColumns).
         ...(input.folder ? { folder: input.folder } : {}),
+        // Only on an extra work photo; dropped by the gateway before 0144.
+        ...(input.extraWorkId ? { extra_work_id: input.extraWorkId } : {}),
       },
+      ...(input.dependsOn ? { dependsOn: input.dependsOn } : {}),
       status: "pending",
       attempts: 0,
       nextAttemptAt: 0,

@@ -9,6 +9,8 @@ import { offerSitePinAfterClockOn } from "../../lib/sitePinOffer";
 import { currentFix } from "../../lib/clockFix";
 import { type BookingWindow } from "../../lib/bookings";
 import { useClockOnTarget } from "./clock-on-stage-picker";
+import { useRole } from "../../design/guards/useRole";
+import { useExtraWorkEnabled } from "../../lib/data/hooks/useExtraWork";
 import { loadSupplierOrders } from "../../lib/supplierOrders";
 import { todaySteps, type StepKey, type TodayStep } from "../../lib/todaySteps";
 
@@ -61,7 +63,10 @@ export function JobTodayCard({
   autoClockOn?: boolean;
 }) {
   const timeClock = useTimeClock();
-  const { chooseClockOn, sheet: stageSheet } = useClockOnTarget(jobId, currentUserId);
+  const role = useRole();
+  // Extra work (0144, draft) replaces variations for technicians.
+  const hideVariations = useExtraWorkEnabled() === true && role !== "office" && role !== "admin";
+  const { chooseClockOn, sheet: stageSheet } = useClockOnTarget(jobId, currentUserId, { hideVariations });
   const [clockedInSince, setClockedInSince] = useState<string | null>(null);
   const [orders, setOrders] = useState<{ status: string; deliveredAt?: string | null }[] | null>(null);
   const [clocking, setClocking] = useState(false);

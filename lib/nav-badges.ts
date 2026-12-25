@@ -5,12 +5,15 @@
 //
 //   /dashboard/approvals  jobs completed and awaiting approval + variations
 //                         pending approval (the Approvals page's two lists)
+//                         + extra work waiting on the office (OK requests and
+//                         entries not yet decided, 0144 — a draft; 0 before it)
 //   /dashboard/invoices   invoices with status "overdue" (the dashboard's card)
 //   /dashboard/backflow   active devices overdue or due within the due-soon
 //                         window (lib/backflow.ts — the dashboard's rule)
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { computeNextDueDate, getDueStatus } from "./backflow";
+import { countExtraWorkWaiting } from "./extra-work-office";
 
 export type NavBadges = Partial<Record<"/dashboard/approvals" | "/dashboard/invoices" | "/dashboard/backflow", number | null>>;
 
@@ -34,7 +37,7 @@ export function backflowDueCount(devices: readonly { test_frequency_months: unkn
 
 export async function loadNavBadges(db: SupabaseClient): Promise<NavBadges> {
   const ok = (r: Count) => (r.error ? null : r.count ?? 0);
-  const [jobs, variations, overdue, devices] = await Promise.all([
+  const [jobs, variations, overdue, devices, extraWork] = await Promise.all([
     db.from("jobs").select("id", { count: "exact", head: true }).eq("status", "completed").eq("admin_status", "pending") as unknown as Promise<Count>,
     db.from("job_variations").select("id", { count: "exact", head: true }).eq("status", "pending_approval") as unknown as Promise<Count>,
     db.from("invoices").select("id", { count: "exact", head: true }).eq("status", "overdue") as unknown as Promise<Count>,
@@ -45,11 +48,12 @@ export async function loadNavBadges(db: SupabaseClient): Promise<NavBadges> {
       .eq("backflow_tests.result", "pass")
       .order("test_date", { referencedTable: "backflow_tests", ascending: false })
       .limit(1, { referencedTable: "backflow_tests" }) as unknown as Promise<{ data: { test_frequency_months: unknown; backflow_tests: { test_date: string | null }[] }[] | null; error: unknown }>,
+    countExtraWorkWaiting(db),
   ]);
   const j = ok(jobs);
   const v = ok(variations);
   return {
-    "/dashboard/approvals": j === null || v === null ? null : j + v,
+    "/dashboard/approvals": j === null || v === null ? null : j + v + (extraWork ?? 0),
     "/dashboard/invoices": ok(overdue),
     "/dashboard/backflow": devices.error ? null : backflowDueCount(devices.data ?? []),
   };

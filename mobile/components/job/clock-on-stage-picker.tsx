@@ -97,7 +97,14 @@ type Key = string;
  */
 export function useClockOnTarget(
   jobId: string,
-  currentUserId: string
+  currentUserId: string,
+  /**
+   * Extra work is switched on (0144, draft) and this is a technician: no
+   * variations here — no "+ New variation", no list, no switching. Extra work
+   * (its own Start / Finish) replaces it. A booking the office put on a
+   * variation (0140) still opens on it, named only by the item's name.
+   */
+  opts: { hideVariations?: boolean } = {}
 ): {
   chooseClockOn: (
     myBookings: (BookingWindow & { variation_id?: string | null })[] | null | undefined,
@@ -109,6 +116,7 @@ export function useClockOnTarget(
   variations: ClockVariation[] | null;
   sheet: ReactNode;
 } {
+  const hideVariations = !!opts.hideVariations;
   const stagesRef = useRef<ClockStage[] | null>(null);
   const [variations, setVariations] = useState<ClockVariation[] | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -153,7 +161,7 @@ export function useClockOnTarget(
       ]);
       if (fresh) stagesRef.current = fresh;
       const stages = stagesRef.current;
-      const openVars = openClockVariations(freshVariations ?? variations);
+      const allOpenVars = openClockVariations(freshVariations ?? variations);
       const choice = manualClockOnCostCentre(myBookings, Date.now(), scheduledCostCenterId, stages);
       // Back for repairs (Justin, 2 Dec 2026): finished stages are offered as
       // "Repairs — …". Time on a stage after it was finished is repairs — it
@@ -164,7 +172,8 @@ export function useClockOnTarget(
       const mustAskRepairs = choice.kind === "use" && choice.costCenterId === null && repairOptions.length > 0;
       // Booked for a variation (0140, a draft): the sheet opens on it, so the time goes
       // there unless they say otherwise.
-      const bookedVariation = bookedVariationAt(myBookings, Date.now(), openVars.map((v) => v.id));
+      const bookedVariation = bookedVariationAt(myBookings, Date.now(), allOpenVars.map((v) => v.id));
+      const openVars = hideVariations ? allOpenVars.filter((v) => v.id === bookedVariation) : allOpenVars;
       if (bookedVariation) {
         return open(
           {
@@ -191,7 +200,7 @@ export function useClockOnTarget(
         preselect
       );
     },
-    [jobId, readVariations, variations, open]
+    [jobId, readVariations, variations, open, hideVariations]
   );
 
   const chooseSwitch = useCallback(
@@ -328,12 +337,23 @@ export function useClockOnTarget(
           <View style={styles.list}>{pending.repairOptions.map((s) => radio(`repair:${s.id}`, `Repairs — ${startStageLabel(s)}`))}</View>
         </>
       )}
-      <Text style={styles.section}>Extra work — a variation</Text>
-      <Text style={styles.hint}>Hit rock or something not in the job? Time on a variation doesn&apos;t count toward the stage&apos;s hours.</Text>
-      <View style={styles.list}>
-        {(pending?.variations ?? []).map((v) => radio(`var:${v.id}`, `${v.name}${v.status === "pending_approval" ? " (waiting for the office)" : ""}`))}
-        {radio("new", "+ New variation (e.g. hit rock)", "add-circle-outline")}
-      </View>
+      {hideVariations ? (
+        (pending?.variations ?? []).length > 0 ? (
+          <>
+            <Text style={styles.section}>What the office booked you on</Text>
+            <View style={styles.list}>{(pending?.variations ?? []).map((v) => radio(`var:${v.id}`, v.name))}</View>
+          </>
+        ) : null
+      ) : (
+        <>
+          <Text style={styles.section}>Extra work — a variation</Text>
+          <Text style={styles.hint}>Hit rock or something not in the job? Time on a variation doesn&apos;t count toward the stage&apos;s hours.</Text>
+          <View style={styles.list}>
+            {(pending?.variations ?? []).map((v) => radio(`var:${v.id}`, `${v.name}${v.status === "pending_approval" ? " (waiting for the office)" : ""}`))}
+            {radio("new", "+ New variation (e.g. hit rock)", "add-circle-outline")}
+          </View>
+        </>
+      )}
       {picked === "new" && (
         <View style={styles.newForm}>
           <TextInput style={styles.input} value={newName} onChangeText={setNewName} placeholder="What is it? e.g. Hit rock" maxLength={120} />
