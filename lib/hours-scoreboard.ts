@@ -20,6 +20,8 @@ export interface ScoreboardTimeEntry {
   entry_type?: string | null;
   /** Variation time (0120 (draft)) — priced on the variation, so it never eats into the allocation. */
   variation_id?: string | null;
+  /** Extra work time (0144 (draft)) — the office decides how it's charged; never the allocation. */
+  extra_work_id?: string | null;
 }
 
 export type ScoreboardTone = "green" | "orange" | "red";
@@ -53,8 +55,9 @@ export function computeHoursScoreboard(
   nowMs: number,
 ): HoursScoreboard {
   // Travel time is tracked separately and does not eat into the budget; nor
-  // does time against a variation (0120 (draft)), which is priced on its own.
-  const work = entries.filter((e) => e.entry_type !== "travel" && !e.variation_id);
+  // does time against a variation (0120 (draft)), which is priced on its own,
+  // nor extra work time (0144 (draft)).
+  const work = entries.filter((e) => e.entry_type !== "travel" && !e.variation_id && !e.extra_work_id);
   const closedHours = work
     .filter((e) => e.clock_out)
     .reduce((sum, e) => sum + (Number(e.hours) || 0), 0);

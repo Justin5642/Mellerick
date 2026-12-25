@@ -190,6 +190,8 @@ function RootNavigation() {
 
       {/* Shared across roles (reached from tech tabs and office Jobs/Dashboard). */}
       <Stack.Screen name="job/[id]" options={{ headerShown: true, title: "Job Details", headerRight: () => <HelpHeaderButton /> }} />
+      {/* Extra work (0144, draft): the crew's step-by-step flow. */}
+      <Stack.Screen name="job/[id]/extra-work" options={{ headerShown: true, title: "Extra work", headerRight: () => <HelpHeaderButton /> }} />
       {/* The driver's run sheet (their cartage bookings today) — technicians and office alike. */}
       <Stack.Screen name="run/today" options={{ headerShown: true, title: "Today's run", headerRight: () => <HelpHeaderButton /> }} />
       {/* Help: how-to topics (offline) and "Ask" (online) — every role. */}

@@ -237,9 +237,10 @@ export function JobDetailClient({ job, currentUserId, photos: initialPhotos, doc
   });
   // Only "work" entries count against the allocated-hours budget — travel
   // time between jobs is tracked separately and shouldn't eat into it.
-  // Nor does time against a variation (0120 (draft)) — it is priced on the variation.
+  // Nor does time against a variation (0120 (draft)) — it is priced on the variation —
+  // nor extra work time (0144 (draft)).
   const totalHoursLogged = timeEntries
-    .filter((e: any) => e.entry_type !== "travel" && !e.variation_id)
+    .filter((e: any) => e.entry_type !== "travel" && !e.variation_id && !e.extra_work_id)
     .reduce((sum: number, e: any) => sum + (e.hours ? Number(e.hours) : 0), 0);
 
   // Flat list of every cost centre (stage) across all POs on this job, so

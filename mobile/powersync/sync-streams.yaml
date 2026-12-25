@@ -235,7 +235,7 @@ streams:
   tech_job_photos:
     auto_subscribe: true
     query: |
-      SELECT id, job_id, storage_path, photo_type, uploaded_by, created_at, folder
+      SELECT id, job_id, storage_path, photo_type, uploaded_by, created_at, folder, extra_work_id
       FROM job_photos
       WHERE job_id IN (SELECT id FROM jobs WHERE sync_tech IS NOT false AND id IN (SELECT job_id FROM job_assignments WHERE staff_id = auth.user_id()))
 
@@ -263,7 +263,7 @@ streams:
   tech_time_entries:
     auto_subscribe: true
     query: |
-      SELECT id, job_id, staff_id, clock_in, clock_out, hours, entry_type, cost_center_id, notes, created_at, variation_id
+      SELECT id, job_id, staff_id, clock_in, clock_out, hours, entry_type, cost_center_id, notes, created_at, variation_id, extra_work_id
       FROM time_entries
       WHERE job_id IN (SELECT id FROM jobs WHERE sync_tech IS NOT false AND id IN (SELECT job_id FROM job_assignments WHERE staff_id = auth.user_id()))
 
@@ -275,6 +275,29 @@ streams:
              status, photo_storage_path, logged_by, logged_at
       FROM job_variations
       WHERE job_id IN (SELECT id FROM jobs WHERE sync_tech IS NOT false AND id IN (SELECT job_id FROM job_assignments WHERE staff_id = auth.user_id()))
+
+  # Extra work (0144, a draft, not applied yet — redeploy these streams only
+  # AFTER 0144 is applied). The crew's view: no outcome / decision columns, and
+  # no money column exists on either table. Materials leave out the docket
+  # photo path (a money document, hidden from technicians).
+  tech_extra_work_entries:
+    auto_subscribe: true
+    query: |
+      SELECT id, job_id, raised_by, status, note, started_at, finished_at, open_reason,
+             ok_requested_at, ok_answered_at, ok_reply_note, sent_at, created_at, updated_at
+      FROM extra_work_entries
+      WHERE job_id IN (SELECT id FROM jobs WHERE sync_tech IS NOT false AND id IN (SELECT job_id FROM job_assignments WHERE staff_id = auth.user_id()))
+
+  tech_extra_work_materials:
+    auto_subscribe: true
+    query: |
+      SELECT id, entry_id, job_id, option_id, name, quantity, unit, created_by, created_at
+      FROM extra_work_materials
+      WHERE job_id IN (SELECT id FROM jobs WHERE sync_tech IS NOT false AND id IN (SELECT job_id FROM job_assignments WHERE staff_id = auth.user_id()))
+
+  extra_work_material_options:
+    auto_subscribe: true
+    query: SELECT id, name, unit, sort_order, is_active FROM extra_work_material_options
 
   # ---- Office/admin: full business set (money allowed), ROLE-GATED -----------
   # Gate: JOIN the requesting user's profiles row; the stream only yields rows

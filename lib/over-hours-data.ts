@@ -21,6 +21,8 @@ export const OVER_HOURS_LINE_COLUMNS = "id, po_id, name, allocated_hours, comple
 export const OVER_HOURS_ENTRY_COLUMNS = "job_id, cost_center_id, hours, clock_in, clock_out, entry_type";
 /** With 0120 (draft)'s variation_id, so variation time is left out of the allowed hours. Read first; the list above is the fallback. */
 export const OVER_HOURS_ENTRY_COLUMNS_WITH_VARIATION = `${OVER_HOURS_ENTRY_COLUMNS}, variation_id`;
+/** Plus 0144 (draft)'s extra_work_id: extra work time is left out too. Read first of all. */
+export const OVER_HOURS_ENTRY_COLUMNS_WITH_EXTRA_WORK = `${OVER_HOURS_ENTRY_COLUMNS_WITH_VARIATION}, extra_work_id`;
 
 /** Ids per `.in()` request: uuids are 36 characters, so ~4 kB of URL. */
 export const OVER_HOURS_CHUNK = 100;
@@ -67,12 +69,18 @@ async function readIn<T>(
 }
 
 /**
- * Work entries for these jobs, with variation_id (0120 (draft)) — or, on a database
+ * Work entries for these jobs, with extra_work_id (0144 (draft)) and variation_id
+ * (0120 (draft)) — or, on a database
  * without it (42703 / PGRST204 naming the column), without it: every entry is
  * then the stage's, exactly as before.
  */
 async function readEntries(client: OverHoursClient, ids: readonly string[]): Promise<OverHoursEntry[]> {
   const travelOff = (q: Filterable<unknown>) => q.neq("entry_type", "travel");
+  try {
+    return await readIn<OverHoursEntry>(client, "time_entries", OVER_HOURS_ENTRY_COLUMNS_WITH_EXTRA_WORK, "job_id", ids, travelOff);
+  } catch (e) {
+    if (!/extra_work_id/.test(e instanceof Error ? e.message : String(e))) throw e;
+  }
   try {
     return await readIn<OverHoursEntry>(client, "time_entries", OVER_HOURS_ENTRY_COLUMNS_WITH_VARIATION, "job_id", ids, travelOff);
   } catch (e) {

@@ -1474,6 +1474,70 @@ schedule so nobody books them; bookings already on those days get flagged.
   online leave read, so offline it says nothing; a withheld type reads
   "Unavailable".
 
+**Extra work: one button for the crew, the office decides (25 Dec 2026; migration `0144` DRAFT — not applied; PowerSync streams to redeploy after it; web + NEXT PHONE BUILD).**
+Justin's "extra work and variations" spec: nothing extra goes unrecorded, and the crew never decide what to call it. His
+choices: absorbed time stays out of stage hours (like rework); the "OK first" alert to the office is a phone push only (plus
+the sidebar count); the materials pick list is a short list kept in Settings, names only.
+- **Rules** `lib/extra-work.ts` (statuses, crew wording, finish check, overdue = more than one working day, queue order,
+  MJ160–MJ173 sentences), copied byte for byte below the header at `mobile/lib/extraWork.ts`
+  (`tests/unit/extra-work.test.ts`, which also fails if crew wording says "variation", "warranty" or money).
+- **Phone (technicians):** an **Extra work** button on Today and in the Extras menu, in place of the technician's Variations
+  tab (office/admin keep Variations). `mobile/app/job/[id]/extra-work.tsx`, one step per screen: before photo → note
+  (typed or dictated; "Get the OK first") → **Start / Finish** → after photo → materials (pick list + quantity, or a photo of
+  the docket) → **Send**, or "Send as still open" with a reason. The crew rule shows on the first screen.
+  - Start/Finish take the time out of the job clock: clock-off and clock-on at the same instant with `extra_work_id`, and
+    back to the stage on Finish (`mobile/lib/extraWorkClock.ts`, what Start did is remembered on the phone,
+    `extraWorkMemory.ts`); if the memory is lost Finish switches back rather than stopping a running clock. Never counted twice.
+  - OK first: saved as `waiting_ok`; the screen says "Do not start" until the office's answer syncs back (re-checks every
+    30 s, "Check for a reply"); "Don't go ahead" → close it as still open, or delete a draft.
+  - Everything through the outbox (`ExtraWorkRepository`): the entry, its updates, materials, photos (`job_photos` with
+    `photo_type` before/after and `extra_work_id`) and the clock switch, each waiting on the entry's own save. The docket
+    shows prices, so it is never a job photo: ONE side effect `extra-work-docket` posts it to
+    `POST /api/jobs/[id]/extra-work/[entryId]/docket`, which files it in job-documents as `expense-receipt-extra-work-…`
+    (hidden from technicians) and makes the material row with the service role after checking the entry AS THE CALLER;
+    idempotent on the phone's material id. Before 0144 the gateway drops `extra_work_id`; the new tables fail loudly.
+  - Finish for today and Stage / job complete are refused with "You have extra work that hasn't been sent…" while the
+    signer has an unsent entry on the job (server + queued); **clock-off is never blocked.**
+  - Technicians no longer see variations on the clock-on sheet ("Clock on to a variation", Switch, per-entry picker) once
+    extra work is on; a booking the office put on a variation still opens on it, by its name only.
+  - Push taps: `extra_work_reply` opens that entry; `extra_work_ok` (to office) opens the job. Help topics: four Extra work
+    topics replace the variation ones (`lib/field-help.ts` → `mobile/lib/fieldHelp.ts`).
+  - Switched on when the materials list is on the phone or the server has the table (remembered); unknown = today's screens.
+- **Office (web):** `/dashboard/extra-work`, linked from a banner on Approvals (red while OK requests wait) and counted in
+  the Approvals sidebar badge. OK requests on top with "OK — go ahead" / "Don't go ahead" + reply
+  (`POST /api/extra-work/[id]/ok`, as the caller; the DB pushes the asker); entries waiting more than a working day outlined
+  amber; each shows job, who, note, before/after photos, docket, time, materials. Decide (`POST /api/extra-work/[id]/decide`,
+  `decide_extra_work()` as the caller):
+  - **Charge** — an approved priced variation (its time moves onto it), then added to the job's newest draft invoice that
+    isn't in Xero or a progress claim (or a new draft is made) and linked; if that part fails the decision stands and it says
+    to add it from Approvals → Variations to invoice.
+  - **Variation** — a pending variation with an estimated cost; the Variations tab records the client's written approval
+    (name, date, method, document → `{job}/variations/client-approval-…`, office only; `PATCH /api/variations/[id]/client-approval`)
+    and shows "Waiting on client approval" until then.
+  - **Warranty / rework** — a mistake (0119) with the entry's time linked as labour cost.
+  - **Absorb** — needs a reason.
+- **Hours:** time with `extra_work_id` doesn't count toward a stage's allowed hours, the over-hours alert, the scoreboards,
+  the PO tab's per-stage hours or hours to invoice (web + mirrors; fallbacks without the column). Time tab tag "Extra work".
+- **Reports → Extra work** (12 months by decision month): charged (count, value), variations, absorbed (count, hours),
+  rework (count, cost — admin; office sees hours), variations from extra work waiting on client approval.
+  **Settings → Extra work materials** keeps the pick list.
+- **Migration `0144_extra_work.sql`:** `extra_work_entries` (no money; guard trigger: crew can't set office fields, can't
+  answer their own OK, can't carry on while waiting, can't change it once decided), `extra_work_materials` (no price; only
+  the service role files a docket path), `extra_work_material_options`; `extra_work_id` on time_entries (granted),
+  job_photos, job_variations, job_mistakes; office-only variation columns (estimate, client approval) by trigger;
+  `decide_extra_work()` (SECURITY INVOKER, office); push trigger (0077's Vault + pg_net); the three tables in the powersync
+  publication; `apply_deactivated_guard()`; asserted. Gate test `supabase/tests/0144_extra_work_test.sql` (36 scenarios).
+  Checked on the real Supabase Postgres image (full chain + CI seed): applies twice, `0144 PASSED`, every other gate test
+  and the money sweep still pass; raises with the guard trigger off and a loose read policy.
+- **Streams:** `tech_extra_work_entries` (no decision columns), `tech_extra_work_materials` (no docket path),
+  `extra_work_material_options`; `extra_work_id` on tech_time_entries / tech_job_photos. Schema.ts by hand.
+- **Not done:** uploaded photos show "Saved" without a thumbnail on the phone; the phone's Time tab doesn't label extra-work
+  entries; not checked in a browser or on a device.
+- **Apply / deploy order:** paste 0144 → paste its test (needs an active technician and office/admin), trust only
+  `0144 PASSED` → mark applied, ledger row `('0144','extra_work')` → **redeploy the PowerSync streams** → deploy the web →
+  phone build. Then test: an entry made offline reaches the queue with photos, time and materials, and lands on a draft
+  invoice once marked Charge.
+
 **Overhead calculator (18 Dec 2026; migration `0142` applied 18 Dec 2026, gate passed; web only, admin only; no PowerSync change).**
 Justin's "Overhead calculator build spec": a loaded cost per productive hour for every employee — wage cost per
 productive hour + one company overhead rate (total of itemised overhead lines ÷ all billable staff's productive
@@ -5808,6 +5872,7 @@ a shippable release.
 | **Password minimum 8** | Justin | Supabase dashboard → Authentication → Providers/Policies → Minimum password length = 8 (the website now asks for 8). |
 | **Overhead calculator: enter figures** | Justin | 0142 applied 18 Dec 2026 (gate passed, ledger row added). After merge: Overhead & Cost → Overhead lines (enter each annual amount), Settings (check payroll tax, workers comp classes, public holiday hours), and each Employee cost sheet. |
 | **Unpaid leave on the schedule: apply 0141** | Justin | Paste `0141_staff_leave_unpaid.sql`, then its test; trust only `0141 PASSED`. Ledger `('0141','staff_leave_unpaid')`. Paid leave and RDOs sync from Xero without it; Leave Without Pay needs it. Then Schedule → **Sync leave from Xero**. |
+| **Extra work: apply 0144** | Justin | Paste `0144_extra_work.sql`, then its test; trust only `0144 PASSED`. Ledger `('0144','extra_work')`. Then **redeploy the PowerSync streams**, deploy the web, ship the phone build. |
 | **Notebook 8 Dec: apply 0140** | Justin | Paste `0140_repairs_variations_office_comments.sql`, then its test; trust only `0140 PASSED`. Ledger `('0140','repairs_variations_office_comments')`. Then **redeploy the PowerSync streams**, deploy the web, ship the phone build. |
 | **Rework bookings and search speed** | — | `0131` and `0132` applied 2026-12-02 and recorded in the ledger. Nothing left to do. |
 | **Simpro attachments** | Justin | `node --env-file=.env.local scripts/simpro-attachments-audit.mjs` (check only; send me the jobs CSV), then `--job=<n>` with `--commit` on one job, then `--commit` for all; then `scripts/audit-job-documents.mjs --simpro-only --commit`. Needs the Simpro token and service-role key in `.env.local`. |

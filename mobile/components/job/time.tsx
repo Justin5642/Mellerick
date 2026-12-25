@@ -24,6 +24,7 @@ import { useClockOnTarget } from "./clock-on-stage-picker";
 import { isMissingVariationColumn, isOpenVariation, planClockSwitch } from "../../lib/variationTime";
 import type { ClockVariation } from "../../lib/data/reads/clockVariations";
 import { useRole } from "../../design/guards/useRole";
+import { useExtraWorkEnabled } from "../../lib/data/hooks/useExtraWork";
 import { clockPlace } from "../../lib/clockLocation";
 import { RATE_CHOICES, canEditEntry, rateOverrideFor, type RateChoice } from "../../lib/timeEntryOffice";
 import { SheetCancelButton } from "../ModalClose";
@@ -534,15 +535,19 @@ export function JobTimeTab({
   const [error, setError] = useState<unknown>(null);
   const [costCentersFailed, setCostCentersFailed] = useState(false);
   const timeClock = useTimeClock();
-  const { chooseClockOn, chooseSwitch, variations, sheet: stageSheet } = useClockOnTarget(jobId, currentUserId);
+  const role = useRole();
+  const isOffice = role === "office" || role === "admin";
+  // Extra work (0144, draft) replaces variations for technicians: no variation
+  // clock-on, switch or per-entry picker for them once it is switched on.
+  const extraWorkOn = useExtraWorkEnabled() === true;
+  const hideVariations = extraWorkOn && !isOffice;
+  const { chooseClockOn, chooseSwitch, variations, sheet: stageSheet } = useClockOnTarget(jobId, currentUserId, { hideVariations });
   // The server knows variation_id (0120, draft) once a read came back with it.
   // Remembered for the session (variationColumnSeen), so the variation
   // controls still work offline after one online read this session.
   const [variationColumn, setVariationColumn] = useState(variationColumnSeen);
   const [movingId, setMovingId] = useState<string | null>(null);
   const layer = useDataLayer();
-  const role = useRole();
-  const isOffice = role === "office" || role === "admin";
   const isAdmin = role === "admin";
   // Office/admin only (web parity): who hours can be logged for, and the
   // site's pin for the clock-location flag. Read online; offline they are
@@ -899,7 +904,7 @@ export function JobTimeTab({
             <TouchableOpacity testID="clock-in" accessibilityRole="button" accessibilityLabel="Clock on" style={styles.clockInButton} onPress={() => void clockIn()} disabled={loading}>
               <Text style={styles.clockInText}>{loading ? "..." : "Clock In"}</Text>
             </TouchableOpacity>
-            {variationColumn && (
+            {variationColumn && !hideVariations && (
               <TouchableOpacity onPress={() => void clockIn({ toVariation: true })} disabled={loading} accessibilityLabel="Clock on to a variation">
                 <Text style={styles.linkText}>Clock on to a variation…</Text>
               </TouchableOpacity>
@@ -914,7 +919,7 @@ export function JobTimeTab({
           </>
         )}
       </View>
-      {myOpenEntry && variationColumn && (
+      {myOpenEntry && variationColumn && !hideVariations && (
         <View style={styles.switchRow}>
           {myOpenEntry.variation_id && (
             <Text style={styles.onVariation}>
@@ -997,7 +1002,7 @@ export function JobTimeTab({
                   onChange={(v) => assignCostCenter(item.id, v)}
                 />
               )}
-              {!isTravel && variationColumn && (item.variation_id || (variations ?? []).some(isOpenVariation)) && (
+              {!isTravel && variationColumn && !hideVariations && (item.variation_id || (variations ?? []).some(isOpenVariation)) && (
                 <VariationPicker
                   value={item.variation_id ?? null}
                   variations={variations ?? []}

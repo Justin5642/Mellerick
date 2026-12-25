@@ -22,10 +22,12 @@ export const OPTIONAL_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   // queued booking still lands, as an ordinary booking.
   job_bookings: ["note", "is_repair", "variation_id"],
   customers: ["billing_address"],
-  job_photos: ["folder"],
-  // 0120 (draft): time against a variation. Without the column a queued
-  // clock-on still lands, as the stage's own time.
-  time_entries: ["variation_id"],
+  // 0144 (draft): extra work. Without the column a queued photo / clock-on
+  // still lands as an ordinary photo / the stage's own time. (The new
+  // extra_work_* tables are NOT optional: a write to a missing table is
+  // refused, dead-letters and is reported — never silently dropped.)
+  job_photos: ["folder", "extra_work_id"],
+  time_entries: ["variation_id", "extra_work_id"],
 };
 
 /**

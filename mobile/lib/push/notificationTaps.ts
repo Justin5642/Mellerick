@@ -9,14 +9,21 @@ import { useAuth } from "../auth-context";
 // (0138, a draft until applied; to office/admin) — all open the job.
 // { type: "clockout_backstop", jobId, timeEntryId } (the 7 am "You didn't sign
 // out yesterday", app/api/reports/clockout-backstop) opens the job's Time tab
-// with that entry's edit sheet.
+// with that entry's edit sheet. { type: "extra_work_reply", jobId, entryId }
+// (0144) opens that extra work entry; { type: "extra_work_ok", … } opens the job.
 // Anything unrecognised opens nothing — the app simply comes to the front.
 const UUID = /^[0-9a-f-]{36}$/i;
 
 export function routeForNotification(data: unknown): string | null {
   if (!data || typeof data !== "object") return null;
-  const { jobId, type, timeEntryId } = data as { jobId?: unknown; type?: unknown; timeEntryId?: unknown };
+  const { jobId, type, timeEntryId, entryId } = data as { jobId?: unknown; type?: unknown; timeEntryId?: unknown; entryId?: unknown };
   if (typeof jobId !== "string" || !UUID.test(jobId)) return null;
+  // Extra work (0144, draft): the office's reply to an "OK first" request opens
+  // that entry in the Extra work flow (or the job's Extra work list without an
+  // entry id). The OK request itself (to office/admin) opens the job.
+  if (type === "extra_work_reply") {
+    return typeof entryId === "string" && UUID.test(entryId) ? `/job/${jobId}/extra-work?entry=${entryId}` : `/job/${jobId}?tab=extrawork`;
+  }
   if (type === "clockout_backstop") {
     return typeof timeEntryId === "string" && UUID.test(timeEntryId) ? `/job/${jobId}?tab=time&edit=${timeEntryId}` : `/job/${jobId}?tab=time`;
   }

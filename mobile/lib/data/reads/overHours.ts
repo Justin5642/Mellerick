@@ -18,6 +18,8 @@ export const OVER_HOURS_LINE_COLUMNS = "id, po_id, name, allocated_hours, comple
 export const OVER_HOURS_ENTRY_COLUMNS = "job_id, cost_center_id, hours, clock_in, clock_out, entry_type";
 /** With 0120 (draft)'s variation_id, so variation time is left out of the allowed hours. Read first; the list above is the fallback. */
 export const OVER_HOURS_ENTRY_COLUMNS_WITH_VARIATION = `${OVER_HOURS_ENTRY_COLUMNS}, variation_id`;
+/** Plus 0144 (draft)'s extra_work_id: extra work time is left out too. Read first of all. */
+export const OVER_HOURS_ENTRY_COLUMNS_WITH_EXTRA_WORK = `${OVER_HOURS_ENTRY_COLUMNS_WITH_VARIATION}, extra_work_id`;
 
 type Row = Record<string, unknown>;
 interface Query extends PromiseLike<SupabaseResult<Row[]>> {
@@ -44,8 +46,13 @@ async function readIn(table: string, columns: string, column: string, ids: reado
   return unwrapRows(res, `listJobHours ${table}`);
 }
 
-/** Work entries with variation_id (0120 (draft)), or without it on a database that lacks it — every entry is then the stage's. */
+/** Work entries with extra_work_id (0144) and variation_id (0120) (drafts), or without them on a database that lacks them — every entry is then the stage's. */
 async function readEntries(ids: readonly string[]): Promise<Row[]> {
+  try {
+    return await readIn("time_entries", OVER_HOURS_ENTRY_COLUMNS_WITH_EXTRA_WORK, "job_id", ids, true);
+  } catch (e) {
+    if (!/extra_work_id/.test(e instanceof Error ? e.message : String(e))) throw e;
+  }
   try {
     return await readIn("time_entries", OVER_HOURS_ENTRY_COLUMNS_WITH_VARIATION, "job_id", ids, true);
   } catch (e) {
@@ -87,7 +94,7 @@ export async function listJobHours(jobIds: readonly string[], nowMs = Date.now()
     const entries: OverHoursEntry[] = entryRows.flatMap((e) => {
       const jobId = text(e.job_id);
       return jobId
-        ? [{ job_id: jobId, cost_center_id: text(e.cost_center_id), hours: hours(e.hours), clock_in: text(e.clock_in), clock_out: text(e.clock_out), entry_type: text(e.entry_type), variation_id: text(e.variation_id) }]
+        ? [{ job_id: jobId, cost_center_id: text(e.cost_center_id), hours: hours(e.hours), clock_in: text(e.clock_in), clock_out: text(e.clock_out), entry_type: text(e.entry_type), variation_id: text(e.variation_id), extra_work_id: text(e.extra_work_id) }]
         : [];
     });
     return summariseJobHours({ pos: poRows, lines, entries, nowMs });

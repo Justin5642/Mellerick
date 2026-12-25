@@ -322,10 +322,19 @@ const sideEffectPath: Record<SideEffectKind, (p: Record<string, unknown>) => str
   "cartage-load": (p) => `/api/jobs/${p.jobId}/cartage-loads`,
   "return-request": (p) => `/api/jobs/${p.jobId}/return-request`,
   "backflow-report": () => `/api/backflow/reports`,
+  "extra-work-docket": (p) => `/api/jobs/${p.jobId}/extra-work/${p.entryId}/docket`,
 };
 
 /** A side effect that sends a staged file as multipart instead of JSON. */
 function multipartBody(effect: SideEffectKind, payload: Record<string, unknown>): FormData | null {
+  if (effect === "extra-work-docket") {
+    const key = payload.photoKey;
+    if (typeof key !== "string" || !key) throw new Error("extra-work-docket: no docket photo queued with it");
+    const body = new FormData();
+    body.append("photo", { uri: resolveAttachmentUri(`${OUTBOX_ATTACHMENT_DIR}${key}`, OUTBOX_ATTACHMENT_DIR), name: "docket.jpg", type: "image/jpeg" } as unknown as Blob);
+    body.append("materialId", String(payload.materialId ?? ""));
+    return body;
+  }
   if (effect !== "backflow-report") return null;
   const key = payload.photoKey;
   if (typeof key !== "string" || !key) throw new Error("backflow-report: no report photo queued with it");

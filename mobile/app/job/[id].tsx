@@ -30,6 +30,8 @@ import { JobSignatureTab } from "../../components/job/signature";
 import { isMultiDay } from "../../lib/jobStages";
 import { JobDocumentsTab } from "../../components/job/documents";
 import { JobVariationsTab } from "../../components/job/variations";
+import { JobExtraWorkTab } from "../../components/job/extra-work-list";
+import { useExtraWorkEnabled } from "../../lib/data/hooks/useExtraWork";
 import { JobSupplierOrdersTab } from "../../components/job/supplier-orders";
 import { JobDayWorksTab } from "../../components/job/day-works";
 import { JobPurchaseOrdersTab } from "../../components/job/purchase-orders";
@@ -59,6 +61,7 @@ const TABS = [
   { key: "time", label: "Time" },
   { key: "dayworks", label: "Day Works" },
   { key: "variations", label: "Variations" },
+  { key: "extrawork", label: "Extra work" },
   { key: "orders", label: "Orders" },
   { key: "pos", label: "POs" },
   { key: "mistakes", label: "Mistakes" },
@@ -103,6 +106,9 @@ export default function JobDetailScreen() {
   }>();
   const router = useRouter();
   const isOfficeOrAdmin = useIsOfficeOrAdmin();
+  // Extra work (0144, draft): technicians get one Extra work section in place of
+  // Variations once it is switched on; office and admin keep Variations.
+  const extraWorkOn = useExtraWorkEnabled() === true;
 
   // Always a way out: the root Stack's default headerLeft
   // (components/ScreenBackButton, lib/backTarget.ts) pops when it can, else
@@ -470,6 +476,12 @@ export default function JobDetailScreen() {
         (bookings ?? []).some((b) => b.staff_id === userId)));
   const visibleTabs = (viewOnly ? TABS.filter((t) => VIEW_ONLY_TABS.has(t.key)) : TABS)
     .filter((t) => (t.key !== "dayworks" || onJob) && (t.key !== "mistakes" || onJob) && (t.key !== "pos" || isOfficeOrAdmin))
+    .filter((t) => {
+      const crewExtraWork = extraWorkOn && !isOfficeOrAdmin;
+      if (t.key === "extrawork") return crewExtraWork;
+      if (t.key === "variations") return !crewExtraWork;
+      return true;
+    })
     // "Photos (2 waiting)" while photos are still in this phone's outbox.
     .map((t): { key: TabKey; label: string } => (t.key === "photos" && photosWaiting > 0 ? { key: t.key, label: `Photos (${photosWaiting} waiting)` } : t));
   const activeTab: TabKey = visibleTabs.some((t) => t.key === tab) ? tab : "overview";
@@ -480,7 +492,7 @@ export default function JobDetailScreen() {
   const techMode = !isOfficeOrAdmin && !viewOnly;
   const extrasSections = visibleTabs.filter((t) => EXTRAS_KEYS.has(t.key));
   const onTodayAction = (a: TodayAction) => {
-    const target: Record<TodayAction, TabKey> = { clock: "time", photo: "photos", note: "notes", finish: "signature" };
+    const target: Record<TodayAction, TabKey> = { clock: "time", photo: "photos", note: "notes", finish: "signature", extra: "extrawork" };
     setTab(target[a]);
   };
 
@@ -625,6 +637,7 @@ export default function JobDetailScreen() {
             clockedOn={clockedOnHere}
             onAction={onTodayAction}
             canFinish={visibleTabs.some((t) => t.key === "signature")}
+            extraWork={visibleTabs.some((t) => t.key === "extrawork")}
             photoNote={waitingBadge(photosWaiting)}
           />
         )}
@@ -692,6 +705,7 @@ export default function JobDetailScreen() {
         {activeTab === "time" && userId && <JobPlantUsage jobId={job.id} />}
         {activeTab === "dayworks" && userId && <JobDayWorksTab jobId={job.id} />}
         {activeTab === "variations" && userId && <JobVariationsTab jobId={job.id} currentUserId={userId} />}
+        {activeTab === "extrawork" && userId && <JobExtraWorkTab jobId={job.id} currentUserId={userId} />}
         {activeTab === "orders" && <JobSupplierOrdersTab jobId={job.id} currentUserId={userId ?? null} costCentres={costCenters} />}
         {activeTab === "photos" && userId && (
           <JobPhotosTab

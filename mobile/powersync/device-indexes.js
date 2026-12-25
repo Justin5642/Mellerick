@@ -57,4 +57,7 @@ module.exports = {
   // reads/myJobsActivity.ts: author_id = ? (My Jobs drops a job the user
   // finished for the day / signed off — their own day_finish / stage_complete notes).
   job_notes: { author: ['author_id'] },
+  // reads/extraWork.ts (0144, draft): a job's extra work and its materials (job_id = ?).
+  extra_work_entries: { job: ['job_id'] },
+  extra_work_materials: { job: ['job_id'] },
 };

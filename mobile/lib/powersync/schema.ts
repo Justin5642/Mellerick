@@ -139,6 +139,55 @@ const equipment_usage_log = new Table({
   },
 });
 
+// 0144 (draft — added by hand; the generator needs a linked CLI; regenerate
+// after applying): the crew's extra work (tech_extra_work_entries — no outcome
+// or decision columns), the materials they used (no docket path, no money) and
+// the short pick list.
+const extra_work_entries = new Table({
+  // id (text) is implicit
+  job_id: column.text,
+  raised_by: column.text,
+  status: column.text,
+  note: column.text,
+  started_at: column.text,
+  finished_at: column.text,
+  open_reason: column.text,
+  ok_requested_at: column.text,
+  ok_answered_at: column.text,
+  ok_reply_note: column.text,
+  sent_at: column.text,
+  created_at: column.text,
+  updated_at: column.text,
+}, {
+  indexes: {
+    job: ['job_id'],
+  },
+});
+
+const extra_work_material_options = new Table({
+  // id (text) is implicit
+  name: column.text,
+  unit: column.text,
+  sort_order: column.integer,
+  is_active: column.integer,
+});
+
+const extra_work_materials = new Table({
+  // id (text) is implicit
+  entry_id: column.text,
+  job_id: column.text,
+  option_id: column.text,
+  name: column.text,
+  quantity: column.real,
+  unit: column.text,
+  created_by: column.text,
+  created_at: column.text,
+}, {
+  indexes: {
+    job: ['job_id'],
+  },
+});
+
 const inventory = new Table({
   // id (text) is implicit
   name: column.text,
@@ -333,6 +382,8 @@ const job_photos = new Table({
   vendor_order_id: column.text,
   // 0116 (draft): the photo's folder. Added by hand (the generator needs a linked CLI).
   folder: column.text,
+  // 0144 (draft — added by hand; regenerate after applying): the extra work a before / after photo is for.
+  extra_work_id: column.text,
 }, {
   indexes: {
     job: ['job_id'],
@@ -379,6 +430,13 @@ const job_variations = new Table({
   // 0140 (DRAFT — added by hand): the builder's PO for the variation (office stream only)
   builder_po_number: column.text,
   sync_office: column.integer,
+  // 0144 (draft — added by hand; regenerate after applying): office stream job_variations.*
+  extra_work_id: column.text,
+  estimated_cost_ex_gst: column.real,
+  client_approved_name: column.text,
+  client_approved_at: column.text,
+  client_approval_method: column.text,
+  client_approval_doc_path: column.text,
 }, {
   indexes: {
     job: ['job_id'],
@@ -600,6 +658,8 @@ const time_entries = new Table({
   invoice_id: column.text,
   // 0120 (draft — added by hand; regenerate after applying): tech_time_entries lists it, office time_entries.*
   variation_id: column.text,
+  // 0144 (draft — added by hand; regenerate after applying): the extra work this time is for.
+  extra_work_id: column.text,
 }, {
   indexes: {
     job_staff: ['job_id', 'staff_id'],
@@ -622,6 +682,9 @@ export const AppSchema = new Schema({
   equipment,
   equipment_expenses,
   equipment_usage_log,
+  extra_work_entries,
+  extra_work_material_options,
+  extra_work_materials,
   inventory,
   invoice_items,
   invoices,

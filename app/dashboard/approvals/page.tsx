@@ -9,6 +9,7 @@ import { approvalHoursByJob, poLinesByJob, pricedPosByJob, type PoLineOption } f
 import Link from "next/link";
 import { loadOfficeComments, type OfficeComment } from "@/lib/office-comments";
 import { loadPoNeededByJob } from "@/lib/return-visit-data";
+import { countExtraWorkWaiting } from "@/lib/extra-work-office";
 
 export default async function ApprovalsPage() {
   const supabase = await createClient();
@@ -71,9 +72,19 @@ export default async function ApprovalsPage() {
   // Before 0119 (no status column) or on any error the banner is left out.
   const role = viewer.profile?.role ?? null;
   let openMistakes = 0;
+  // Extra work waiting on the office (0144, a draft): OK requests and entries
+  // not yet decided. 0 before 0144, or on a failed read (the queue page says why).
+  let extraWork = 0;
+  let extraWorkOk = 0;
   if (role === "office" || role === "admin") {
-    const { count, error } = await supabase.from("job_mistakes").select("id", { count: "exact", head: true }).neq("status", "closed");
+    const [{ count, error }, ew, ok] = await Promise.all([
+      supabase.from("job_mistakes").select("id", { count: "exact", head: true }).neq("status", "closed"),
+      countExtraWorkWaiting(supabase as any),
+      supabase.from("extra_work_entries").select("id", { count: "exact", head: true }).is("outcome", null).eq("status", "waiting_ok"),
+    ]);
     if (!error) openMistakes = count ?? 0;
+    extraWork = ew ?? 0;
+    if (!ok.error) extraWorkOk = ok.count ?? 0;
   }
 
   // Office comments — "what are we waiting on" (0140, a draft) — and repairs waiting on
@@ -92,6 +103,17 @@ export default async function ApprovalsPage() {
 
   return (
     <>
+    {extraWork > 0 && (
+      <div className={`mx-6 mt-6 rounded-lg border px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-2 ${extraWorkOk > 0 ? "border-red-200 bg-red-50 text-red-900" : "border-violet-200 bg-violet-50 text-violet-900"}`}>
+        <span>
+          {extraWork} piece{extraWork === 1 ? "" : "s"} of extra work waiting on the office
+          {extraWorkOk > 0 ? ` — ${extraWorkOk} waiting for an OK before they start` : ""}.
+        </span>
+        <Link href="/dashboard/extra-work" className="font-medium underline">
+          Open extra work
+        </Link>
+      </div>
+    )}
     {openMistakes > 0 && (
       <div className="mx-6 mt-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex flex-wrap items-center justify-between gap-2">
         <span>

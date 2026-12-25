@@ -47,6 +47,8 @@ interface TimeEntry {
   clock_out_accuracy?: number | null;
   /** The variation this time is for (0120 (draft)); absent on a database without it. */
   variation_id?: string | null;
+  /** The extra work this time is for (0144 (draft)); absent on a database without it. */
+  extra_work_id?: string | null;
 }
 
 interface CostCenterOption {
@@ -457,6 +459,12 @@ export function JobTime({ jobId, currentUserId, timeEntries: initial, site, cost
                   )}
                   {!isTravel && costCenters.length > 0 && needsAllocation(entry, costCenters) && (
                     <p className="text-xs text-amber-700">This job has more than one PO — pick which PO / cost centre this time is for.</p>
+                  )}
+                  {entry.extra_work_id && (
+                    <p className="text-xs">
+                      <span className="inline-flex items-center rounded-full bg-violet-100 px-2 py-0.5 font-medium text-violet-800">Extra work</span>
+                      <span className="ml-1.5 text-muted-foreground">not counted in the stage&apos;s allowed hours</span>
+                    </p>
                   )}
                   {!isTravel && variationsReady && (variations.length > 0 || entry.variation_id) && (() => {
                     const current = entry.variation_id ? variationById.get(entry.variation_id) : undefined;

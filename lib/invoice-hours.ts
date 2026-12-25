@@ -27,6 +27,7 @@ import {
 } from "@/lib/approved-hours";
 import { DEFAULT_LABOUR_RATE_CONFIG } from "@/lib/labour-billing";
 import { isMissingVariationColumn } from "@/lib/variation-time";
+import { isExtraWorkNotSwitchedOn } from "@/lib/extra-work";
 
 // Column list, not `*`: time_entries has column-level grants (0045) and `*`
 // is refused outright. invoice_id needs 0098.
@@ -138,7 +139,7 @@ export async function poLinesByJob(db: SupabaseClient, jobIds: string[]): Promis
 export async function loadJobHours(db: SupabaseClient, jobIds: string[]): Promise<Map<string, HoursEntry[]>> {
   const byJob = new Map<string, HoursEntry[]>();
   if (jobIds.length === 0) return byJob;
-  const read = (stageOnly: boolean) => {
+  const read = (stageOnly: boolean, noExtraWork: boolean) => {
     let q = db
       .from("time_entries")
       .select(HOURS_SELECT)
@@ -146,10 +147,14 @@ export async function loadJobHours(db: SupabaseClient, jobIds: string[]): Promis
       .eq("entry_type", "work")
       .not("clock_out", "is", null);
     if (stageOnly) q = q.is("variation_id", null);
+    if (noExtraWork) q = q.is("extra_work_id", null);
     return q.order("clock_in");
   };
-  let res = await read(true);
-  if (res.error && isMissingVariationColumn(res.error)) res = await read(false);
+  // Extra work time (time_entries.extra_work_id, 0144 (draft)) is left out too:
+  // the office decides how it's charged (a priced variation, rework or absorbed).
+  let res = await read(true, true);
+  if (res.error && isExtraWorkNotSwitchedOn(res.error) && /extra_work_id/.test(res.error.message ?? "")) res = await read(true, false);
+  if (res.error && isMissingVariationColumn(res.error)) res = await read(false, false);
   const rows = must(res, "Time entries") as any[];
   // Entries already priced by an auto "Labour" job item (pre-0086).
   const labourRows = must(

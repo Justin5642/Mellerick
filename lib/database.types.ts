@@ -1195,6 +1195,210 @@ export type Database = {
           },
         ]
       }
+      extra_work_entries: {
+        Row: {
+          created_at: string
+          finished_at: string | null
+          id: string
+          job_id: string
+          mistake_id: string | null
+          note: string | null
+          ok_answered_at: string | null
+          ok_answered_by: string | null
+          ok_reply_note: string | null
+          ok_requested_at: string | null
+          open_reason: string | null
+          outcome: string | null
+          outcome_at: string | null
+          outcome_by: string | null
+          outcome_note: string | null
+          raised_by: string | null
+          sent_at: string | null
+          started_at: string | null
+          status: string
+          updated_at: string
+          variation_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          job_id: string
+          mistake_id?: string | null
+          note?: string | null
+          ok_answered_at?: string | null
+          ok_answered_by?: string | null
+          ok_reply_note?: string | null
+          ok_requested_at?: string | null
+          open_reason?: string | null
+          outcome?: string | null
+          outcome_at?: string | null
+          outcome_by?: string | null
+          outcome_note?: string | null
+          raised_by?: string | null
+          sent_at?: string | null
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          variation_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          job_id?: string
+          mistake_id?: string | null
+          note?: string | null
+          ok_answered_at?: string | null
+          ok_answered_by?: string | null
+          ok_reply_note?: string | null
+          ok_requested_at?: string | null
+          open_reason?: string | null
+          outcome?: string | null
+          outcome_at?: string | null
+          outcome_by?: string | null
+          outcome_note?: string | null
+          raised_by?: string | null
+          sent_at?: string | null
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          variation_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "extra_work_entries_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_work_entries_raised_by_fkey"
+            columns: ["raised_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_work_entries_ok_answered_by_fkey"
+            columns: ["ok_answered_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_work_entries_outcome_by_fkey"
+            columns: ["outcome_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_work_entries_variation_id_fkey"
+            columns: ["variation_id"]
+            isOneToOne: false
+            referencedRelation: "job_variations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_work_entries_mistake_id_fkey"
+            columns: ["mistake_id"]
+            isOneToOne: false
+            referencedRelation: "job_mistakes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      extra_work_material_options: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          sort_order: number
+          unit: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          sort_order?: number
+          unit?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          sort_order?: number
+          unit?: string
+        }
+        Relationships: [
+        ]
+      }
+      extra_work_materials: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          docket_photo_path: string | null
+          entry_id: string
+          id: string
+          job_id: string | null
+          name: string
+          option_id: string | null
+          quantity: number | null
+          unit: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          docket_photo_path?: string | null
+          entry_id: string
+          id?: string
+          job_id?: string | null
+          name: string
+          option_id?: string | null
+          quantity?: number | null
+          unit?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          docket_photo_path?: string | null
+          entry_id?: string
+          id?: string
+          job_id?: string | null
+          name?: string
+          option_id?: string | null
+          quantity?: number | null
+          unit?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "extra_work_materials_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "extra_work_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_work_materials_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_work_materials_option_id_fkey"
+            columns: ["option_id"]
+            isOneToOne: false
+            referencedRelation: "extra_work_material_options"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gmail_invoice_settings: {
         Row: {
           id: boolean
@@ -2420,6 +2624,7 @@ export type Database = {
       }
       job_mistakes: {
         Row: {
+          extra_work_id: string | null
           amount_ex_gst: number | null
           category_id: string | null
           cause: string | null
@@ -2446,6 +2651,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          extra_work_id?: string | null
           amount_ex_gst?: number | null
           category_id?: string | null
           cause?: string | null
@@ -2472,6 +2678,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          extra_work_id?: string | null
           amount_ex_gst?: number | null
           category_id?: string | null
           cause?: string | null
@@ -2603,6 +2810,7 @@ export type Database = {
       }
       job_photos: {
         Row: {
+          extra_work_id: string | null
           caption: string | null
           created_at: string | null
           folder: string | null
@@ -2616,6 +2824,7 @@ export type Database = {
           vendor_order_id: string | null
         }
         Insert: {
+          extra_work_id?: string | null
           caption?: string | null
           created_at?: string | null
           folder?: string | null
@@ -2629,6 +2838,7 @@ export type Database = {
           vendor_order_id?: string | null
         }
         Update: {
+          extra_work_id?: string | null
           caption?: string | null
           created_at?: string | null
           folder?: string | null
@@ -2892,6 +3102,12 @@ export type Database = {
       }
       job_variations: {
         Row: {
+          client_approval_doc_path: string | null
+          client_approval_method: string | null
+          client_approved_at: string | null
+          client_approved_name: string | null
+          estimated_cost_ex_gst: number | null
+          extra_work_id: string | null
           admin_notes: string | null
           approved_at: string | null
           approved_by: string | null
@@ -2917,6 +3133,12 @@ export type Database = {
           variation_type_id: string | null
         }
         Insert: {
+          client_approval_doc_path?: string | null
+          client_approval_method?: string | null
+          client_approved_at?: string | null
+          client_approved_name?: string | null
+          estimated_cost_ex_gst?: number | null
+          extra_work_id?: string | null
           admin_notes?: string | null
           approved_at?: string | null
           approved_by?: string | null
@@ -2942,6 +3164,12 @@ export type Database = {
           variation_type_id?: string | null
         }
         Update: {
+          client_approval_doc_path?: string | null
+          client_approval_method?: string | null
+          client_approved_at?: string | null
+          client_approved_name?: string | null
+          estimated_cost_ex_gst?: number | null
+          extra_work_id?: string | null
           admin_notes?: string | null
           approved_at?: string | null
           approved_by?: string | null
@@ -4557,6 +4785,7 @@ export type Database = {
       }
       time_entries: {
         Row: {
+          extra_work_id: string | null
           auto_clocked: boolean | null
           clock_in: string
           clock_in_accuracy: number | null
@@ -4583,6 +4812,7 @@ export type Database = {
           variation_id: string | null
         }
         Insert: {
+          extra_work_id?: string | null
           auto_clocked?: boolean | null
           clock_in?: string
           clock_in_accuracy?: number | null
@@ -4609,6 +4839,7 @@ export type Database = {
           variation_id?: string | null
         }
         Update: {
+          extra_work_id?: string | null
           auto_clocked?: boolean | null
           clock_in?: string
           clock_in_accuracy?: number | null
@@ -5440,6 +5671,17 @@ export type Database = {
         }
         Returns: boolean
       }
+      decide_extra_work: {
+        Args: {
+          p_amount?: number
+          p_entry: string
+          p_estimate?: number
+          p_note?: string
+          p_outcome: string
+        }
+        Returns: Json
+      }
+      extra_work_entry_editable: { Args: { p_entry: string }; Returns: boolean }
       issue_invoice_credit_note: {
         Args: { p_lines: Json; p_lower_po?: boolean; p_note: Json }
         Returns: string

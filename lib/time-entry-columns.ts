@@ -69,18 +69,39 @@ export const TIME_ENTRY_SELECT_WITH_STAFF_AND_VARIATION =
   `${TIME_ENTRY_COLUMNS_WITH_VARIATION}, profiles!time_entries_staff_id_fkey(full_name)` as const;
 
 /**
- * Run a read with the variation column; on a database without it (0120 (draft) not
- * applied: 42703 / PGRST204 naming the column) run it again without. Any
- * other error is returned as it came.
+ * 0144 (draft)'s extra_work_id — web only for now (the phone keeps its own
+ * list), read on top of the variation list with the same fallback.
+ */
+export const TIME_ENTRY_EXTRA_WORK_COLUMNS = ["extra_work_id"] as const;
+
+/** The variation list plus 0144 (draft)'s extra_work_id. */
+export const TIME_ENTRY_COLUMNS_WITH_EXTRA_WORK = `${TIME_ENTRY_COLUMNS_WITH_VARIATION}, extra_work_id` as const;
+
+export const TIME_ENTRY_SELECT_WITH_STAFF_AND_EXTRA_WORK =
+  `${TIME_ENTRY_COLUMNS_WITH_EXTRA_WORK}, profiles!time_entries_staff_id_fkey(full_name)` as const;
+
+const MISSING_COLUMN_CODES = ["42703", "PGRST204", "PGRST200"];
+
+/** A read refused because it named a column this database doesn't have yet. */
+export function namesMissingColumn(e: { code?: string; message?: string } | null | undefined, column: string): boolean {
+  return !!e && MISSING_COLUMN_CODES.includes(e.code ?? "") && new RegExp(column).test(e.message ?? "");
+}
+
+/**
+ * Run a read with the optional columns; on a database without one (0120 or
+ * 0144 (drafts) not applied: 42703 / PGRST204 naming the column) run it again
+ * without. Tries extra work + variation, then variation only, then neither.
+ * Any other error is returned as it came.
  */
 export async function withVariationFallback<R extends { error: { code?: string; message?: string } | null }>(
   run: (columns: string) => PromiseLike<R>,
-  columns: { withVariation: string; without: string }
+  columns: { withExtraWork?: string; withVariation: string; without: string }
 ): Promise<R> {
-  const first = await run(columns.withVariation);
-  const e = first.error;
-  if (e && ["42703", "PGRST204", "PGRST200"].includes(e.code ?? "") && /variation_id/.test(e.message ?? "")) {
-    return run(columns.without);
+  if (columns.withExtraWork) {
+    const r = await run(columns.withExtraWork);
+    if (!namesMissingColumn(r.error, "extra_work_id")) return r;
   }
+  const first = await run(columns.withVariation);
+  if (namesMissingColumn(first.error, "variation_id")) return run(columns.without);
   return first;
 }
