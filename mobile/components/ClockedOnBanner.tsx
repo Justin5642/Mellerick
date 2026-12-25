@@ -26,6 +26,11 @@ import { colors } from "../lib/theme";
 // until the write syncs back. Module-level so every banner agrees.
 const clockedOffHere = new Set<string>();
 
+/** Hide an entry clocked off elsewhere on this phone (non-job clock-on closes job time). */
+export function markClockedOffHere(entryId: string): void {
+  clockedOffHere.add(entryId);
+}
+
 /** "7:02 am" in Melbourne time. */
 export function clockTimeLabel(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit", timeZone: "Australia/Melbourne" });

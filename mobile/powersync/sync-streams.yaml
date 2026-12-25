@@ -267,6 +267,15 @@ streams:
       FROM time_entries
       WHERE job_id IN (SELECT id FROM jobs WHERE sync_tech IS NOT false AND id IN (SELECT job_id FROM job_assignments WHERE staff_id = auth.user_id()))
 
+  # Non-job time (0145 — a draft, not applied yet): the caller's OWN rows only,
+  # columns listed. No money column exists on the table. Redeploy after 0145.
+  tech_non_job_time:
+    auto_subscribe: true
+    query: |
+      SELECT id, staff_id, code, clock_in, clock_out, notes, created_at
+      FROM non_job_time
+      WHERE staff_id = auth.user_id()
+
   # RATE-STRIPPED: omits rate, total_amount, admin_notes.
   tech_job_variations:
     auto_subscribe: true

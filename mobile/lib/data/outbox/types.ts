@@ -28,7 +28,9 @@ export type Aggregate =
   | "job_expense"
   // job_bookings (0079 yet): plain id-keyed rows, so
   // the ordinary insert / update / delete replay applies unchanged.
-  | "job_booking";
+  | "job_booking"
+  // non_job_time (0145, a draft — not applied yet): plain id-keyed rows.
+  | "non_job_time";
 
 // "upload" uploads the attachment to Storage and writes NO metadata row — used
 // when a server-side route (not the client) later writes the row from the object

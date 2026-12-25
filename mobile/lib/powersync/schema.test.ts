@@ -67,6 +67,8 @@ describe("technician streams", () => {
       "job_stage_notes",
       "job_variations",
       "jobs",
+      // 0145 (draft, not applied yet): the caller's own non-job time.
+      "non_job_time",
       "profiles",
       "sites",
       "sync_horizon",

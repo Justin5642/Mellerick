@@ -33,6 +33,7 @@ import { listMyJobsActivity, type MyJobsActivity } from "../../lib/data/reads/my
 import { actionedMarkers } from "../../lib/myJobsActionedMarkers";
 import { jobsStillOnMyJobs, type ActionedBooking } from "../../lib/myJobsActioned";
 import { ClockedOnBanner } from "../ClockedOnBanner";
+import { NonJobTimeControl } from "./non-job-time";
 import { listMyOpenWorkEntries } from "../../lib/data/reads/clock";
 import { onClockChanged } from "../../lib/clockEvents";
 import { homeClockOnKey } from "../../lib/homeClockOn";
@@ -328,6 +329,7 @@ export function MyJobsScreen() {
           </TouchableOpacity>
         </View>
       </View>
+      <NonJobTimeControl />
 
       <FlatList
         data={[

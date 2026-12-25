@@ -1474,6 +1474,83 @@ schedule so nobody books them; bookings already on those days get flagged.
   online leave read, so offline it says nothing; a withheld type reads
   "Unavailable".
 
+**Hours gap report and non-job time (25 Dec 2026; migration `0145` DRAFT — not applied; PowerSync streams to redeploy after it; web + NEXT PHONE BUILD).**
+Justin: per person per pay week, the gap between the hours we PAY (Xero) and the hours clocked to JOBS (the app), in
+hours and dollars; dollars for the director only. His decisions: travel clocked to a job is job time; a separate
+"travel (not to a job)" code for the rest; non-job time gets its own table and a phone button; a once-a-day check
+emails the directors when the week's timesheets are approved; the director flag is for Justin (and maybe Emma) only.
+- **Maths** (`lib/hours-gap.ts`, pure, tests `tests/unit/hours-gap.test.ts`): pay weeks follow the Xero pay calendar
+  (the one most current employees are on; weekly / fortnightly / four-weekly from its start date, monthly by calendar
+  month; Melbourne days). Paid = APPROVED / PROCESSED Xero timesheet hours + approved leave + public holidays (an
+  earnings rate named "public holiday" counts as a holiday; leave spread over its weekdays; unpaid leave left out).
+  Worked paid = paid − leave − public holidays. Job hours = `time_entries` work + travel, split into Melbourne days.
+  **Gap = worked paid − job hours** (negative = more clocked than paid), gap % = gap ÷ worked paid, flagged over the
+  admin's setting (5% default). **Gap $ = gap × hourly × (1 + on-cost %)** — hourly from `staff_cost_profiles`
+  (`hourly_rate`, or a salary ÷ (weekly hours × 52)), on-cost % a director-only setting (30% default).
+- **Data problems — listed, never fixed:** clock-on with no clock-off from an earlier day, job and non-job time
+  overlapping, over 12 h clocked in a day, a paid day with no clock-ons, clock-ons with no paid hours (when a
+  timesheet exists), and timesheet hours ≠ payslip hours once the pay run is POSTED (> 0.1 h).
+- **Xero sync** (`lib/xero-hours-sync.ts`, tests `tests/unit/hours-gap-sync.test.ts`, Xero mocked): pay calendars,
+  employees (paired with app staff by `staff_cost_profiles.xero_employee_id`, then the payroll import's `matchStaff`),
+  timesheets ending in the last 10 pay weeks, approved leave, pay runs, and POSTED runs' payslips — at most 25 Xero
+  calls a run on payslips, the rest next run (the Sync button says how many are left). **HOURS ONLY are stored**
+  (no rates, wages, tax or super — the test walks every write for money keys). Written with the service role after
+  the guard. Reuses `payrollReader()` / `listCurrentEmployees()` / `readLeave()` (now exported from
+  `lib/xero-payroll-import.ts`). New Xero scopes in `XERO_SCOPES` (not the payroll import's): `payroll.timesheets.read`,
+  `payroll.payruns.read`, `payroll.payslip.read` — **the names are assumed, not checked against Xero's app settings**;
+  they take effect only after **Settings → Xero → Reconnect**. Without them the sync stores "Reconnect Xero
+  (Settings → Xero) to allow reading timesheets and pay runs." and the report shows it.
+- **Reports → Hours gap** (`app/dashboard/reports/hours-gap`, office/admin, linked from the Reports header; reads as
+  the viewer in `lib/hours-gap-data.ts` — `loadHoursGap({from, to})` for any range, e.g. a later monthly report, and
+  `loadHoursGapWeeks` for the screen): team totals, people sorted by biggest gap (cost for the director, hours
+  otherwise), click a person → each day (paid, worked, leave / PH, job, non-job, problems), the team gap % for the
+  last 8 pay weeks (chart), problems, "Not paired with Xero" (an admin pairs each Xero employee with a staff member →
+  `POST /api/hours-gap/link`, written to `staff_cost_profiles` as the caller), CSV, **Sync from Xero**
+  (`POST /api/hours-gap/sync`, office/admin) with last synced / error, and settings (flag % for admins, on-cost % for
+  the director → `PATCH /api/hours-gap/settings`, as the caller — RLS decides). Earlier / Latest week links
+  (`?week=YYYY-MM-DD`). **Dollars only for the director:** the page asks `is_director_caller()` and only then
+  `hours_gap_costs()`, which the database refuses for anyone else; office sees hours only (tested:
+  `tests/unit/hours-gap-routes.test.ts`). Not checked in a browser.
+- **Weekly email** `GET /api/reports/hours-gap-weekly` (cron `25 21 * * *` UTC ≈ 8:25 am Melbourne, daily): syncs, then
+  once the latest pay week is over and every paired person who has been on timesheets lately has that week approved,
+  emails the ACTIVE DIRECTORS (read from `profiles`; no addresses in source) once for the week (`hours_gap_emails`):
+  totals, top 5 people, problems, link (`lib/hours-gap-email.ts`). Tests `tests/unit/hours-gap-email.test.ts`.
+- **Non-job time on the phone** (`mobile/components/jobs/non-job-time.tsx` on My Jobs, technicians): **Non-job time**
+  → pick Yard / loading, Travel (not to a job), Supplier pickup, Rework / warranty, Training / toolbox, Vehicle /
+  plant maintenance → clocked on; the screen then says "On non-job time: Yard / loading · since 7:02 am" with **Clock
+  off**. Through the outbox (`NonJobTimeRepository`, client UUIDs), so it works offline; a clock-on still queued is
+  remembered on the phone (`mobile/lib/nonJobTime.ts`, AsyncStorage) until it syncs. **Interlock:** clocking on to
+  non-job time first clocks off any open job time at the same instant (asks first), and a job clock-on
+  (`TimeEntriesRepository.beforeClockIn`, wired in `createDataLayer`) clocks off open non-job time at that instant.
+  Codes copied from the web (`tests/unit/non-job-time-mirror.test.ts`). Tests `mobile/lib/nonJobActions.test.ts`,
+  `mobile/lib/data/repositories/nonJobTime.test.ts`. **Not covered:** the BACKGROUND auto-clock (app swiped away)
+  writes straight to Supabase and doesn't close non-job time — the report lists the overlap.
+- **Migration `0145_hours_gap.sql`:** `profiles.is_director` (admin-only like `role` — added to
+  `prevent_unauthorised_role_change()`); `is_director_caller()`; Xero copies `xero_pay_calendars`,
+  `xero_payroll_employees`, `xero_timesheet_hours`, `xero_pay_runs`, `xero_payslip_hours` (hours only; office/admin
+  read, service-role write); `hours_gap_settings` (flag %, office/admin read, admin update),
+  `hours_gap_director_settings` (on-cost %, director only), `hours_gap_state`, `hours_gap_emails`; `non_job_time`
+  (staff forced to the caller, own rows or office/admin, one open per person, ≤ 24 h, no money; in the `powersync`
+  publication); `time_entry_edits` — every edit or delete of `time_entries` / `non_job_time` logged by trigger (who,
+  when, before / after, `rate_override` left out; an ordinary clock-off isn't an edit), office/admin read,
+  append-only; `hours_gap_costs()` — SECURITY DEFINER, raises unless an active director (or the service role, for
+  the email). Policies dropped by enumeration, explicit grants, anon nothing, asserted, ends `apply_deactivated_guard()`.
+  Gate test `supabase/tests/0145_hours_gap_test.sql` (33 scenarios). Checked on a scratch Postgres 16 (chain to 0143 +
+  draft 0144 + CI seed): applies twice, `0145 PASSED`, the 0143 test and the money sweep still pass (0 leaks); fails
+  naming 2 scenarios with `using (true)` read policies on `non_job_time` and `xero_timesheet_hours`.
+- **Stream change:** `tech_non_job_time` (`SELECT id, staff_id, code, clock_in, clock_out, notes, created_at FROM
+  non_job_time WHERE staff_id = auth.user_id()`). Added to `mobile/lib/powersync/schema.ts` (device index on
+  `staff_id`) and `lib/database.types.ts` by hand.
+- **Before 0145:** the page says the report isn't switched on; the cron answers `{skipped}`; the phone's Non-job time
+  writes are refused by the server and show in "not synced".
+- **Apply / deploy order:** paste 0145 → paste its test (needs an active technician and office/admin; the office
+  user is made a director inside the test and put back), trust only `0145 PASSED` → mark applied, ledger row
+  `('0145','hours_gap')`, regenerate types → **redeploy the PowerSync streams** → deploy the web → admin: **Settings →
+  Xero → Reconnect** → set the director flag (below) → Reports → Hours gap → **Sync from Xero** → ship the phone build.
+  Director flag, in the SQL editor: `select set_config('request.jwt.claims', '{"role":"service_role"}', true); update
+  profiles set is_director = true where lower(email) = lower('<director email>');` (expect UPDATE 1; Emma the same
+  way if wanted).
+
 **Overhead calculator (18 Dec 2026; migration `0142` applied 18 Dec 2026, gate passed; web only, admin only; no PowerSync change).**
 Justin's "Overhead calculator build spec": a loaded cost per productive hour for every employee — wage cost per
 productive hour + one company overhead rate (total of itemised overhead lines ÷ all billable staff's productive
@@ -5806,6 +5883,7 @@ a shippable release.
 | **Job templates** | Justin | `0128` applied 2026-12-02 and recorded in the ledger. Settings → Job templates → New template (e.g. "Luxton — standard lot"), or "Save as template" on a typical Luxton job. |
 | **Staff licences: check it** | Justin | `0129` applied 2026-12-02 and recorded in the ledger. Log in as a technician and confirm My Licences shows only your own and Licences says it is for admins. Check the admins' `profiles.email` (the Monday summary goes there). |
 | **Password minimum 8** | Justin | Supabase dashboard → Authentication → Providers/Policies → Minimum password length = 8 (the website now asks for 8). |
+| **Hours gap: apply 0145** | Justin | Paste `0145_hours_gap.sql`, then its test; trust only `0145 PASSED`. Ledger `('0145','hours_gap')`. Redeploy the PowerSync streams, deploy the web, Settings → Xero → **Reconnect**, set `is_director` for yourself (SQL in the 0145 entry), then Reports → Hours gap → Sync from Xero. Check the three Xero scope names are accepted at reconnect. |
 | **Overhead calculator: enter figures** | Justin | 0142 applied 18 Dec 2026 (gate passed, ledger row added). After merge: Overhead & Cost → Overhead lines (enter each annual amount), Settings (check payroll tax, workers comp classes, public holiday hours), and each Employee cost sheet. |
 | **Unpaid leave on the schedule: apply 0141** | Justin | Paste `0141_staff_leave_unpaid.sql`, then its test; trust only `0141 PASSED`. Ledger `('0141','staff_leave_unpaid')`. Paid leave and RDOs sync from Xero without it; Leave Without Pay needs it. Then Schedule → **Sync leave from Xero**. |
 | **Notebook 8 Dec: apply 0140** | Justin | Paste `0140_repairs_variations_office_comments.sql`, then its test; trust only `0140 PASSED`. Ledger `('0140','repairs_variations_office_comments')`. Then **redeploy the PowerSync streams**, deploy the web, ship the phone build. |

@@ -201,7 +201,7 @@ function isReplayOfSameRow(table: string, message: string): boolean {
   // ("not synced" sheet), while the server's open entry from the background
   // clock keeps running until someone closes it. Not changed here: fixing it
   // means clock-off falling back to the person's open entry on that job.
-  return named[1].endsWith("_pkey") || named[1] === "time_entries_one_open_work_entry";
+  return named[1].endsWith("_pkey") || named[1] === "time_entries_one_open_work_entry" || named[1] === "non_job_time_one_open";
 }
 
 function guessContentType(path: string): string {

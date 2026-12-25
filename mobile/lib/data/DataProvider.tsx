@@ -5,6 +5,7 @@ import { supabaseGateway, apiBridge } from "./gateway.supabase";
 import { supabase } from "../supabase";
 import { netInfoConnectivity } from "./net/connectivity";
 import { createDataLayer, type DataLayer } from "./createDataLayer";
+import { currentOpenNonJob, markNonJobClockedOff } from "./nonJobOpen";
 import { reportDeadLetter, reportSyncError } from "../monitoring";
 import { getOutboxOwner, onOutboxOwnerChange } from "./outboxOwner";
 import { replayBackgroundClockQueue } from "../backgroundClockTask";
@@ -51,6 +52,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         ensureSession: () => supabase.auth.getSession(),
         // Ops are stamped with, and only replayed for, the signed-in user.
         owner: getOutboxOwner,
+        // A job clock-on closes open non-job time at the same instant (0145, a draft).
+        findOpenNonJob: (staffId) => currentOpenNonJob(staffId, built?.outbox ?? null),
+        onNonJobClosed: (_staffId, entryId) => markNonJobClockedOff(entryId),
         // Back from the pocket: drain. Connectivity never changed, so nothing
         // else would until the next mutation.
         onForeground: (cb) => {
